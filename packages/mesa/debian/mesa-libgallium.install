@@ -1,1 +1,2 @@
 usr/lib/*/libgallium-*.so
+usr/lib/*/dri/*_drv_video.so

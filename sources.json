@@ -29,7 +29,33 @@
     "version": "26.3.0",
     "source_url": "https://codeload.github.com/aurora-silicon/mesa/tar.gz/9a21c0c6220a4a7064097ffdd8d0db485e38d432",
     "archive_root": "mesa-9a21c0c6220a4a7064097ffdd8d0db485e38d432",
-    "sha256": "3884d05ca26d67e5179a6a5bf1f3b12a6ef58e62802ef8e70bbf0aa753f30828"
+    "sha256": "3884d05ca26d67e5179a6a5bf1f3b12a6ef58e62802ef8e70bbf0aa753f30828",
+    "extra_sources": {
+      "nvk-paste": {
+        "source_url": "https://static.crates.io/crates/paste/1.0.14/download",
+        "sha256": "de3145af08024dea9fa9914f381a17b8fc6034dfb00f3a84013f7ff43f29ed4c"
+      },
+      "nvk-proc-macro2": {
+        "source_url": "https://static.crates.io/crates/proc-macro2/1.0.86/download",
+        "sha256": "5e719e8df665df0d1c8fbfd238015744736151d4445ec0836b8e628aae103b77"
+      },
+      "nvk-quote": {
+        "source_url": "https://static.crates.io/crates/quote/1.0.35/download",
+        "sha256": "291ec9ab5efd934aaf503a6466c5d5251535d108ee747472c3977cc5acc868ef"
+      },
+      "nvk-rustc-hash": {
+        "source_url": "https://static.crates.io/crates/rustc-hash/2.1.1/download",
+        "sha256": "357703d41365b4b27c590e3ed91eabb1b663f07c4c084095e60cbed4362dff0d"
+      },
+      "nvk-syn": {
+        "source_url": "https://static.crates.io/crates/syn/2.0.87/download",
+        "sha256": "25aa4ce346d03a6dcd68dd8b4010bcb74e54e62c90c573f394c46eae99aba32d"
+      },
+      "nvk-unicode-ident": {
+        "source_url": "https://static.crates.io/crates/unicode-ident/1.0.12/download",
+        "sha256": "3354b9ac3fae1ff6755cb6db53683adb661634f67557942dea4facebec0fee4b"
+      }
+    }
   },
   "speakerguardd": {
     "repository": "https://github.com/aurora-silicon/speakerguardd",
