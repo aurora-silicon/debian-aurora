@@ -37,7 +37,9 @@ confflags_common = \
 	-Ddri-drivers-path=/$(LIBDIR)/dri \
 	-Dvulkan-manifest-per-architecture=false \
 	-Dplatforms=x11,wayland \
-	-Dgallium-drivers=asahi,zink,softpipe \
+	-Dgallium-drivers=asahi,radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
+	-Damd-use-llvm=false \
+	-Dgallium-va=enabled \
 	-Degl=enabled \
 	-Dgbm=enabled \
 	-Dglx=dri \
@@ -53,19 +55,37 @@ confflags_common = \
 	-Db_ndebug=true
 
 confflags_tools = $(confflags_common) \
+	-Dgallium-drivers=asahi,zink,softpipe \
+	-Dgallium-va=disabled \
 	-Dvulkan-drivers=asahi,swrast \
 	-Dvulkan-layers= \
 	-Dllvm=enabled \
+	-Ddraw-use-llvm=true \
 	-Dgallium-rusticl=true \
 	-Dbuild-tests=false
+
+# Cross builds (the cross profile): Debian's LLVM development packages
+# cannot be installed for a foreign architecture beside the build machine's
+# Python (llvm-21-tools needs python3-yaml of its own architecture), so there
+# is no host LLVM. build-tools is then a build-machine tree that makes only
+# the CL compilers, as Mesa documents for cross builds, and neither Rusticl
+# (mesa-opencl-icd), lavapipe nor NVK (nouveau Vulkan, which needs rustc/cbindgen)
+# is built. Native builds are complete.
+ifneq (,$(filter cross,$(DEB_BUILD_PROFILES)))
+CROSS_PROFILE = yes
+vulkan_drivers_main = asahi,amd,intel,intel_hasvk
+else
+vulkan_drivers_main = asahi,amd,intel,intel_hasvk,nouveau
+endif
 
 # Debian ships Mesa's Vulkan layers in mesa-vulkan-drivers (Arch, and so
 # alarm-aurora, in separate packages); the Intel one needs an Intel driver.
 confflags_main = $(confflags_common) \
-	-Dvulkan-drivers=asahi \
+	-Dvulkan-drivers=$(vulkan_drivers_main) \
 	-Dvulkan-layers=anti-lag,device-select,overlay,screenshot \
 	-Dgallium-rusticl=false \
 	-Dllvm=disabled \
+	-Ddraw-use-llvm=false \
 	-Dspirv-tools=disabled \
 	-Dmesa-clc=system \
 	-Dprecomp-compiler=system \
@@ -82,14 +102,7 @@ tools_libraries = \
 	src/gallium/targets/lavapipe/libvulkan_lvp.so \
 	src/gallium/targets/lavapipe/lvp_icd.json
 
-# Cross builds (the cross profile): Debian's LLVM development packages
-# cannot be installed for a foreign architecture beside the build machine's
-# Python (llvm-21-tools needs python3-yaml of its own architecture), so there
-# is no host LLVM. build-tools is then a build-machine tree that makes only
-# the CL compilers, as Mesa documents for cross builds, and neither Rusticl
-# (mesa-opencl-icd) nor lavapipe is built. Native builds are complete.
-ifneq (,$(filter cross,$(DEB_BUILD_PROFILES)))
-CROSS_PROFILE = yes
+ifeq ($(CROSS_PROFILE),yes)
 confflags_compilers = \
 	-Dplatforms= \
 	-Dgallium-drivers= \
@@ -117,7 +130,10 @@ endif
 
 override_dh_clean:
 	if [ -e debian/VERSION.upstream ]; then mv debian/VERSION.upstream VERSION; fi
-	rm -rf build build-tools $(AURORA)
+	rm -rf build build-tools $(AURORA) \
+		subprojects/syn-2.0.87 subprojects/quote-1.0.35 \
+		subprojects/proc-macro2-1.0.86 subprojects/unicode-ident-1.0.12 \
+		subprojects/paste-1.0.14 subprojects/rustc-hash-2.1.1
 	for file in debian/*.links.in; do rm -f $${file%%.in}; done
 	find -name '*.pyc' -delete
 	find -name '__pycache__' -delete
@@ -127,6 +143,22 @@ override_dh_auto_configure:
 	[ -e debian/VERSION.upstream ] || cp VERSION debian/VERSION.upstream
 	dpkg-parsechangelog | awk '/^Version:/ {print $$2}' > VERSION
 	mkdir -p $(AURORA)
+ifneq ($(CROSS_PROFILE),yes)
+	# Populate offline Meson Rust subprojects for NVK from dpkg-source component trees.
+	for spec in \
+		nvk-syn:syn-2.0.87:syn-2-rs \
+		nvk-quote:quote-1.0.35:quote-1-rs \
+		nvk-proc-macro2:proc-macro2-1.0.86:proc-macro2-1-rs \
+		nvk-unicode-ident:unicode-ident-1.0.12:unicode-ident-1-rs \
+		nvk-paste:paste-1.0.14:paste-1-rs \
+		nvk-rustc-hash:rustc-hash-2.1.1:rustc-hash-2-rs; do \
+		src=$${spec%%:*}; rest=$${spec#*:}; dst=$${rest%%:*}; pf=$${rest#*:}; \
+		if [ -d "$$src" ] && [ ! -d "subprojects/$$dst" ]; then \
+			cp -a "$$src" "subprojects/$$dst"; \
+			cp -a "subprojects/packagefiles/$$pf/." "subprojects/$$dst/"; \
+		fi; \
+	done
+endif
 	printf '%s\n' '[binaries]' \
 		"llvm-config = '/usr/lib/llvm-$(LLVM_VERSION)/bin/llvm-config'" \
 		> $(AURORA)/llvm.ini

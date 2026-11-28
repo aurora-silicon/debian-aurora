@@ -28,6 +28,7 @@ override_dh_auto_install:
 	install -Dm644 60-aurora-trackpad-palms.quirks $(PKG)/usr/share/libinput/60-aurora-trackpad-palms.quirks
 	install -Dm644 60_aurora-apple-keys.gschema.override $(PKG)/usr/share/glib-2.0/schemas/60_aurora-apple-keys.gschema.override
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
+	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb
 	install -Dm644 90-aurora-reboot-watchdog.conf $(SYSTEMD)/system.conf.d/90-aurora-reboot-watchdog.conf
 	install -Dm644 aurora-power-defaults.service $(SYSTEMD)/system/aurora-power-defaults.service
 	install -d $(SYSTEMD)/system/sysinit.target.wants

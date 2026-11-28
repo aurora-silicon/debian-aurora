@@ -1,2 +1,3 @@
 path_max.diff
 src_glx_dri_common.h.diff
+aurora-radv-amdgpu-pad-page-cpu-page-size.patch

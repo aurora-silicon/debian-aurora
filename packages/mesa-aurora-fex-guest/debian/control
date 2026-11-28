@@ -12,6 +12,7 @@ Build-Depends:
  libclang-cpp21-dev:native,
  libdisplay-info-dev:native,
  libdrm-dev:native,
+ libelf-dev:native,
  libexpat1-dev:native,
  libglvnd-core-dev:native,
  libllvmspirvlib-21-dev:native,
