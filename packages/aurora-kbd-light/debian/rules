@@ -5,7 +5,12 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 	dh $@
 
 override_dh_auto_install:
-	dh_auto_install -- PREFIX=/usr UNITDIR=/usr/lib/systemd/system
+	dh_auto_install -- PREFIX=/usr UNITDIR=/usr/lib/systemd/system USERUNITDIR=/usr/lib/systemd/user
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) check
+endif
 
 # Enabled as alarm-aurora's preset enables it. As there, installing does not
 # start it (it starts at boot or from the udev rule); an upgrade restarts it
