@@ -252,6 +252,10 @@ override_dh_install:
 	   debian/libgl1-mesa-dri/$(LIBDIR)/dri/
 
 	dh_install -a
+	if [ -f debian/tmp/usr/share/drirc.d/00-nvk-defaults.conf ]; then \
+		install -Dm644 debian/tmp/usr/share/drirc.d/00-nvk-defaults.conf \
+			debian/mesa-vulkan-drivers/usr/share/drirc.d/00-nvk-defaults.conf; \
+	fi
 
 # Report files nothing installs instead of failing: Aurora's tree can add
 # files Debian's lists do not name yet.
