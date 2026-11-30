@@ -140,7 +140,7 @@ packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot
 # alarm-aurora's linux-firmware includes the Realtek, MediaTek and Atheros
 # firmware that USB network adapters (r8152, mt76, ath9k_htc) load; Debian's
 # firmware-linux leaves them out.
-packages+=(firmware-realtek firmware-mediatek firmware-atheros)
+packages+=(firmware-realtek firmware-mediatek firmware-atheros firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics)
 recommends=--no-install-recommends
 # Desktops carry GameMode with Aurora's settings (aurora-gamemode), as on
 # alarm-aurora; Debian's desktop metapackages bring their applications as

@@ -2,7 +2,7 @@ Source: aurora-kbd-light
 Section: utils
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13), libsystemd-dev, pkgconf
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/kbd-light
 Rules-Requires-Root: no

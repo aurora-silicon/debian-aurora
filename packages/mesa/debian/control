@@ -7,6 +7,7 @@ Build-Depends:
  debhelper-compat (= 13),
  bindgen (>= 0.71~) <!cross>,
  bison,
+ cbindgen <!cross>,
  chrpath <!cross>,
  flex,
  glslang-tools,
@@ -16,6 +17,7 @@ Build-Depends:
  libclc-21-dev <!cross>,
  libdisplay-info-dev,
  libdrm-dev (>= 2.4.134-3~),
+ libelf-dev,
  libexpat1-dev,
  libglvnd-core-dev (>= 1.3.2),
  libllvmspirvlib-21-dev:native,
@@ -23,6 +25,7 @@ Build-Depends:
  libsensors-dev,
  libstd-rust-dev (>= 1.85) <!cross>,
  libudev-dev,
+ libva-dev,
  libvulkan-dev,
  libwayland-dev (>= 1.15.0),
  libwayland-egl-backend-dev (>= 1.15.0),
@@ -222,8 +225,8 @@ Description: shared infrastructure for Mesa drivers
  multiple Mesa drivers. This library is an implementation detail of Mesa
  and should not be used directly by user code.
  .
- Aurora's build has no VA-API driver; libva-v4l2-request decodes video on
- Apple Silicon.
+ Provides Gallium VA-API drivers for PCIe eGPUs alongside libva-v4l2-request
+ for Apple Silicon video decode.
 
 Package: mesa-va-drivers
 Section: oldlibs

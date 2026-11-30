@@ -1,6 +1,6 @@
 {
   "source": "aurora-sep-luks",
-  "version": "0.3.0-1",
+  "version": "0.3.0-2",
   "kind": "upstream",
   "upstream": {"pin": "aurora-sep-luks"},
   "changes": "Unlock LUKS2 volumes with the Apple Secure Enclave (aurora-sep-userspace luks/ at the aurora-sep-luks pin): aurora-sep-cryptenroll, aurora-sep-fde, the libcryptsetup token plugin, pam_aurora_sep_fde and the 90aurora-sep dracut module. Nothing is enrolled by installing.\nA password change through common-password also changes the user's disk password: pam_aurora_sep_fde goes into its additional block through a pam-auth-update profile.",
