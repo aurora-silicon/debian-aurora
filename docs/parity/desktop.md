@@ -214,7 +214,7 @@ tests pass, including the patch's `test_platform_profile_class_device`.
 
 ## upower
 
-`packages/upower/patches` is aurora-silicon/upower d8a24ffc (the sources.json
+`packages/upower/patches` is aurora-silicon/upower 1a9d4033 (the sources.json
 pin) against upstream v1.91.5 (233615a1, the merge base), one patch per
 non-merge commit, without the GitHub workflow and the merge of the 1.91.4
 fork (whose content is already in 687cae29): macsmc kernel time estimates and
