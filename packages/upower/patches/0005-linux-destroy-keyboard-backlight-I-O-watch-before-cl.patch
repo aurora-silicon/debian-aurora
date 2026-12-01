@@ -9,7 +9,6 @@ or frees the callback data, avoiding a POLLNVAL busy loop or stale callback.
 Handle HUP/NVAL before PRI and clear the watch ID when the callback removes
 itself. Add regression coverage for watch lifetime and poll conditions.
 
-Assisted-by: OpenAI Codex
 Signed-off-by: Guilhem Lettron <guilhem@barpilot.io>
 (cherry picked from commit c2e6e11096ab3ed78367efc0d6d4f6e46e5ae9be)
 ---

@@ -5,9 +5,7 @@ Subject: [PATCH] linux: Report valid macsmc battery time estimates
 
 The macsmc power supply publishes time estimates in seconds, including when its instantaneous energy rate is zero. Keep positive kernel estimates for the matching charging or discharging state, with the existing rate-based estimate as fallback. Other supply drivers and battery state, charge thresholds and persistence remain unchanged.
 
-Assisted-by: LLM
 Signed-off-by: Ryan Murray <ryan@aurorasilicon.org>
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/linux/integration-test.py        | 55 ++++++++++++++++++++++++++++
  src/linux/up-device-supply-battery.c | 17 +++++++++

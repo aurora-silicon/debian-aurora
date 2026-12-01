@@ -18,7 +18,6 @@ to the family's, as before. The ALSA device keeps the family's name
 Downstream (Aurora Silicon) patch on speakersafetyd 2.0.1, rebased on 3.0.0.
 
 Signed-off-by: Roberto Dantas <7robertodantas@gmail.com>
-Assisted-by: LLM (Claude Code)
 ---
 --- a/src/main.rs
 +++ b/src/main.rs
