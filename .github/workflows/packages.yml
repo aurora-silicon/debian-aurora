@@ -58,11 +58,13 @@ jobs:
           import json, re, subprocess, sys
           from pathlib import Path
 
+          from recipe import dsc_binary_architectures
+
           def fields(path):
               values, key = {}, None
               for line in path.read_text().splitlines():
                   if line[:1] in (' ', '\t') and key:
-                      values[key] += ' ' + line.strip()
+                      values[key] += '\n' + line.strip()
                   elif ':' in line:
                       key, _, value = line.partition(':')
                       values[key] = value.strip()
@@ -77,14 +79,19 @@ jobs:
               return found
 
           recipes = sorted(path.parent.name for path in Path('packages').glob('*/recipe.json'))
-          built, needs = {}, {}
+          built, needs, identities = {}, {}, {}
           for name in recipes:
               # recipe.py prints the .dsc last; patch output may come before it.
               output = subprocess.run([sys.executable, 'scripts/recipe.py', 'prepare', name, f'out/work/{name}'],
                                       stdout=subprocess.PIPE, text=True, check=True).stdout
               source = fields(Path(output.splitlines()[-1]))
               for binary in source['Binary'].split(','):
-                  built[binary.strip()] = name
+                  binary = binary.strip()
+                  if binary in built:
+                      raise ValueError(f'{binary} is declared by both {built[binary]} and {name}')
+                  built[binary] = name
+              binaries = dsc_binary_architectures(source['Package-List'])
+              identities[name] = {'version': source['Version'], 'binaries': binaries}
               needs[name] = set().union(*(names(source.get(key, '')) for key in
                                           ('Build-Depends', 'Build-Depends-Arch', 'Build-Depends-Indep')))
           depends = {name: {built[package] for package in needs[name] if package in built} - {name}
@@ -118,7 +125,12 @@ jobs:
 
           levels = [[] for _ in range(1 + max(place(name) for name in recipes))]
           for name in recipes:
-              levels[level[name]].append({'name': name, 'runner': runner(name)})
+              identity = identities[name]
+              # Debhelper can generate an architecture-specific debug package
+              # for each binary, unless that name is explicitly declared.
+              debug = [f'{binary}-dbgsym' for binary, arch in identity['binaries'].items()
+                       if arch != 'all' and f'{binary}-dbgsym' not in built]
+              levels[level[name]].append({'name': name, 'runner': runner(name), **identity, 'debug': debug})
           for number, members in enumerate(levels):
               print(f'level {number}:', ' '.join(member['name'] for member in members), file=sys.stderr)
           Path(sys.argv[1]).write_text(json.dumps(levels) + '\n')
@@ -129,7 +141,7 @@ jobs:
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
                 debian-archive-keyring dpkg-dev git patch python3 xz-utils >/dev/null
               useradd --create-home --uid "$BUILDER_UID" builder
-              runuser -u builder -- python3 /plan/levels.py /plan/levels.json
+              runuser -u builder -- env PYTHONPATH=/src/scripts PYTHONDONTWRITEBYTECODE=1 python3 /plan/levels.py /plan/levels.json
             '
           # One job below per level; a deeper graph needs another one.
           jq -e 'length <= 4' "$RUNNER_TEMP/levels.json" >/dev/null ||
@@ -141,38 +153,42 @@ jobs:
   level0:
     needs: plan
     uses: ./.github/workflows/package-level.yml
-    permissions: {contents: read, id-token: write, attestations: write}
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
       level: 0
       packages: ${{ needs.plan.outputs.level0 }}
       allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
+      package-plan: ${{ toJSON(needs.plan.outputs) }}
   level1:
     needs: [plan, level0]
     if: needs.plan.outputs.level1 != '[]'
     uses: ./.github/workflows/package-level.yml
-    permissions: {contents: read, id-token: write, attestations: write}
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
       level: 1
       packages: ${{ needs.plan.outputs.level1 }}
       allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
+      package-plan: ${{ toJSON(needs.plan.outputs) }}
   level2:
     needs: [plan, level1]
     if: needs.plan.outputs.level2 != '[]'
     uses: ./.github/workflows/package-level.yml
-    permissions: {contents: read, id-token: write, attestations: write}
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
       level: 2
       packages: ${{ needs.plan.outputs.level2 }}
       allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
+      package-plan: ${{ toJSON(needs.plan.outputs) }}
   level3:
     needs: [plan, level2]
     if: needs.plan.outputs.level3 != '[]'
     uses: ./.github/workflows/package-level.yml
-    permissions: {contents: read, id-token: write, attestations: write}
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
       level: 3
       packages: ${{ needs.plan.outputs.level3 }}
       allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
+      package-plan: ${{ toJSON(needs.plan.outputs) }}
 
   # The signing key is only in the testing-signing environment, and it signs
   # in a container without network.
@@ -184,7 +200,7 @@ jobs:
     environment: testing-signing
     permissions:
       actions: read
-      attestations: read
+      checks: read
       contents: read
     steps:
       - name: Check the branch before signing
@@ -192,15 +208,20 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: debian-package-*
-          path: unsigned
-      - name: Verify the package build provenance
+      - name: Select the artifacts of the planned package builds
+        id: packages
         env:
           GH_TOKEN: ${{ github.token }}
           PACKAGE_PLAN: ${{ toJSON(needs.plan.outputs) }}
-        run: python3 scripts/deb_provenance.py unsigned candidate
+        run: python3 scripts/deb_provenance.py resolve
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.packages.outputs.artifact-ids }}
+          path: unsigned
+      - name: Verify the package build provenance
+        env:
+          PACKAGE_PRODUCERS: ${{ steps.packages.outputs.producers }}
+        run: python3 scripts/deb_provenance.py verify unsigned candidate
       - name: Prepare the isolated signer before loading credentials
         run: |
           docker build -t debian-aurora-signer - <<'EOF'

@@ -22,7 +22,8 @@ jobs:
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            apt-utils ca-certificates device-tree-compiler e2fsprogs git gnupg gpgv python3 systemd xz-utils >/dev/null
+            apt-utils ca-certificates device-tree-compiler dpkg-dev e2fsprogs git gnupg gpgv \
+            python3 python3-yaml systemd xz-utils >/dev/null
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false

@@ -1,84 +1,295 @@
-import hashlib
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 import deb_provenance as provenance
+import recipe
+
+REPOSITORY = 'aurora-silicon/debian-aurora'
+RUN = 42
+COMMIT = 'a' * 40
+REF = 'refs/heads/main'
 
 
+def planned(name):
+    return {'name': name, 'runner': 'ubuntu-24.04-arm', 'version': '2:1-1',
+            'binaries': {name: 'arm64', f'{name}-data': 'all'}, 'debug': [f'{name}-dbgsym']}
+
+
+def job(package, attempt, job_id, level=0, **overrides):
+    return {'name': f'level{level} / build ({package})', 'id': job_id, 'run_id': RUN, 'run_attempt': attempt,
+            'status': 'completed', 'conclusion': 'success', 'runner_group_name': provenance.GCP_LABEL,
+            'labels': [provenance.GCP_LABEL], **overrides}
+
+
+class GCPGateTests(unittest.TestCase):
+    def test_route_is_checked_case_sensitively_before_build_scheduling(self):
+        workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
+        gate, build = (workflow['jobs'][name] for name in ('gate', 'build'))
+        self.assertEqual(gate['runs-on'], 'ubuntu-24.04')
+        self.assertEqual(build['needs'], 'gate')
+        self.assertIn("needs.gate.outputs.gcp-allowed == 'true'", build['runs-on'])
+        self.assertEqual(gate['outputs']['gcp-allowed'], '${{ steps.route.outputs.gcp-allowed }}')
+        step = next(step for step in gate['steps'] if step.get('id') == 'route')
+        self.assertEqual(step['env']['GCP_OPT_IN'], '${{ vars.AURORA_DEBIAN_GCP_ARM64 }}')
+        self.assertEqual(step['env']['GCP_REQUESTED'], '${{ inputs.allow-gcp }}')
+        valid = {'GCP_REQUESTED': 'true', 'GCP_OPT_IN': 'on', 'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REF': REF,
+                 'GITHUB_WORKFLOW_REF': f'{REPOSITORY}/.github/workflows/packages.yml@{REF}',
+                 'GITHUB_EVENT_NAME': 'push'}
+        cases = [({}, 'true'), ({'GITHUB_EVENT_NAME': 'workflow_dispatch'}, 'true'),
+                 ({'GITHUB_REF': 'refs/heads/Main'}, 'false'),
+                 ({'GITHUB_REPOSITORY': 'Aurora-Silicon/debian-aurora'}, 'false'),
+                 ({'GITHUB_WORKFLOW_REF': valid['GITHUB_WORKFLOW_REF'].replace('packages.yml', 'Packages.yml')}, 'false'),
+                 ({'GCP_OPT_IN': 'On'}, 'false'), ({'GCP_REQUESTED': 'false'}, 'false'),
+                 ({'GITHUB_EVENT_NAME': 'pull_request'}, 'false')]
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / 'output'
+            for changes, expected in cases:
+                with self.subTest(changes=changes):
+                    output.write_text('')
+                    subprocess.run(['bash', '-e', '-c', step['run']], check=True,
+                                   env={**os.environ, **valid, **changes, 'GITHUB_OUTPUT': str(output)})
+                    self.assertEqual(output.read_text(), f'gcp-allowed={expected}\n')
+
+    def test_dependency_inputs_use_only_resolved_artifacts_and_verify_before_build(self):
+        workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
+        steps = workflow['jobs']['build']['steps']
+        download = next(index for index, step in enumerate(steps) if 'artifact-ids' in step.get('with', {}))
+        verify = next(index for index, step in enumerate(steps) if 'deb_provenance.py verify' in step.get('run', ''))
+        build = next(index for index, step in enumerate(steps) if 'scripts/build-package' in step.get('run', ''))
+        self.assertEqual(steps[download]['with'], {'artifact-ids': '${{ needs.gate.outputs.artifact-ids }}',
+                                                   'path': 'out/dependencies'})
+        self.assertLess(download, verify)
+        self.assertLess(verify, build)
+        caller = yaml.load((ROOT / '.github/workflows/packages.yml').read_text(), Loader=yaml.BaseLoader)
+        for level in ('level1', 'level2', 'level3'):
+            self.assertEqual(caller['jobs'][level]['with']['package-plan'], '${{ toJSON(needs.plan.outputs) }}')
+
+
+class ArtifactSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {'allow-gcp': 'true', 'level0': json.dumps([planned('aura'), planned('mesa')]),
+                     'level1': json.dumps([planned('linux-aurora')]), 'level2': '[]', 'level3': '[]'}
+        self.jobs = [job('aura', 2, 12), job('aura', 1, 11), job('mesa', 1, 13), job('linux-aurora', 2, 14, level=1)]
+        self.artifacts = [self.artifact('aura', 1, 101), self.artifact('aura', 2, 102),
+                          self.artifact('mesa', 1, 103), self.artifact('linux-aurora', 2, 104),
+                          self.artifact('unplanned', 2, 105)]
+        self.receipts = {i: [self.receipt(i + 90)] for i in range(11, 15)}
+
+    @staticmethod
+    def artifact(package, attempt, artifact_id):
+        return {'id': artifact_id, 'name': f'debian-package-{package}-attempt-{attempt}', 'expired': False}
+
+    @staticmethod
+    def receipt(artifact_id):
+        return {'annotation_level': 'notice', 'title': provenance.RECEIPT_TITLE, 'message': f'{artifact_id} ' + 'b' * 64}
+
+    def api(self, endpoint):
+        if '/jobs?' in endpoint:
+            self.assertIn('filter=all', endpoint)
+            return [{'jobs': self.jobs[:2]}, {'jobs': self.jobs[2:]}]
+        if '/artifacts?' in endpoint:
+            return [{'artifacts': self.artifacts}]
+        check_run = int(endpoint.split('/')[-2])
+        return [self.receipts[check_run]]
+
+    def resolve(self, before=1):
+        with patch.object(provenance, 'gh_pages', side_effect=self.api) as api:
+            try:
+                return provenance.resolve_artifacts(self.plan, before, REPOSITORY, RUN)
+            finally:
+                self.endpoints = [call.args[0] for call in api.call_args_list]
+
+    def test_partial_rerun_selects_latest_per_recipe_and_only_earlier_levels(self):
+        selected = self.resolve()
+        self.assertEqual([producer['id'] for producer in selected], [102, 103])
+        self.assertEqual([producer['invocation'].rsplit('/', 1)[-1] for producer in selected], ['2', '1'])
+        self.assertFalse(any(f'/check-runs/{i}/' in endpoint for i in (11, 14) for endpoint in self.endpoints))
+        self.assertEqual([producer['id'] for producer in self.resolve(before=4)], [102, 103, 104])
+
+    def test_superseded_attempt_is_rejected(self):
+        self.receipts[12] = [self.receipt(101)]
+        with self.assertRaisesRegex(ValueError, 'available debian-package-aura-attempt-2'):
+            self.resolve()
+
+    def test_does_not_fall_back_to_a_superseded_success(self):
+        self.jobs[0]['conclusion'] = 'failure'
+        with self.assertRaisesRegex(ValueError, 'effective build job did not succeed'):
+            self.resolve()
+
+    def test_sibling_receipt_cannot_fill_in_for_expected_job(self):
+        self.receipts[12] = []
+        self.receipts[13].append(self.receipt(102))
+        with self.assertRaisesRegex(ValueError, 'check run 12 has no unique artifact receipt'):
+            self.resolve()
+
+    def test_rejects_same_attempt_artifact_of_another_package(self):
+        self.receipts[12] = [self.receipt(104)]
+        with self.assertRaisesRegex(ValueError, 'did not identify an available'):
+            self.resolve()
+
+    def test_wrong_runner_group_is_rejected_and_hosted_fallback_works(self):
+        self.jobs[0]['runner_group_name'] = 'other'
+        with self.assertRaisesRegex(ValueError, 'eligible runner'):
+            self.resolve()
+        self.jobs[0].update(runner_group_name='GitHub Actions', labels=['ubuntu-24.04-arm'])
+        self.assertEqual(self.resolve()[0]['runner_environment'], 'github-hosted')
+
+
+@unittest.skipUnless(shutil.which('dpkg-deb'), 'requires dpkg-deb')
 class PackageProvenanceTests(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         self.download = self.root / 'unsigned'
-        artifact = self.download / 'debian-package-aura'
-        artifact.mkdir(parents=True)
-        self.deb = artifact / 'aura_1_arm64.deb'
-        self.deb.write_bytes(b'package bytes')
-        self.manifest = artifact / f'{artifact.name}.sha256'
-        self.manifest.write_text(f'{hashlib.sha256(self.deb.read_bytes()).hexdigest()}  {self.deb.name}\n')
-        self.plan = {
-            'allow-gcp': 'true',
-            'level0': json.dumps([{'name': 'aura', 'runner': 'ubuntu-24.04-arm'}]),
-            'level1': '[]',
-            'level2': '[]',
-            'level3': '[]',
-        }
-        self.job = {
-            'name': 'level0 / build (aura)', 'run_id': 42, 'run_attempt': 2,
-            'status': 'completed', 'conclusion': 'success',
-            'runner_group_name': 'aurora-gcp-arm64', 'labels': ['aurora-gcp-arm64'],
-        }
-        self.certificate = {
-            'runnerEnvironment': 'self-hosted',
-            'runInvocationURI': f'https://github.com/{provenance.REPOSITORY}/actions/runs/42/attempts/2',
-        }
-        self.subject = {
-            'name': self.manifest.name,
-            'digest': {'sha256': hashlib.sha256(self.manifest.read_bytes()).hexdigest()},
-        }
+        self.producer = {'recipe': planned('aura'), 'name': 'debian-package-aura-attempt-2',
+                         'runner_environment': 'self-hosted',
+                         'invocation': f'https://github.com/{REPOSITORY}/actions/runs/{RUN}/attempts/2'}
+        self.artifact = self.download / self.producer['name']
+        self.artifact.mkdir(parents=True)
+        self.output = self.root / 'candidate'
+        self.bundle = self.artifact / 'provenance.jsonl'
+        self.bundle.write_text('bundle from the exact build job')
+        self.producer['bundle_digest'] = provenance.sha256(self.bundle)
+        self.manifest = self.artifact / 'debian-package-aura.sha256'
+        self.certificate = {'runnerEnvironment': 'self-hosted', 'runInvocationURI': self.producer['invocation']}
+        self.deb = self.make_deb()
+        self.subject = {'name': self.manifest.name, 'digest': {}}
 
-    def verify(self):
-        result = {
-            'signature': {'certificate': self.certificate},
-            'statement': {'subject': [self.subject]},
-        }
-        with patch.object(provenance.subprocess, 'check_output',
-                          return_value=json.dumps([{'verificationResult': result}])):
-            provenance.verify_packages(self.download, self.root / 'candidate', self.plan, [self.job],
-                                       42, 'a' * 40)
+    def make_deb(self, package='aura', version='2:1-1', arch='arm64', debug=False, filename=None):
+        tree = self.root / 'deb' / 'DEBIAN'
+        tree.mkdir(parents=True, exist_ok=True)
+        (tree / 'control').write_text(f'Package: {package}\nVersion: {version}\nArchitecture: {arch}\n'
+                                      'Maintainer: Test <test@example.invalid>\nDescription: test package\n'
+                                      + ('Auto-Built-Package: debug-symbols\n' if debug else ''))
+        deb = self.artifact / (filename or f'{package}_{version.split(":")[-1]}_{arch}.deb')
+        subprocess.run(['dpkg-deb', '--build', str(tree.parent), str(deb)], check=True, stdout=subprocess.DEVNULL)
+        return deb
 
-    def test_gcp_manifest_stages_verified_package(self):
+    def hash_debs(self):
+        self.manifest.write_bytes(provenance.package_checksums(sorted(self.artifact.glob('*.deb'))))
+        self.subject['digest']['sha256'] = provenance.sha256(self.manifest)
+
+    def verify(self, *, hash_debs=True):
+        if hash_debs:
+            self.hash_debs()
+        result = {'signature': {'certificate': self.certificate}, 'statement': {'subject': [self.subject]}}
+        check_output = subprocess.check_output
+
+        def command(args, **kwargs):
+            if args[0] == 'gh':
+                self.assertIn('--bundle', args)
+                return json.dumps([{'verificationResult': result}])
+            return check_output(args, **kwargs)
+
+        with patch.object(provenance.subprocess, 'check_output', side_effect=command):
+            provenance.verify_packages(self.download, self.output, [self.producer], REPOSITORY, COMMIT, REF)
+
+    def test_stages_only_verified_packages_and_allows_declared_debug_symbols(self):
+        debug = self.make_deb('aura-dbgsym', debug=True)
+        data = self.make_deb('aura-data', arch='all')
+        (self.artifact / 'aura.buildinfo').write_text('build metadata')
+        unplanned = self.download / 'debian-package-hosted-attempt-2'
+        unplanned.mkdir()
+        (unplanned / 'unplanned.deb').write_bytes(self.deb.read_bytes())
         self.verify()
-        self.assertEqual((self.root / 'candidate' / self.deb.name).read_bytes(), b'package bytes')
+        self.assertEqual({path.name for path in self.output.iterdir()}, {self.deb.name, debug.name, data.name})
 
-    def test_hosted_fallback_requires_hosted_provenance(self):
-        self.plan['allow-gcp'] = 'false'
-        self.job.update(runner_group_name='GitHub Actions', labels=['ubuntu-24.04-arm'])
-        self.certificate['runnerEnvironment'] = 'github-hosted'
-        self.verify()
-
-    def test_rejects_gcp_label_in_wrong_group(self):
-        self.job['runner_group_name'] = 'other'
-        with self.assertRaisesRegex(ValueError, 'no successful build job'):
+    def test_rejects_siblings_bundle_even_if_attestation_has_matching_attempt_and_subject(self):
+        self.bundle.write_text('bundle from another job on the same runner class and attempt')
+        with self.assertRaisesRegex(ValueError, 'producing check run'):
             self.verify()
 
-    def test_rejects_attestation_from_wrong_attempt(self):
-        self.job['run_attempt'] = 1
+    def test_rejects_attestation_from_superseded_attempt(self):
+        self.certificate['runInvocationURI'] = self.producer['invocation'].removesuffix('2') + '1'
         with self.assertRaisesRegex(ValueError, 'no attestation'):
             self.verify()
 
-    def test_rejects_attestation_for_another_recipe(self):
+    def test_rejects_attestation_subject_for_sibling_recipe(self):
         self.subject['name'] = 'debian-package-mesa.sha256'
         with self.assertRaisesRegex(ValueError, 'no attestation'):
             self.verify()
 
     def test_rejects_tampered_package(self):
+        self.hash_debs()
         self.deb.write_bytes(b'different bytes')
         with self.assertRaisesRegex(ValueError, 'do not match'):
+            self.verify(hash_debs=False)
+
+    def test_rejects_wrong_debian_identity_even_with_a_matching_attestation(self):
+        for fields in ({'package': 'hosted-recipe'}, {'version': '2:1-2'}, {'arch': 'amd64'}, {'arch': 'all'},
+                       {'package': 'aura-dbgsym'}):
+            with self.subTest(fields=fields):
+                invalid = self.make_deb(**fields)
+                try:
+                    with self.assertRaisesRegex(ValueError, 'is not declared by aura'):
+                        self.verify()
+                    self.assertFalse(self.output.exists())
+                finally:
+                    invalid.unlink()
+
+    def test_rejects_deb_whose_filename_does_not_match_its_control(self):
+        self.make_deb(filename='different_1-1_arm64.deb')
+        with self.assertRaisesRegex(ValueError, 'filename does not match'):
             self.verify()
+
+
+class RecipeMetadataTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('dpkg-architecture'), 'requires dpkg-architecture')
+    def test_prepared_source_metadata_keeps_target_architecture_and_excludes_udebs(self):
+        package_list = '''
+         sample deb misc optional arch=linux-any,any-amd64
+         sample-data deb misc optional arch=all
+         sample-x86 deb misc optional arch=amd64,i386
+         sample-installer udeb debian-installer optional arch=any
+        '''
+        self.assertEqual(recipe.dsc_binary_architectures(package_list), {'sample': 'arm64', 'sample-data': 'all'})
+
+    def test_download_failure_removes_only_its_partial_file(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            cache = Path(scratch)
+            other = cache / 'other-build.part'
+            other.touch()
+            with patch.object(recipe.urllib.request, 'urlopen', side_effect=OSError('connection lost')):
+                with self.assertRaisesRegex(OSError, 'connection lost'):
+                    recipe.download('https://example.invalid/archive', 'a' * 64, cache)
+            self.assertEqual(list(cache.iterdir()), [other])
+
+    def test_gcp_failure_removes_only_this_jobs_partial_directory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            other = root / 'other-job.part'
+            other.touch()
+            mocks = root / 'mocks.sh'
+            mocks.write_text('''
+mountpoint() { return 0; }
+uname() { printf 'aarch64\\n'; }
+nproc() { printf '32\\n'; }
+mkdir() { :; }
+test() { [[ $1 == -w ]] || builtin test "$@"; }
+mktemp() { command mktemp -d "$TEST_CACHE/.partial.XXXXXXXX"; }
+podman() {
+  if [[ $1 == info ]]; then printf 'true\\n'; return; fi
+  for arg; do
+    case $arg in
+      AURORA_SOURCE_DOWNLOAD_TMP=*) touch "$TEST_CACHE/${arg##*/}/download.part"; return 23 ;;
+    esac
+  done
+  return 24
+}
+''')
+            result = subprocess.run(['bash', str(ROOT / '.github/ci/build-package-on-gcp.sh'), 'aura'], cwd=root,
+                                    env={**os.environ, 'BASH_ENV': str(mocks), 'TEST_CACHE': scratch})
+            self.assertEqual(result.returncode, 23)
+            self.assertEqual(set(root.iterdir()), {other, mocks})

@@ -15,25 +15,64 @@ on:
       allow-gcp:
         type: boolean
         default: false
+      package-plan:
+        description: JSON plan containing the earlier levels and their expected binary identities
+        type: string
+        required: true
 permissions:
   contents: read
 defaults:
   run:
     shell: bash
 jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      gcp-allowed: ${{ steps.route.outputs.gcp-allowed }}
+      artifact-ids: ${{ steps.dependencies.outputs.artifact-ids }}
+      producers: ${{ steps.dependencies.outputs.producers }}
+    steps:
+      - name: Check exact GCP runner eligibility
+        id: route
+        env:
+          GCP_OPT_IN: ${{ vars.AURORA_DEBIAN_GCP_ARM64 }}
+          GCP_REQUESTED: ${{ inputs.allow-gcp }}
+        run: |
+          allowed=false
+          if [ "$GCP_REQUESTED" = true ] && [ "$GCP_OPT_IN" = on ] &&
+             [ "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora ] &&
+             [ "$GITHUB_REF" = refs/heads/main ] &&
+             [ "$GITHUB_WORKFLOW_REF" = aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main ] &&
+             { [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; }; then
+            allowed=true
+          fi
+          printf 'gcp-allowed=%s\n' "$allowed" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: inputs.level > 0
+        with:
+          persist-credentials: false
+      - name: Select only the planned earlier-level artifacts
+        if: inputs.level > 0
+        id: dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_PLAN: ${{ inputs.package-plan }}
+          LEVEL: ${{ inputs.level }}
+        run: python3 scripts/deb_provenance.py resolve --before-level "$LEVEL"
   build:
     name: build (${{ matrix.package.name }})
+    needs: gate
     permissions:
       contents: read
       id-token: write
       attestations: write
     runs-on: >-
       ${{ fromJSON(
-      inputs.allow-gcp &&
-      github.repository == 'aurora-silicon/debian-aurora' &&
-      github.ref == 'refs/heads/main' &&
-      github.workflow_ref == 'aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.gate.outputs.gcp-allowed == 'true' &&
       matrix.package.runner == 'ubuntu-24.04-arm' &&
       contains(fromJSON('["linux-aurora","mesa","aura"]'), matrix.package.name) &&
       '{"group":"aurora-gcp-arm64","labels":"aurora-gcp-arm64"}' ||
@@ -61,9 +100,32 @@ jobs:
         if: inputs.level > 0
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: debian-package-*
-          merge-multiple: true
-          path: out/packages
+          artifact-ids: ${{ needs.gate.outputs.artifact-ids }}
+          path: out/dependencies
+      - name: Verify dependencies before installing them in sbuild
+        if: inputs.level > 0
+        env:
+          PACKAGE_PRODUCERS: ${{ needs.gate.outputs.producers }}
+        run: |
+          if [[ $RUNNER_ENVIRONMENT == self-hosted ]]; then
+            # Keep the verification tools in Debian even if the Spot host
+            # has only the runner and Podman installed.
+            podman run --rm --userns=keep-id:uid=65536,gid=65536 --user 0:0 \
+              -v "$PWD:/src" -w /src -e PACKAGE_PRODUCERS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF \
+              docker.io/library/debian:testing bash -euo pipefail -c '
+                apt-get update -qq
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                  ca-certificates curl python3 >/dev/null
+                curl -fsSL --retry 3 -o /tmp/gh.tar.gz \
+                  https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_arm64.tar.gz
+                printf "%s  %s\n" 5e8a0c51e1a8345f36bd0b8bb88604b6a5388df16f3ab3e3b9b6d794fa223a67 /tmp/gh.tar.gz | sha256sum -c
+                tar -xzf /tmp/gh.tar.gz -C /usr/local/bin --strip-components=2 gh_2.106.0_linux_arm64/bin/gh
+                setpriv --reuid 65536 --regid 65536 --clear-groups \
+                  env HOME=/tmp python3 -B scripts/deb_provenance.py verify out/dependencies out/packages
+              '
+          else
+            python3 scripts/deb_provenance.py verify out/dependencies out/packages
+          fi
       - name: Build natively in a Debian testing container
         env:
           PACKAGE: ${{ matrix.package.name }}
@@ -109,8 +171,13 @@ jobs:
           LC_ALL: C
         run: sha256sum -- *.deb > "debian-package-$PACKAGE.sha256"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: attest
         with:
           subject-path: out/built/debian-package-${{ matrix.package.name }}.sha256
+      - name: Save the manifest's attestation bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: cp -- "$BUNDLE" out/built/provenance.jsonl
       - name: Capture sbuild log on failure
         if: failure()
         run: |
@@ -121,13 +188,20 @@ jobs:
             tail -n 120 sbuild.log
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: success()
+        id: upload
         with:
-          name: debian-package-${{ matrix.package.name }}
+          name: debian-package-${{ matrix.package.name }}-attempt-${{ github.run_attempt }}
           path: out/built/
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+      - name: Record provenance on this build's check run
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          digest=$(sha256sum out/built/provenance.jsonl)
+          printf '::notice file=.github/workflows/package-level.yml,line=1,title=Debian package provenance::%s %s\n' \
+            "$ARTIFACT_ID" "${digest%% *}"
       # A failed attempt keeps its logs under a name later levels never read.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()

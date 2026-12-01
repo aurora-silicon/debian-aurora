@@ -89,23 +89,43 @@ def sha256(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def dsc_binary_architectures(package_list, target='arm64'):
+    """Return the .deb names and concrete architectures from a prepared .dsc."""
+    binaries = {}
+    for record in package_list.strip().splitlines():
+        name, package_type, _, _, *attributes = record.split()
+        if package_type != 'deb':
+            continue
+        architecture = dict(attribute.split('=', 1) for attribute in attributes)['arch']
+        if architecture == 'all':
+            binaries[name] = 'all'
+        elif any(subprocess.run(['dpkg-architecture', f'-a{target}', f'-i{pattern}'], check=False).returncode == 0
+                 for pattern in architecture.split(',')):
+            binaries[name] = target
+    return binaries
+
+
 def download(url, digest, cache):
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / (digest + '-' + url.rstrip('/').rsplit('/', 1)[-1].split('?')[0])
     if target.is_file() and sha256(target) == digest:
         return target
     # Concurrent builds may fetch the same archive; each writes its own file.
-    descriptor, name = tempfile.mkstemp(prefix=target.name + '.', suffix='.part', dir=cache)
+    descriptor, name = tempfile.mkstemp(prefix=target.name + '.', suffix='.part',
+                                        dir=os.environ.get('AURORA_SOURCE_DOWNLOAD_TMP') or cache)
     partial = Path(name)
-    request = urllib.request.Request(url, headers={'User-Agent': 'debian-aurora-builder'})
-    with urllib.request.urlopen(request, timeout=300) as response, os.fdopen(descriptor, 'wb') as output:
-        shutil.copyfileobj(response, output)
-    observed = sha256(partial)
-    if observed != digest:
-        partial.unlink()
-        raise RecipeError(f'{url}: sha256 {observed}, expected {digest}')
-    partial.chmod(0o644)
-    partial.rename(target)
+    try:
+        with os.fdopen(descriptor, 'wb') as output:
+            request = urllib.request.Request(url, headers={'User-Agent': 'debian-aurora-builder'})
+            with urllib.request.urlopen(request, timeout=300) as response:
+                shutil.copyfileobj(response, output)
+        observed = sha256(partial)
+        if observed != digest:
+            raise RecipeError(f'{url}: sha256 {observed}, expected {digest}')
+        partial.chmod(0o644)
+        partial.rename(target)
+    finally:
+        partial.unlink(missing_ok=True)
     return target
 
 
