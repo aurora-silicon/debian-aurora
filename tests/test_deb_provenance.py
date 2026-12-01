@@ -29,7 +29,10 @@ def planned(name):
 def job(package, attempt, job_id, level=0, **overrides):
     return {'name': f'level{level} / build ({package})', 'id': job_id, 'run_id': RUN, 'run_attempt': attempt,
             'status': 'completed', 'conclusion': 'success', 'runner_group_name': provenance.GCP_LABEL,
-            'labels': [provenance.GCP_LABEL], **overrides}
+            'labels': [provenance.GCP_LABEL], 'runner_id': 500 + attempt,
+            'runner_name': f'gcp-arm64-{attempt}',
+            'started_at': f'2026-12-01T1{attempt}:00:00Z',
+            'completed_at': f'2026-12-01T1{attempt}:05:00Z', **overrides}
 
 
 class GCPGateTests(unittest.TestCase):
@@ -80,11 +83,15 @@ class ArtifactSelectionTests(unittest.TestCase):
     def setUp(self):
         self.plan = {'allow-gcp': 'true', 'level0': json.dumps([planned('aura'), planned('mesa')]),
                      'level1': json.dumps([planned('linux-aurora')]), 'level2': '[]', 'level3': '[]'}
-        self.jobs = [job('aura', 2, 12), job('aura', 1, 11), job('mesa', 1, 13), job('linux-aurora', 2, 14, level=1)]
+        self.jobs = [job('aura', 2, 12), job('aura', 1, 11), job('mesa', 1, 13),
+                     job('mesa', 2, 15, runner_id=501, runner_name='gcp-arm64-1',
+                         started_at='2026-12-01T11:00:00Z', completed_at='2026-12-01T11:05:00Z'),
+                     job('linux-aurora', 2, 14, level=1)]
         self.artifacts = [self.artifact('aura', 1, 101), self.artifact('aura', 2, 102),
                           self.artifact('mesa', 1, 103), self.artifact('linux-aurora', 2, 104),
                           self.artifact('unplanned', 2, 105)]
         self.receipts = {i: [self.receipt(i + 90)] for i in range(11, 15)}
+        self.receipts[15] = []
 
     @staticmethod
     def artifact(package, attempt, artifact_id):
@@ -114,8 +121,27 @@ class ArtifactSelectionTests(unittest.TestCase):
         selected = self.resolve()
         self.assertEqual([producer['id'] for producer in selected], [102, 103])
         self.assertEqual([producer['invocation'].rsplit('/', 1)[-1] for producer in selected], ['2', '1'])
-        self.assertFalse(any(f'/check-runs/{i}/' in endpoint for i in (11, 14) for endpoint in self.endpoints))
+        self.assertFalse(any(f'/check-runs/{i}/' in endpoint for i in (11, 14, 15) for endpoint in self.endpoints))
         self.assertEqual([producer['id'] for producer in self.resolve(before=4)], [102, 103, 104])
+
+    def test_copied_job_in_later_attempt_retains_middle_producing_attempt(self):
+        self.jobs = [
+            job('aura', 1, 11, conclusion='failure'),
+            job('aura', 2, 12),
+            job('aura', 3, 16, runner_id=502, runner_name='gcp-arm64-2',
+                started_at='2026-12-01T12:00:00Z', completed_at='2026-12-01T12:05:00Z'),
+            job('mesa', 1, 13),
+            job('mesa', 2, 15, runner_id=501, runner_name='gcp-arm64-1',
+                started_at='2026-12-01T11:00:00Z', completed_at='2026-12-01T11:05:00Z'),
+            job('mesa', 3, 17, runner_id=501, runner_name='gcp-arm64-1',
+                started_at='2026-12-01T11:00:00Z', completed_at='2026-12-01T11:05:00Z'),
+        ]
+        self.receipts[16] = []
+        self.receipts[17] = []
+        selected = self.resolve()
+        self.assertEqual([producer['id'] for producer in selected], [102, 103])
+        self.assertEqual([producer['invocation'].rsplit('/', 1)[-1] for producer in selected], ['2', '1'])
+        self.assertFalse(any(f'/check-runs/{i}/' in endpoint for i in (11, 15, 16, 17) for endpoint in self.endpoints))
 
     def test_superseded_attempt_is_rejected(self):
         self.receipts[12] = [self.receipt(101)]

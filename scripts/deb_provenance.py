@@ -16,6 +16,16 @@ RECEIPT_TITLE = 'Debian package provenance'
 LEVELS = ('level0', 'level1', 'level2', 'level3')
 
 
+def _execution_identity(job):
+    started = job.get('started_at')
+    completed = job.get('completed_at')
+    if not (isinstance(started, str) and started and isinstance(completed, str) and completed):
+        return None
+    return (started, completed, job.get('runner_id'), job.get('runner_name'),
+            job.get('runner_group_name'), tuple(job.get('labels') or ()),
+            job.get('status'), job.get('conclusion'))
+
+
 def effective_job(jobs, run, level, package, runner, allow_gcp):
     name = f'{level} / build ({package})'
     matching = [job for job in jobs if job['name'] == name and job['run_id'] == run]
@@ -25,11 +35,26 @@ def effective_job(jobs, run, level, package, runner, allow_gcp):
         job = latest[0]
         labels = job['labels'] or ()
         if job['status'] == 'completed' and job['conclusion'] == 'success':
+            environment = None
             if job['runner_group_name'] == 'GitHub Actions' and runner in labels:
-                return job, 'github-hosted'
-            if (allow_gcp and runner == 'ubuntu-24.04-arm' and package in GCP_PACKAGES
-                    and job['runner_group_name'] == GCP_LABEL and GCP_LABEL in labels):
-                return job, 'self-hosted'
+                environment = 'github-hosted'
+            elif (allow_gcp and runner == 'ubuntu-24.04-arm' and package in GCP_PACKAGES
+                  and job['runner_group_name'] == GCP_LABEL and GCP_LABEL in labels):
+                environment = 'self-hosted'
+            if environment is not None:
+                # On a partial rerun GitHub copies untouched successful matrix
+                # jobs into the new attempt with a fresh check-run ID but the
+                # original execution timestamps and runner identity. Resolve
+                # back to the original producing attempt and check run.
+                identity = _execution_identity(job)
+                if identity is not None:
+                    same_exec = [item for item in matching if _execution_identity(item) == identity]
+                    origin_attempt = min(item['run_attempt'] for item in same_exec)
+                    origins = [item for item in same_exec if item['run_attempt'] == origin_attempt]
+                    if len(origins) != 1:
+                        raise ValueError(f'{name}: ambiguous original check run for effective execution')
+                    job = origins[0]
+                return job, environment
     raise ValueError(f'{name}: effective build job did not succeed on an eligible runner')
 
 
