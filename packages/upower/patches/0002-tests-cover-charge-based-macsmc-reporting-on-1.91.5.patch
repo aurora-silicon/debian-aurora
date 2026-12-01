@@ -5,7 +5,6 @@ Subject: [PATCH] tests: cover charge-based macsmc reporting on 1.91.5
 
 Exercise kernel time estimates alongside capacity, cycle count and existing live charge thresholds. Run the Linux suite on Fedora 45 arm64.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/linux/integration-test.py | 28 ++++++++++++++++++++++++++++
  1 file changed, 28 insertions(+)

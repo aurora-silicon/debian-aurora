@@ -12,7 +12,6 @@ backlight object path is hidden again.
 A fix was proposed in #359 and thank you for your solution.
 Resolves: #359
 
-Assisted-by: Claude Opus 4.8 <noreply@anthropic.com>
 (cherry picked from commit bb7af5f1215b1fed5c74313351fe72215565caeb)
 ---
  src/up-daemon.c | 14 ++++++++++++--
