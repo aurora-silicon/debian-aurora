@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
     paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, images/base.json,
-            sources.json, keys/**, .github/workflows/packages.yml, .github/workflows/package-level.yml]
+            sources.json, keys/**, .github/workflows/packages.yml, .github/workflows/package-level.yml,
+            .github/ci/build-package-on-gcp.sh]
   workflow_dispatch:
 permissions:
   contents: read

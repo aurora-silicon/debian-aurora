@@ -19,7 +19,14 @@ defaults:
     shell: bash
 jobs:
   build:
-    runs-on: ${{ matrix.package.runner }}
+    runs-on: ${{
+      vars.AURORA_DEBIAN_GCP_ARM64 == 'on' &&
+      github.repository == 'aurora-silicon/debian-aurora' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      matrix.package.runner == 'ubuntu-24.04-arm' &&
+      contains(fromJSON('["linux-aurora","mesa","aura"]'), matrix.package.name) &&
+      'aurora-gcp-arm64' || matrix.package.runner }}
     # GitHub's limit for a hosted job.
     timeout-minutes: 360
     strategy:
@@ -45,28 +52,32 @@ jobs:
           CROSS: ${{ matrix.package.runner == 'ubuntu-24.04' && '--cross' || '' }}
         run: |
           set -euo pipefail
-          # sbuild and mmdebstrap build in unprivileged user namespaces, which
-          # Ubuntu's AppArmor policy restricts on the runner.
-          if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
           mkdir -p out/packages
           find out/packages -maxdepth 1 -type f ! -name '*.build' -printf '%f\n' | sort > "$RUNNER_TEMP/inputs"
-          docker run --rm --privileged -v "$PWD:/src" -w /src -e PACKAGE -e CROSS -e BUILDER_UID="$(id -u)" \
-            debian:testing bash -euo pipefail -c '
-              apt-get update -qq
-              extra_pkgs=()
-              if [[ $PACKAGE == aurora-flatpak-gl ]]; then
-                extra_pkgs=(binutils bubblewrap dbus-daemon elfutils flatpak flatpak-builder libarchive-tools ostree zstd)
-              fi
-              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
-                debian-archive-keyring dpkg-dev git mmdebstrap patch python3 sbuild uidmap xz-utils \
-                "${extra_pkgs[@]}" >/dev/null
-              # The unshare backend runs as an ordinary user with subordinate IDs.
-              useradd --create-home --uid "$BUILDER_UID" builder
-              usermod --add-subuids 100000-165535 --add-subgids 100000-165535 builder
-              runuser -u builder -- env AURORA_BUILD_JOBS="$(nproc)" scripts/build-package $CROSS "$PACKAGE"
-            ' 2>&1 | tee build.log
+          if [[ $RUNNER_ENVIRONMENT == self-hosted ]]; then
+            bash .github/ci/build-package-on-gcp.sh "$PACKAGE" 2>&1 | tee build.log
+          else
+            # Ubuntu's AppArmor policy restricts the user namespaces used by
+            # sbuild and mmdebstrap on GitHub-hosted runners.
+            if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+              sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            fi
+            docker run --rm --privileged -v "$PWD:/src" -w /src -e PACKAGE -e CROSS -e BUILDER_UID="$(id -u)" \
+              debian:testing bash -euo pipefail -c '
+                apt-get update -qq
+                extra_pkgs=()
+                if [[ $PACKAGE == aurora-flatpak-gl ]]; then
+                  extra_pkgs=(binutils bubblewrap dbus-daemon elfutils flatpak flatpak-builder libarchive-tools ostree zstd)
+                fi
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
+                  debian-archive-keyring dpkg-dev git mmdebstrap patch python3 sbuild uidmap xz-utils \
+                  "${extra_pkgs[@]}" >/dev/null
+                # The unshare backend runs as an ordinary user with subordinate IDs.
+                useradd --create-home --uid "$BUILDER_UID" builder
+                usermod --add-subuids 100000-165535 --add-subgids 100000-165535 builder
+                runuser -u builder -- env AURORA_BUILD_JOBS="$(nproc)" scripts/build-package $CROSS "$PACKAGE"
+              ' 2>&1 | tee build.log
+          fi
           # Only this recipe's own results go into its artifact. Exclude sbuild's
           # timestamped *.build logs whose ISO-8601 colons actions/upload-artifact rejects.
           mkdir -p out/built
