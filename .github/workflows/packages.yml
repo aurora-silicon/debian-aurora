@@ -2,7 +2,7 @@ name: Debian Aurora packages
 on:
   push:
     branches: [main]
-    paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, images/base.json,
+    paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, scripts/deb_provenance.py, images/base.json,
             sources.json, keys/**, .github/workflows/packages.yml, .github/workflows/package-level.yml,
             .github/ci/build-package-on-gcp.sh]
   workflow_dispatch:
@@ -26,11 +26,26 @@ jobs:
     needs: checks
     runs-on: ubuntu-24.04
     outputs:
+      allow-gcp: ${{ steps.route.outputs.allow-gcp }}
       level0: ${{ steps.plan.outputs.level0 }}
       level1: ${{ steps.plan.outputs.level1 }}
       level2: ${{ steps.plan.outputs.level2 }}
       level3: ${{ steps.plan.outputs.level3 }}
     steps:
+      - name: Check eligibility for the GCP runner
+        id: route
+        env:
+          GCP_OPT_IN: ${{ vars.AURORA_DEBIAN_GCP_ARM64 }}
+        run: |
+          allow_gcp=false
+          if [ "$GCP_OPT_IN" = on ] &&
+             [ "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora ] &&
+             [ "$GITHUB_REF" = refs/heads/main ] &&
+             [ "$GITHUB_WORKFLOW_REF" = aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main ] &&
+             { [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; }; then
+            allow_gcp=true
+          fi
+          echo "allow-gcp=$allow_gcp" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
@@ -126,48 +141,66 @@ jobs:
   level0:
     needs: plan
     uses: ./.github/workflows/package-level.yml
+    permissions: {contents: read, id-token: write, attestations: write}
     with:
       level: 0
       packages: ${{ needs.plan.outputs.level0 }}
+      allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
   level1:
     needs: [plan, level0]
     if: needs.plan.outputs.level1 != '[]'
     uses: ./.github/workflows/package-level.yml
+    permissions: {contents: read, id-token: write, attestations: write}
     with:
       level: 1
       packages: ${{ needs.plan.outputs.level1 }}
+      allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
   level2:
     needs: [plan, level1]
     if: needs.plan.outputs.level2 != '[]'
     uses: ./.github/workflows/package-level.yml
+    permissions: {contents: read, id-token: write, attestations: write}
     with:
       level: 2
       packages: ${{ needs.plan.outputs.level2 }}
+      allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
   level3:
     needs: [plan, level2]
     if: needs.plan.outputs.level3 != '[]'
     uses: ./.github/workflows/package-level.yml
+    permissions: {contents: read, id-token: write, attestations: write}
     with:
       level: 3
       packages: ${{ needs.plan.outputs.level3 }}
+      allow-gcp: ${{ needs.plan.outputs.allow-gcp == 'true' }}
 
   # The signing key is only in the testing-signing environment, and it signs
   # in a container without network.
   sign:
-    needs: [level0, level1, level2, level3]
+    needs: [plan, level0, level1, level2, level3]
     # Levels the graph does not need are skipped, not failed.
     if: ${{ !cancelled() && !failure() && needs.level0.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     environment: testing-signing
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
     steps:
+      - name: Check the branch before signing
+        run: test "$GITHUB_REF" = refs/heads/main
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: debian-package-*
-          merge-multiple: true
-          path: candidate
+          path: unsigned
+      - name: Verify the package build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_PLAN: ${{ toJSON(needs.plan.outputs) }}
+        run: python3 scripts/deb_provenance.py unsigned candidate
       - name: Prepare the isolated signer before loading credentials
         run: |
           docker build -t debian-aurora-signer - <<'EOF'

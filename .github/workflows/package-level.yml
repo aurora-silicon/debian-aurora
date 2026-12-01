@@ -12,6 +12,9 @@ on:
         description: JSON list of the recipes of this level, as {"name", "runner"} objects
         type: string
         required: true
+      allow-gcp:
+        type: boolean
+        default: false
 permissions:
   contents: read
 defaults:
@@ -19,14 +22,22 @@ defaults:
     shell: bash
 jobs:
   build:
-    runs-on: ${{
-      vars.AURORA_DEBIAN_GCP_ARM64 == 'on' &&
+    name: build (${{ matrix.package.name }})
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    runs-on: >-
+      ${{ fromJSON(
+      inputs.allow-gcp &&
       github.repository == 'aurora-silicon/debian-aurora' &&
       github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       matrix.package.runner == 'ubuntu-24.04-arm' &&
       contains(fromJSON('["linux-aurora","mesa","aura"]'), matrix.package.name) &&
-      'aurora-gcp-arm64' || matrix.package.runner }}
+      '{"group":"aurora-gcp-arm64","labels":"aurora-gcp-arm64"}' ||
+      (matrix.package.runner == 'ubuntu-24.04' && '"ubuntu-24.04"' || '"ubuntu-24.04-arm"')) }}
     # GitHub's limit for a hosted job.
     timeout-minutes: 360
     strategy:
@@ -34,6 +45,13 @@ jobs:
       matrix:
         package: ${{ fromJSON(inputs.packages) }}
     steps:
+      - name: Check the self-hosted route before checkout
+        if: runner.environment == 'self-hosted'
+        run: |
+          test "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_WORKFLOW_REF" = aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main
+          test "$GITHUB_EVENT_NAME" = push || test "$GITHUB_EVENT_NAME" = workflow_dispatch
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # recipe.py dates each changelog entry from the recipe's last commit.
@@ -84,6 +102,15 @@ jobs:
           find out/packages -maxdepth 1 -type f ! -name '*.build' -printf '%f\n' | sort |
             comm -13 "$RUNNER_TEMP/inputs" - | while read -r file; do mv "out/packages/$file" out/built/; done
           ls -l out/built
+      - name: Hash the binary packages for provenance
+        working-directory: out/built
+        env:
+          PACKAGE: ${{ matrix.package.name }}
+          LC_ALL: C
+        run: sha256sum -- *.deb > "debian-package-$PACKAGE.sha256"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/built/debian-package-${{ matrix.package.name }}.sha256
       - name: Capture sbuild log on failure
         if: failure()
         run: |
