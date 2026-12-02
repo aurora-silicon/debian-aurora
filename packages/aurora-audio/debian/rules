@@ -9,9 +9,9 @@ override_dh_auto_install:
 	# MCA speaker PCMs and the J616's wake on period interrupts: a clock slew
 	# no longer re-prepares the speaker sink.
 	install -Dm644 debian/99-aurora-speaker-irq.conf $(SHARE)/wireplumber/wireplumber.conf.d/99-aurora-speaker-irq.conf
-	# The legacy speaker graphs are installed and named by the WirePlumber rules.
+	# speakerguardd v2 builds these boards' speaker graphs from the Mac's own
+	# tuning: no Asahi speaker graph is installed or named for them.
 	for board in j316 j413 j616 j700; do \
-	  test -s $(SHARE)/asahi-audio/$$board/graph.json || exit 1; \
-	  grep -q /usr/share/asahi-audio/$$board/graph.json $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf || exit 1; \
+	  test ! -e $(SHARE)/asahi-audio/$$board/graph.json || exit 1; \
+	  ! grep -q /usr/share/asahi-audio/$$board/graph.json $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf || exit 1; \
 	done
-	test -s $(SHARE)/asahi-audio/j700/48.wav

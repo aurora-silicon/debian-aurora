@@ -20,8 +20,8 @@ override_dh_auto_install:
 	install -Dm755 debian/60-aurora-speaker-protection $(PKG)/etc/update-motd.d/60-aurora-speaker-protection
 	install -Dm644 debian/aurora-speaker-legacy-notice.desktop $(PKG)/etc/xdg/autostart/aurora-speaker-legacy-notice.desktop
 
-# speakerguardd v2 is opt in on Aurora's Debian testing images (alarm-aurora's preset enables the
-# unit): installed disabled and never started from the maintainer scripts. The
-# user runs aurora-speaker-upgrade, or enables the unit (README.Debian).
+# Enabled, as alarm-aurora's and fedora-aurora's presets enable it: at boot it moves a Mac
+# whose own tuning passes the silent self-check to speakerguardd v2, the only speaker protection.
+# Not started by the maintainer scripts: the switch happens at the next boot.
 override_dh_installsystemd:
-	dh_installsystemd --no-enable --no-start aurora-speaker-upgrade.service
+	dh_installsystemd --no-start aurora-speaker-upgrade.service

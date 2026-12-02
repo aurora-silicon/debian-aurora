@@ -35,11 +35,11 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | --- | --- | --- | --- |
 | alsa-ucm-conf-aurora | alsa-ucm-conf-aurora | upstream | |
 | aurora-audio | aurora-audio | upstream | built |
-| speakerguardd | speakerguardd | upstream | built |
+| speakerguardd | speakerguardd | upstream | built, not installed (replaced by speakerguardd v2) |
 | speakerguardd-v2 | speakerguardd-v2 | upstream | built |
 | aurora-speaker-upgrade | aurora-speaker-upgrade | upstream | built |
-| speakersafetyd | speakersafetyd | rebuild (Debian 3.0.0) | built |
-| speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles | native | built (deprecated legacy protection, docs/parity/audio.md) |
+| speakersafetyd | speakersafetyd | rebuild (Debian 3.0.0) | built, not installed (replaced by speakerguardd v2) |
+| speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles | native | built, not installed (replaced by speakerguardd v2, docs/parity/audio.md) |
 | alsa-utils-aurora | alsa-utils | rebuild | built |
 | pipewire | pipewire | rebuild | built |
 | lsp-plugins-lv2 | lsp-plugins | rebuild | built |

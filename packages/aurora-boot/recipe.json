@@ -1,6 +1,6 @@
 {
   "source": "aurora-boot",
-  "version": "20261018.4",
+  "version": "20261018.5",
   "kind": "native",
   "changes": "Boot integration of Aurora's Debian testing images: the initrd (dracut) contents and order of alarm-aurora's mkinitcpio hooks, GRUB settings, and the image's unit presets.\nupdate-grub runs Debian's (diverted to update-grub.debian) and then aurora-harden-grub, so a regenerated grub.cfg keeps GRUB's lookups on the startup disk.",
   "alarm": ["aurora-boot"],

@@ -14,14 +14,14 @@ For everyone who changes this repository, human or agent. Aurora Silicon's ruleb
 - A rebuild of a Debian package is preferred when Debian testing ships the same software. It keeps Debian's source name and adds `+auroraN` to Debian's version.
 - Maintainer `Aurora Silicon <noreply@aurorasilicon.org>`. Install paths follow Debian (merged `/usr`, `/usr/lib/<triplet>`), not Arch.
 - A package that replaces a Debian package of another name declares `Provides`, `Conflicts` and `Replaces`.
-- Units are enabled by `dh_installsystemd` only where alarm-aurora's preset enables them; everything else is `--no-enable`; aurora-speaker-upgrade.service is the one exception, installed disabled because speakerguardd v2 is opt in. `aurora-boot`'s presets record the same decisions, and an image build fails if its first boot would change a unit.
+- Units are enabled by `dh_installsystemd` only where alarm-aurora's preset enables them; everything else is `--no-enable`; aurora-speaker-upgrade.service is enabled, as alarm-aurora's and fedora-aurora's presets enable it. `aurora-boot`'s presets record the same decisions, and an image build fails if its first boot would change a unit.
 - Build-Depends must resolve in a cross build: `:native` on build tools whose `Multi-Arch` is `allowed`, `same` or absent, never on `Multi-Arch: foreign` ones, and never the target compiler.
 - Packages are `arm64` or `all`. The x86-64 FEX guest libraries are the one exception and say so.
 - `python3 scripts/recipe.py check` must pass. Build what you change with `scripts/build-package` (`--cross` on amd64), and record each package's outcome in `docs/parity/`.
 
 ## Safety and content
 
-- Hardware safety values come from the machine, never from tables or constants in a recipe. Speaker output stays off unless a protection daemon holds it; no package may enable speakers another way. speakerguardd v2 is the protection; until it is the default, the legacy daemons (speakersafetyd with speakersafetyd-aurora-profiles, speakerguardd 0.1) run on fixed per-model values and are carried for the Macs they support as a deprecated exception, and v2 is opt in through aurora-speaker-upgrade (docs/parity/audio.md).
+- Hardware safety values come from the machine, never from tables or constants in a recipe. Speaker output stays off unless a protection daemon holds it; no package may enable speakers another way. speakerguardd v2 is the only speaker protection: aurora-audio requires it and aurora-speaker-upgrade and replaces the speakersafetyd, speakersafetyd-aurora-profiles and speakerguardd 0.1 builds Aurora shipped; those source packages stay buildable but no install pulls them (docs/parity/audio.md).
 - No Apple code, firmware or tuning values, and no private keys, in this repository. The development signing key (`scripts/dev-signing-key`) stays local; publication refuses a keyring that carries it.
 
 ## Images and checks

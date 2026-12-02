@@ -50,7 +50,21 @@ Debian name:
   `util-linux`, `alsa-utils` and `systemd`, and suggests `speakerguardd-v2`
   and `lzfse` (alarm-aurora's optdepends).
 
-How the speakers are held (alarm-aurora's chain, except that v2 is opt in):
+How the speakers are held (alarm-aurora's and fedora-aurora's chain):
+
+- speakerguardd v2 is the only speaker stack (aurora-audio 4.1.aurora2-5).
+  aurora-audio requires speakerguardd-v2 and aurora-speaker-upgrade, conflicts
+  with and replaces the speakersafetyd (<< 3.0.0-1+aurora2),
+  speakersafetyd-aurora-profiles (<< 1.3) and speakerguardd 0.1 builds this
+  repository shipped, and installs no Asahi speaker graph, so an upgrade
+  removes the legacy daemons. aurora-speaker-upgrade.service is enabled: at
+  boot it moves a Mac whose own tuning passes the silent self-check to v2; a
+  refused Mac keeps its speakers at the kernel's floor. The speakersafetyd,
+  speakersafetyd-aurora-profiles and speakerguardd source packages stay in
+  the repository for a user who installs one on purpose; no install pulls
+  them. The older notes below describe the opt-in period.
+
+Opt-in period (before aurora-audio 4.1.aurora2-5):
 
 - speakerguardd v2 is opt in, and the legacy daemons are deprecated. A
   fresh install keeps speakersafetyd (with the profiles) and, on the J700,
