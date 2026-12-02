@@ -1,10 +1,18 @@
 # Images
 
 ```sh
-scripts/build-image PROFILE REPOSITORY [CHANNEL]
+scripts/build-image PROFILE REPOSITORY [CHANNEL [EDGE_SNAPSHOT]]
 ```
 
-`PROFILE` is `debian-kde`, `debian-gnome` or `debian-minimal`. `REPOSITORY` is the signed Aurora package repository the image installs from: an https URL, or a local `scripts/sign-repository.py` output directory, which `build-image` serves on loopback so apt reaches it at the same URL outside and inside the image. `CHANNEL` (`testing`, `stable` or `edge`) is the Aurora feed the installed system follows. The build needs root on a disposable native arm64 builder, as the shared finalizer does. A Stable image installs only from a Stable snapshot, and any other image from its own channel's or a Testing one: `build-image` checks a local repository with `scripts/check-repository.py --image`, and takes a remote one's distribution from the channel. In CI, `images.yml` runs it in a privileged `debian:testing` container on `ubuntu-24.04-arm`, from a `testing-`, `stable-` or `edge-YYYYMMDD.N` package release it has checked the same way.
+`PROFILE` is `debian-kde`, `debian-gnome` or `debian-minimal`. `REPOSITORY` is the signed Aurora package repository the image installs from. Testing and Stable accept a URL or a local repository directory. Edge takes the extracted signed repository directory and its `edge-YYYYMMDD.N` tag. The build serves local repositories on loopback for apt. `CHANNEL` selects the installed system's Aurora feed. In CI, `images.yml` runs the build in a privileged native arm64 container after verifying the selected package release.
+
+## Edge releases
+
+Dispatch **Debian Aurora packages** on `main` with `channel=edge`, the full Linux and Mesa revisions used by the package recipes, and the successful Linux Edge publication's run ID and attempt. The workflow checks the Linux publication, verifies the Mesa pin against `aurora-wip`, builds and verifies the Debian package attestations, and signs the `aurora-edge` suite. The signed APT Release authenticates `edge-sources.json`, which records the source trees and package digests. The release holds an attested repository archive identified by the `edge-YYYYMMDD.N` tag.
+
+Dispatch **Debian Aurora images** on `main` for each profile with `channel=edge` and the same package tag. The builder installs the exact kernel and Mesa packages, checks the installed kernel and Borealis DSO against the signed package contents, and writes `out/<profile>-installer/edge-image-proof.json`. The candidate includes that proof beside the archive and at its root. The workflow attests both subjects.
+
+After staging and qualification in aurora-distributions, dispatch **Publish signed installer payload** on `main` with the profile, image run ID, and merged `edge-train-revision`. The Pages workflow serves the Debian snapshot named by the adopted train at `https://aurorasilicon.org/debian-aurora/edge` (suite `aurora-edge`, component `main`). Its optional Edge tag asserts the adopted tag.
 
 ## The build
 

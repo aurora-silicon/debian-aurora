@@ -16,6 +16,10 @@ none. A --stable snapshot other than the served one is a promotion, which
 deploy-pages.yml lets through only with the stable-promotion environment's
 approval.
 
+Edge serves only the Debian snapshot and source pair named by the adopted
+central Edge train. --edge asserts that tag. Publishing a candidate by itself
+does not select it for deployment.
+
 A given tag or newer release that fails is reported, and the next one that
 passes is staged instead, so one bad release does not stop every channel being
 signed again. The deployment replaces the whole site, so a channel that is
@@ -39,6 +43,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+
+import edge
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET = 'debian-aurora-repository.tar'
@@ -77,7 +83,7 @@ def download(tag, directory):
     return directory / ASSET
 
 
-def stage(channel, explicit, releases, keyring, output, download=download, floor=None):
+def stage(channel, explicit, releases, keyring, output, download=download, floor=None, adopted_edge=None):
     """Stage channel's snapshot.
 
     Returns (tag or None, check result, failures, fatal, whether Stable is promoted). A channel that is
@@ -92,8 +98,18 @@ def stage(channel, explicit, releases, keyring, output, download=download, floor
     if channel == 'stable' and not explicit and served is None:
         return None, None, [], False, False
     failures = []
-    candidates = ([explicit] if explicit else []) + [tag for tag in releases_of(releases, channel)[:TRIES]
-                                                      if tag != explicit]
+    if channel == 'edge':
+        tag, pair = adopted_edge or (None, None)
+        if explicit and explicit != tag:
+            return None, None, [f'edge: {explicit} is not the adopted Edge snapshot'], True, False
+        if tag is None and served is not None:
+            return None, None, ['edge: the live feed has no adopted snapshot'], True, False
+        if tag is not None and tag not in releases_of(releases, channel):
+            return None, None, [f'edge: the adopted snapshot {tag} is not published'], True, False
+        candidates = [tag] if tag else []
+    else:
+        candidates = ([explicit] if explicit else []) + [tag for tag in releases_of(releases, channel)[:TRIES]
+                                                          if tag != explicit]
     for tag in candidates:
         match = TAG.fullmatch(tag)
         if not match or match['channel'] != channel:
@@ -110,13 +126,14 @@ def stage(channel, explicit, releases, keyring, output, download=download, floor
                 repository = Path(work) / 'repository'
                 with tarfile.open(archive) as snapshot:
                     snapshot.extractall(repository, filter='data')
-                result = checker.check(repository, channel, keyring, served=served, hold=hold)
+                edge_selection = {'edge_tag': tag, 'edge_pair': pair} if channel == 'edge' else {}
+                result = checker.check(repository, channel, keyring, served=served, hold=hold, **edge_selection)
             except subprocess.CalledProcessError as error:
                 if not hold:
                     failures.append(f'{channel}: {tag}: {" ".join(error.cmd[:3])} failed: '
                                     f'{(error.stderr or "").strip()}')
                 continue
-            except (SystemExit, tarfile.TarError, OSError) as error:
+            except (SystemExit, tarfile.TarError, OSError, ValueError, KeyError, TypeError) as error:
                 if not hold:
                     failures.append(f'{channel}: {tag}: {error}')
                 continue
@@ -126,6 +143,8 @@ def stage(channel, explicit, releases, keyring, output, download=download, floor
         snapshot = checker.signer.parse_date(result['snapshot-date'], 'snapshot date')
         promoted = channel == 'stable' and not hold and (served is None or snapshot != served[1])
         return tag, result, failures, False, promoted
+    if channel == 'edge' and adopted_edge is not None:
+        return None, None, failures, True, False
     if served is not None:
         return None, None, failures + [f'{channel}: no release of the snapshot it serves (signed {served[0]}) or '
                                        'a newer one passed'], True, False
@@ -134,12 +153,12 @@ def stage(channel, explicit, releases, keyring, output, download=download, floor
     return None, None, failures, False, False
 
 
-def stage_all(explicit, releases, keyring, output, download=download, floors=None):
+def stage_all(explicit, releases, keyring, output, download=download, floors=None, adopted_edge=None):
     """Stage every channel; explicit and floors map channels to a given tag and a floor."""
     summary = {'tags': {}, 'failed': [], 'fatal': [], 'stable-promotion': False, 'snapshots': {}}
     for channel in checker.signer.CHANNELS:
         tag, result, failures, fatal, promoted = stage(channel, explicit.get(channel), releases, keyring, output,
-                                                       download, (floors or {}).get(channel))
+                                                       download, (floors or {}).get(channel), adopted_edge)
         summary['failed'] += failures
         if fatal:
             summary['fatal'].append(channel)
@@ -162,7 +181,12 @@ def main():
         sys.exit(f'{args.output} exists; use a new directory')
     releases = json.loads(args.releases.read_text())
     explicit = {channel: getattr(args, channel) for channel in checker.signer.CHANNELS}
-    summary = stage_all(explicit, releases, args.keyring, args.output)
+    try:
+        adopted_edge = edge.live_adoption()
+    except (ValueError, TypeError, KeyError, OSError) as error:
+        sys.exit(f'cannot read the adopted Edge train: {error}')
+    summary = stage_all(explicit, releases, args.keyring, args.output, adopted_edge=adopted_edge)
+    summary['edge-adoption'] = adopted_edge if 'edge' in summary['tags'] else None
     for failure in summary['failed']:
         print(failure, file=sys.stderr)
     print(json.dumps(summary))

@@ -6,10 +6,24 @@ on:
             sources.json, keys/**, .github/workflows/packages.yml, .github/workflows/package-level.yml,
             .github/ci/build-package-on-gcp.sh]
   workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [testing, edge]
+        default: testing
+      linux-revision:
+        description: Selected full Linux main commit (Edge only)
+        default: ''
+      mesa-revision:
+        description: Selected full Mesa aurora-wip commit (Edge only)
+        default: ''
+      linux-publication:
+        description: Successful Linux Edge kernel-release run ID and attempt (RUN_ID/ATTEMPT, Edge only)
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: debian-packages-${{ github.ref }}
+  group: debian-packages-${{ github.ref }}-${{ inputs.channel || 'testing' }}
   cancel-in-progress: false
 defaults:
   run:
@@ -31,6 +45,9 @@ jobs:
       level1: ${{ steps.plan.outputs.level1 }}
       level2: ${{ steps.plan.outputs.level2 }}
       level3: ${{ steps.plan.outputs.level3 }}
+      edge-tag: ${{ steps.edge.outputs.tag }}
+      edge-pair: ${{ steps.edge.outputs.pair }}
+      linux-source-sha256: ${{ steps.linux-publication.outputs.source-sha256 }}
     steps:
       - name: Check eligibility for the GCP runner
         id: route
@@ -50,6 +67,51 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Confirm the requested pair matches the package recipes
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          LINUX: ${{ inputs.linux-revision }}
+          MESA: ${{ inputs.mesa-revision }}
+          PUBLICATION: ${{ inputs.linux-publication }}
+        run: |
+          set -euo pipefail
+          if [[ $CHANNEL == edge ]]; then
+            [[ $GITHUB_REPOSITORY == aurora-silicon/debian-aurora && $GITHUB_REF == refs/heads/main ]]
+            [[ $PUBLICATION =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]]
+            python3 scripts/edge.py pins "$LINUX" "$MESA"
+          else
+            [[ -z $LINUX && -z $MESA && -z $PUBLICATION ]]
+          fi
+      - id: linux-publication
+        if: inputs.channel == 'edge'
+        uses: aurora-silicon/linux/.github/actions/verify-edge-source@5d340223ef75e9fcb691e83c54bcf1c82dd3973e
+        with:
+          revision: ${{ inputs.linux-revision }}
+          publication: ${{ inputs.linux-publication }}
+          token: ${{ github.token }}
+      - name: Verify Mesa ancestry and record the source trees
+        id: edge
+        if: inputs.channel == 'edge'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINUX: ${{ inputs.linux-revision }}
+          MESA: ${{ inputs.mesa-revision }}
+        run: |
+          set -euo pipefail
+          mesa_repo=aurora-silicon/mesa
+          [[ $(gh api "repos/$mesa_repo" --jq .default_branch) == aurora-wip ]]
+          mesa_tip=$(gh api "repos/$mesa_repo/git/ref/heads/aurora-wip" --jq .object.sha)
+          [[ $mesa_tip =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$mesa_repo/compare/$MESA...$mesa_tip" --jq .status | grep -Eqx 'ahead|identical'
+          linux_tree=$(gh api "repos/aurora-silicon/linux/git/commits/$LINUX" --jq .tree.sha)
+          mesa_tree=$(gh api "repos/$mesa_repo/git/commits/$MESA" --jq .tree.sha)
+          [[ $linux_tree =~ ^[0-9a-f]{40}$ && $mesa_tree =~ ^[0-9a-f]{40}$ ]]
+          pair=$(jq -cn --arg linux "$LINUX" --arg mesa "$MESA" --arg lt "$linux_tree" --arg mt "$mesa_tree" \
+            '{linux:{repository:"aurora-silicon/linux",branch:"main",revision:$linux,tree:$lt},
+              mesa:{repository:"aurora-silicon/mesa",branch:"aurora-wip",revision:$mesa,tree:$mt}}')
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          tag="edge-$(date -u -d "$created" +%Y%m%d).${GITHUB_RUN_NUMBER}"
+          printf 'tag=%s\npair=%s\n' "$tag" "$pair" >> "$GITHUB_OUTPUT"
       - name: Order the recipes by their build dependencies
         id: plan
         run: |
@@ -195,7 +257,7 @@ jobs:
   sign:
     needs: [plan, level0, level1, level2, level3]
     # Levels the graph does not need are skipped, not failed.
-    if: ${{ !cancelled() && !failure() && needs.level0.result == 'success' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && !failure() && needs.level0.result == 'success' && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     environment: testing-signing
     permissions:
@@ -222,6 +284,18 @@ jobs:
         env:
           PACKAGE_PRODUCERS: ${{ steps.packages.outputs.producers }}
         run: python3 scripts/deb_provenance.py verify unsigned candidate
+      - name: Bind the attested DEBs to the selected Linux and Mesa sources
+        if: inputs.channel == 'edge'
+        env:
+          EDGE_TAG: ${{ needs.plan.outputs.edge-tag }}
+          EDGE_PAIR: ${{ needs.plan.outputs.edge-pair }}
+          LINUX_PUBLICATION: ${{ inputs.linux-publication }}
+          LINUX_SOURCE_SHA256: ${{ needs.plan.outputs.linux-source-sha256 }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$EDGE_PAIR" > edge-pair.json
+          python3 scripts/edge.py record candidate "$EDGE_TAG" edge-pair.json "$LINUX_PUBLICATION" \
+            "$LINUX_SOURCE_SHA256" "$GITHUB_SHA" edge-sources.json
       - name: Prepare the isolated signer before loading credentials
         run: |
           docker build -t debian-aurora-signer - <<'EOF'
@@ -233,15 +307,19 @@ jobs:
         env:
           DEBIAN_SIGNING_KEY: ${{ secrets.DEBIAN_SIGNING_KEY }}
           DEBIAN_SIGNING_PASSPHRASE: ${{ secrets.DEBIAN_SIGNING_PASSPHRASE }}
+          CHANNEL: ${{ inputs.channel || 'testing' }}
         run: |
           set -euo pipefail
           # --production refuses any key but the one in keys/fingerprint.txt
           # and a keyring package that carries the development key.
-          docker run --rm --network none -e DEBIAN_SIGNING_KEY -e DEBIAN_SIGNING_PASSPHRASE \
+          docker run --rm --network none -e DEBIAN_SIGNING_KEY -e DEBIAN_SIGNING_PASSPHRASE -e CHANNEL \
             -v "$PWD:/src" -w /src debian-aurora-signer bash -euo pipefail -c '
               export GNUPGHOME=$(mktemp -d)
               printf "%s\n" "$DEBIAN_SIGNING_KEY" | gpg --batch --quiet --import
-              python3 scripts/sign-repository.py --production --channel testing --packages candidate --output repository
+              edge_args=()
+              if [[ $CHANNEL == edge ]]; then edge_args=(--edge-record edge-sources.json); fi
+              python3 scripts/sign-repository.py --production --channel "$CHANNEL" --packages candidate \
+                --output repository "${edge_args[@]}"
             '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -251,7 +329,7 @@ jobs:
           retention-days: 30
 
   publish:
-    needs: sign
+    needs: [plan, sign]
     # GitHub Actions skips downstream jobs with an implicit success() when any
     # transitive ancestor (level2/level3) was skipped, even after sign succeeds.
     if: ${{ !cancelled() && needs.sign.result == 'success' }}
@@ -260,6 +338,8 @@ jobs:
       tag: ${{ steps.publish.outputs.tag }}
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -269,22 +349,34 @@ jobs:
       # the repository's directories); images.yml serves it to the image
       # build. Enable immutable releases on the repository so a published
       # snapshot cannot change.
+      - name: Archive the signed repository
+        run: tar -C repository -cf debian-aurora-repository.tar .
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: inputs.channel == 'edge'
+        with:
+          subject-path: debian-aurora-repository.tar
       - id: publish
         name: Publish the immutable package snapshot
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel || 'testing' }}
+          EDGE_TAG: ${{ needs.plan.outputs.edge-tag }}
         run: |
           set -euo pipefail
           tag="testing-$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER}"
-          tar -C repository -cf debian-aurora-repository.tar .
+          notes='Signed Aurora packages for Debian testing (suite aurora, component main) for Debian testing on Apple Silicon Macs: an apt repository in one archive. Development snapshot; not hardware-qualified.'
+          if [[ $CHANNEL == edge ]]; then
+            [[ $EDGE_TAG =~ ^edge-[0-9]{8}\.[1-9][0-9]*$ ]]
+            tag=$EDGE_TAG
+            notes='Signed Edge apt snapshot (suite aurora-edge, component main). The signed Release binds the packaged source pair and binary digests in edge-sources.json. The feed serves this snapshot only after Edge train adoption.'
+          fi
           gh release create "$tag" debian-aurora-repository.tar --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "Debian Aurora $tag" \
-            --notes 'Signed Aurora packages for Debian testing (suite aurora, component main) for Debian testing on Apple Silicon Macs: an apt repository in one archive. Development snapshot; not hardware-qualified.'
+            --prerelease --title "Debian Aurora $tag" --notes "$notes"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: publish
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' && inputs.channel != 'edge' }}
     uses: ./.github/workflows/deploy-pages.yml
     permissions:
       contents: read

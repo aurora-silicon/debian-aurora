@@ -17,7 +17,7 @@ on:
         description: Optional signed snapshot release tag to serve at /stable/ (blank auto-resolves latest)
         default: ''
       edge-tag:
-        description: Optional signed snapshot release tag to serve at /edge/ (blank auto-resolves latest)
+        description: Optional assertion of the Debian snapshot tag in the adopted Edge train
         default: ''
       dry-run:
         description: Verify signatures and assemble site/ without deploying to GitHub Pages
@@ -47,13 +47,11 @@ defaults:
   run:
     shell: bash
 jobs:
-  # Each channel serves the snapshot its tag names, or its newest release; one
-  # that fails falls back to the next release that passes and is reported by
-  # the verdict job after the others are deployed. A snapshot has to be signed
-  # for its channel and must not be older than the one the channel serves.
-  # Stable keeps the snapshot it serves unless stable-tag names another
-  # (scripts/stage-channels.py). The staged InRelease files go to the signer.
+  # Testing and Nightly fall back to earlier releases that verify. Stable
+  # keeps its served snapshot unless requested, and Edge takes its snapshot
+  # from the adopted train. The staged InRelease files go to the signer.
   stage:
+    if: github.repository == 'aurora-silicon/debian-aurora' && (github.ref == 'refs/heads/main' || inputs.dry-run)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -61,6 +59,7 @@ jobs:
       tags: ${{ steps.stage.outputs.tags }}
       failed: ${{ steps.stage.outputs.failed }}
       stable-promotion: ${{ steps.stage.outputs.stable-promotion }}
+      edge-adoption: ${{ steps.stage.outputs.edge-adoption }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -100,6 +99,7 @@ jobs:
             echo "tags=$(jq -c .tags "$RUNNER_TEMP/staged.json")"
             echo "failed=$(jq -c .failed "$RUNNER_TEMP/staged.json")"
             echo "stable-promotion=$(jq -r '."stable-promotion"' "$RUNNER_TEMP/staged.json")"
+            echo "edge-adoption=$(jq -cS '."edge-adoption"' "$RUNNER_TEMP/staged.json")"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -233,8 +233,10 @@ jobs:
               done
               fresh=(--fresh)
             fi
+            edge=()
+            if [[ $channel == edge ]]; then edge=(--edge-tag "$tag"); fi
             python3 scripts/check-repository.py --repository "site/$channel" --channel "$channel" \
-              --keyring "$keyring" "${fresh[@]}" --floor > "$RUNNER_TEMP/check-$channel.json"
+              --keyring "$keyring" "${fresh[@]}" "${edge[@]}" --floor > "$RUNNER_TEMP/check-$channel.json"
             index_items+="  <li><a href=\"${channel}/dists/${dist}/InRelease\">${channel}</a> (${tag})</li>"$'\n'
             snapshots=$(jq -c --arg channel "$channel" '. + {($channel): $check[0]."snapshot-date"}' \
               --slurpfile check "$RUNNER_TEMP/check-$channel.json" <<<"$snapshots")
@@ -263,7 +265,7 @@ jobs:
   # One deployment at a time. Another run may have deployed since this one's
   # stage and assemble checked the live channels, so this checks them again.
   deploy:
-    needs: assemble
+    needs: [stage, assemble]
     if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-24.04
     concurrency:
@@ -286,11 +288,14 @@ jobs:
       - name: Check the site against what every channel serves now
         env:
           SNAPSHOTS: ${{ needs.assemble.outputs.snapshots }}
+          EDGE_ADOPTION: ${{ needs.stage.outputs.edge-adoption }}
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gnupg gpgv >/dev/null
           keyring=$(bash scripts/archive-keyring "$RUNNER_TEMP")
+          [[ $(python3 scripts/edge.py adoption) == "$EDGE_ADOPTION" ]] ||
+            { echo 'The adopted Debian Edge snapshot changed during deployment. Retry against the new train.' >&2; exit 1; }
           python3 scripts/check-repository.py --deploying "$SNAPSHOTS" --keyring "$keyring"
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - id: deploy
