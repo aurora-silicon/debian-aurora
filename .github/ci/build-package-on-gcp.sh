@@ -2,10 +2,7 @@
 set -euo pipefail
 
 package=${1:?Debian source package required}
-case "$package" in
-  linux-aurora|mesa|aura) ;;
-  *) exit 2 ;;
-esac
+[[ $package == linux-aurora ]] || exit 2
 
 disk=/var/lib/aurora-ci
 mountpoint -q "$disk"

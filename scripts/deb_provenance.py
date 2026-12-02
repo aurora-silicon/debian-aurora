@@ -11,6 +11,7 @@ import subprocess
 from recipe import SOURCE, sha256
 
 GCP_LABEL = 'aurora-gcp-arm64'
+# Older main runs also built Mesa and Aura on this runner group.
 GCP_PACKAGES = {'linux-aurora', 'mesa', 'aura'}
 RECEIPT_TITLE = 'Debian package provenance'
 LEVELS = ('level0', 'level1', 'level2', 'level3')
