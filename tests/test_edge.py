@@ -140,7 +140,7 @@ class Producer(unittest.TestCase):
             stage = apt.StageChannels()
             stage.work = scratch
             stage.snapshots = {TAG: self.repository}
-            stage.releases = [{'tag_name': tag, 'draft': False, 'assets': [{'name': apt.stager.ASSET}]}
+            stage.releases = [{'tag_name': tag, 'draft': False, 'assets': [{'name': apt.stager.edge.ASSET}]}
                               for tag in (TAG, 'edge-20261126.2')]
             self.assertEqual(stage.stage()['tags'], {})
             selected = stage.stage(adopted_edge=(TAG, self.source_pair))
@@ -150,3 +150,6 @@ class Producer(unittest.TestCase):
             refused = stage.stage(adopted_edge=(TAG, wrong_pair))
             self.assertEqual(refused['fatal'], ['edge'])
             self.assertIn('names another source pair', refused['failed'][0])
+            stage.releases[0]['assets'] = [{'name': apt.stager.ASSET}]
+            self.assertEqual(stage.stage(adopted_edge=(TAG, self.source_pair))['failed'],
+                             [f'edge: the adopted snapshot {TAG} is not published'])

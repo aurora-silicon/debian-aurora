@@ -44,15 +44,18 @@ jobs:
         run: |
           set -euo pipefail
           [[ $RELEASE_TAG =~ ^(testing|stable|edge)-[0-9]{8}\.[0-9]+$ ]]
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/snapshot" \
-            --pattern debian-aurora-repository.tar
-          archive="$RUNNER_TEMP/snapshot/debian-aurora-repository.tar"
+          asset=debian-aurora-repository.tar
           edge_args=()
           if [[ $CHANNEL == edge ]]; then
             [[ $RELEASE_TAG =~ ^edge-[0-9]{8}\.[1-9][0-9]*$ ]]
+            asset=debian-aurora-edge-repository.tar
+            edge_args=(--edge-tag "$RELEASE_TAG")
+          fi
+          archive="$RUNNER_TEMP/snapshot/$asset"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/snapshot" --pattern "$asset"
+          if [[ $CHANNEL == edge ]]; then
             gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/packages.yml" --deny-self-hosted-runners
-            edge_args=(--edge-tag "$RELEASE_TAG")
           fi
           python3 -m tarfile --filter data -e "$archive" out/repository
           python3 scripts/check-repository.py --repository out/repository --image "$CHANNEL" \

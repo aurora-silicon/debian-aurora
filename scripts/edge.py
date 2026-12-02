@@ -17,6 +17,7 @@ from recipe import ROOT, sha256
 REPOSITORY = 'aurora-silicon/debian-aurora'
 FEED = 'https://aurorasilicon.org/debian-aurora/edge'
 SUITE = 'aurora-edge'
+ASSET = 'debian-aurora-edge-repository.tar'
 RECORD = 'edge-sources.json'
 RELEASE_FIELD = 'Aurora-Edge-Sources-SHA256'
 ADOPTED_TRAIN = ('https://raw.githubusercontent.com/aurora-silicon/aurora-distributions/'

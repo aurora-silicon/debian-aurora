@@ -219,9 +219,10 @@ jobs:
             [[ $tag =~ ^${channel}-[0-9]{8}\.[0-9]+$ ]]
             work="$RUNNER_TEMP/snap-$channel"
             mkdir -p "$work" "site/$channel"
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$work" \
-              --pattern debian-aurora-repository.tar
-            tar -C "site/$channel" --no-same-owner -xf "$work/debian-aurora-repository.tar"
+            asset=debian-aurora-repository.tar
+            if [[ $channel == edge ]]; then asset=debian-aurora-edge-repository.tar; fi
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$work" --pattern "$asset"
+            python3 -m tarfile --filter data -e "$work/$asset" "site/$channel"
             rm -rf "$work"
             dists=(site/"$channel"/dists/*)
             (( ${#dists[@]} == 1 ))
