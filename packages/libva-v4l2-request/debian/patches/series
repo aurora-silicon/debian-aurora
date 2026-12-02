@@ -1,3 +1,4 @@
 0001-offline-test-portability.patch
 0002-av1-chrome.patch
 0003-av1-multitile.patch
+0004-publish-test-pid-atomically.patch

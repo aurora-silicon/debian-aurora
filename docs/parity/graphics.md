@@ -8,7 +8,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | mesa-aurora, vulkan-aurora, opencl-rusticl-aurora, vulkan-lavapipe-aurora | mesa → libgl1-mesa-dri, libegl-mesa0, libglx-mesa0, libgbm1, libgbm-dev, mesa-libgallium, mesa-vulkan-drivers, mesa-opencl-icd, mesa-common-dev, libegl1-mesa-dev, libgl1-mesa-dev, libgles2-mesa-dev, mesa-va-drivers, mesa-vdpau-drivers | upstream (mesa-aurora pin, Debian's 26.1.6-1 packaging) | 26.3.0~devel.202612010716.8a40c215dec-4 | candidate source prepared |
 | mesa-aurora-fex-guest | mesa-aurora-fex-guest → same (Architecture: all, x86_64 payload) | upstream (mesa-aurora-fex-guest pin) | 26.3.0~devel.202612010716.8a40c215dec-4 | candidate source prepared, x86_64 guest only |
 | aurora-flatpak-gl | aurora-flatpak-gl → same | upstream (mesa-aurora pin, network) | 26.3.0~devel.202612010716.8a40c215dec-4 | candidate source prepared, native Flatpak extension build pending |
-| libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.g4f60c51-1 | built (cross) |
+| libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.g4f60c51-2 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202611061239.0c08727ae4c-1 | built (cross: fex-emu and fex-emu-steam; fex-emu-config is native-only) |
 | aurora-steam-native, steam | aurora-steam-native → aurora-steam-native, steam (Architecture: all) | upstream (aurora-steam-native pin) | 1:0+git202610301134.c06f610e360-1 | built (cross); its three tests pass on the build host |
@@ -217,8 +217,9 @@ patches (all apply unchanged: offline test portability, Chrome's AV1 path,
 multi-tile AV1), codecs H.264, HEVC, VP9 and AV1 forced on, installed in
 Debian's VA driver directory with the `asahi_drv_video.so` and
 `aurora_drv_video.so` aliases. The binary package provides `va-driver`
-(libva2 recommends one). Its 61 meson tests run in native builds; cross
-builds skip them.
+(libva2 recommends one). Revision 2 publishes the cleanup test PID file
+atomically. The arm64 package cross-built on Debian Forky, and all 247
+Meson tests selected on the native x86_64 test host passed.
 
 ## avd-fw
 
