@@ -361,11 +361,12 @@ class StageChannels(unittest.TestCase):
         """Publish release tag holding a snapshot of channel (tag's own by default) signed at when."""
         path = make_snapshot(self.work / 'snapshots' / tag, channel or tag.split('-')[0], when, **options)
         self.snapshots[tag] = path
-        self.releases.append({'tag_name': tag, 'draft': False, 'assets': [{'name': stager.ASSET}]})
+        self.releases.append({'tag_name': tag, 'draft': False, 'assets': [
+            {'name': stager.asset_name(tag.split('-')[0])}]})
         return path
 
     def download(self, tag, directory):
-        archive = directory / stager.ASSET
+        archive = directory / stager.asset_name(tag.split('-')[0])
         with tarfile.open(archive, 'w') as snapshot:
             snapshot.add(self.snapshots[tag], arcname='.')
         return archive

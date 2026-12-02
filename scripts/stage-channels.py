@@ -5,7 +5,7 @@
 
 deploy-pages.yml runs this before it signs anything. For each channel it tries
 the given tag, then the channel's releases newest first (tags
-<channel>-YYYYMMDD.N with a debian-aurora-repository.tar asset; the newest
+<channel>-YYYYMMDD.N with the channel's repository archive; the newest
 TRIES of them), and stages the first one check-repository.py passes against the
 channel's live Release file: signed for the channel, matching its indexes, and
 not older than the snapshot the channel serves.
@@ -64,6 +64,10 @@ def load_checker():
 checker = load_checker()
 
 
+def asset_name(channel):
+    return edge.ASSET if channel == 'edge' else ASSET
+
+
 def releases_of(releases, channel):
     """channel's release tags with a snapshot, newest first."""
     found = []
@@ -71,16 +75,17 @@ def releases_of(releases, channel):
         match = TAG.fullmatch(release.get('tag_name') or '')
         if release.get('draft') or not match or match['channel'] != channel:
             continue
-        if any(asset.get('name') == ASSET for asset in release.get('assets') or ()):
+        if any(asset.get('name') == asset_name(channel) for asset in release.get('assets') or ()):
             found.append((int(match['date']), int(match['sequence']), match.string))
     return [tag for _, _, tag in sorted(found, reverse=True)]
 
 
 def download(tag, directory):
     """The snapshot archive of release tag, downloaded into directory."""
+    asset = asset_name(tag.split('-', 1)[0])
     subprocess.run(['gh', 'release', 'download', tag, '--repo', os.environ['GITHUB_REPOSITORY'],
-                    '--dir', str(directory), '--pattern', ASSET], check=True, capture_output=True, text=True)
-    return directory / ASSET
+                    '--dir', str(directory), '--pattern', asset], check=True, capture_output=True, text=True)
+    return directory / asset
 
 
 def stage(channel, explicit, releases, keyring, output, download=download, floor=None, adopted_edge=None):

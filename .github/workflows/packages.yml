@@ -350,17 +350,27 @@ jobs:
       # build. Enable immutable releases on the repository so a published
       # snapshot cannot change.
       - name: Archive the signed repository
-        run: tar -C repository -cf debian-aurora-repository.tar .
+        id: archive
+        env:
+          CHANNEL: ${{ inputs.channel || 'testing' }}
+        run: |
+          set -euo pipefail
+          archive=debian-aurora-repository.tar
+          # Older Pages runs look only for the Testing archive name.
+          if [[ $CHANNEL == edge ]]; then archive=debian-aurora-edge-repository.tar; fi
+          tar -C repository -cf "$archive" .
+          echo "name=$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         if: inputs.channel == 'edge'
         with:
-          subject-path: debian-aurora-repository.tar
+          subject-path: ${{ steps.archive.outputs.name }}
       - id: publish
         name: Publish the immutable package snapshot
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ inputs.channel || 'testing' }}
           EDGE_TAG: ${{ needs.plan.outputs.edge-tag }}
+          ARCHIVE: ${{ steps.archive.outputs.name }}
         run: |
           set -euo pipefail
           tag="testing-$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER}"
@@ -370,7 +380,7 @@ jobs:
             tag=$EDGE_TAG
             notes='Signed Edge apt snapshot (suite aurora-edge, component main). The signed Release binds the packaged source pair and binary digests in edge-sources.json. The feed serves this snapshot only after Edge train adoption.'
           fi
-          gh release create "$tag" debian-aurora-repository.tar --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$tag" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --title "Debian Aurora $tag" --notes "$notes"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 

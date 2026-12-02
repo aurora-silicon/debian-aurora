@@ -8,7 +8,7 @@ scripts/build-image PROFILE REPOSITORY [CHANNEL [EDGE_SNAPSHOT]]
 
 ## Edge releases
 
-Dispatch **Debian Aurora packages** on `main` with `channel=edge`, the full Linux and Mesa revisions used by the package recipes, and the successful Linux Edge publication's run ID and attempt. The workflow checks the Linux publication, verifies the Mesa pin against `aurora-wip`, builds and verifies the Debian package attestations, and signs the `aurora-edge` suite. The signed APT Release authenticates `edge-sources.json`, which records the source trees and package digests. The release holds an attested repository archive identified by the `edge-YYYYMMDD.N` tag.
+Dispatch **Debian Aurora packages** on `main` with `channel=edge`, the full Linux and Mesa revisions used by the package recipes, and the successful Linux Edge publication's run ID and attempt. The workflow checks the Linux publication, verifies the Mesa pin against `aurora-wip`, builds and verifies the Debian package attestations, and signs the `aurora-edge` suite. The signed APT Release authenticates `edge-sources.json`, which records the source trees and package digests. The `edge-YYYYMMDD.N` release holds the attested `debian-aurora-edge-repository.tar` archive.
 
 Dispatch **Debian Aurora images** on `main` for each profile with `channel=edge` and the same package tag. The builder installs the exact kernel and Mesa packages, checks the installed kernel and Borealis DSO against the signed package contents, and writes `out/<profile>-installer/edge-image-proof.json`. The candidate includes that proof beside the archive and at its root. The workflow attests both subjects.
 
