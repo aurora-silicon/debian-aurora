@@ -19,8 +19,8 @@ Refuses the snapshot unless:
 - with --hold as well, it is the snapshot the floor names, and there is one.
 
 --image takes the snapshot's channel from its distribution and refuses one an
-image of that channel must not install from: a Stable image installs only a
-Stable snapshot, and any other image its own channel's or a Testing one.
+image of that channel must not install from: Stable and Edge images install
+only their own channel's snapshot. Other images may also use Testing.
 
 --deploying is deploy-pages.yml's last check before it replaces the whole site,
 JSON mapping each channel the new site serves to its snapshot date. Every
@@ -41,6 +41,8 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+
+import edge
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -97,7 +99,8 @@ def served_snapshot(floor, keyring, channel):
     return None if signed is None else floor_date(signed, keyring, channel)
 
 
-def check(repository, channel, keyring, fresh=False, floor=None, now=None, served=None, hold=False):
+def check(repository, channel, keyring, fresh=False, floor=None, now=None, served=None, hold=False,
+          edge_tag=None, edge_pair=None):
     """Check repository as channel's snapshot. served, if given, is served_snapshot()'s answer for floor."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     dist = signer.distribution(channel)
@@ -109,6 +112,11 @@ def check(repository, channel, keyring, fresh=False, floor=None, now=None, serve
     fields = signer.parse_release(release)
     signer.check_identity(fields, channel)
     signer.check_indexes(dists, release)
+    if edge_tag is not None:
+        if channel != 'edge':
+            raise ValueError('an Edge snapshot requires the Edge suite')
+        record = edge.read_record(repository, fields, edge_tag, edge_pair)
+        edge.package_paths(repository, record['packages'])
     signed_at, snapshot = signer.snapshot_date(fields)
     valid_until = None
     if 'Valid-Until' in fields:
@@ -171,12 +179,14 @@ def snapshot_channel(repository):
     return channels[0]
 
 
-def check_image_source(repository, image, keyring):
+def check_image_source(repository, image, keyring, edge_tag=None):
     """Check repository as the snapshot an image of channel image installs from."""
     channel = snapshot_channel(repository)
-    if channel != image and (image == 'stable' or channel != 'testing'):
+    if channel != image and (image in ('stable', 'edge') or channel != 'testing'):
         raise SystemExit(f'an image of the {image} channel does not install from a snapshot of the {channel} channel')
-    return dict(check(repository, channel, keyring), image=image)
+    if image == 'edge' and edge_tag is None:
+        raise ValueError('an Edge image requires its immutable snapshot tag')
+    return dict(check(repository, channel, keyring, edge_tag=edge_tag), image=image)
 
 
 def main():
@@ -194,25 +204,31 @@ def main():
                         help="the InRelease the snapshot may not be older than (a URL or file; default the "
                              "channel's live one)")
     parser.add_argument('--hold', action='store_true', help='require the snapshot --floor names')
+    parser.add_argument('--edge-tag', help='require the signed Edge receipt to name this snapshot')
     args = parser.parse_args()
     if args.image and (args.fresh or args.floor or args.hold):
         parser.error('--image takes no --fresh, --floor or --hold')
     if args.hold and not args.floor:
         parser.error('--hold needs --floor')
-    if args.deploying is not None and (args.channel or args.image or args.fresh or args.floor or args.hold):
+    if args.deploying is not None and (args.channel or args.image or args.fresh or args.floor or args.hold or args.edge_tag):
         parser.error('--deploying takes only --keyring')
+    if args.edge_tag and (args.channel or args.image) != 'edge':
+        parser.error('--edge-tag requires --channel edge or --image edge')
     if args.repository and not (args.channel or args.image):
         parser.error('--repository needs --channel or --image')
     try:
         if args.deploying is not None:
             result = check_deployment(args.deploying, args.keyring)
         elif args.image:
-            result = check_image_source(args.repository, args.image, args.keyring)
+            result = check_image_source(args.repository, args.image, args.keyring, args.edge_tag)
         else:
             floor = live_floor(args.channel) if args.floor == 'live' else args.floor
-            result = check(args.repository, args.channel, args.keyring, args.fresh, floor, hold=args.hold)
+            result = check(args.repository, args.channel, args.keyring, args.fresh, floor, hold=args.hold,
+                           edge_tag=args.edge_tag)
     except subprocess.CalledProcessError as error:
         sys.exit(f'{" ".join(map(str, error.cmd))} failed:\n{(error.stderr or b"").decode(errors="replace")}')
+    except (ValueError, TypeError, KeyError, OSError) as error:
+        sys.exit(str(error))
     print(json.dumps(result))
 
 

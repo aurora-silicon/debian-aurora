@@ -9,6 +9,9 @@ on:
       image-run:
         description: Successful Debian Aurora images workflow run ID (main branch)
         required: true
+      edge-train-revision:
+        description: Merged aurora-distributions main commit containing the staged Edge train (Edge only)
+        default: ''
 permissions:
   contents: write
   actions: read
@@ -16,13 +19,12 @@ permissions:
   attestations: write
 jobs:
   delivery:
-    # Pinned to aurora-silicon/aurora-distributions#78 (admits debian-* from
-    # debian-aurora and selects the post-#191 65-model aurora-installer
-    # producer once aurora-distributions/main adopts the 65-model cohort).
-    uses: aurora-silicon/aurora-distributions/.github/workflows/build-payload.yml@15e7d1d72004ca8640c0b27d9747cbae684b40b0
+    # aurora-distributions#82 adds Debian to the signed four-distro train.
+    uses: aurora-silicon/aurora-distributions/.github/workflows/build-payload.yml@e447b2baf9589e0ecdd97161244cdbe637c0c162
     with:
       profile: ${{ inputs.profile }}
       image-run: ${{ inputs.image-run }}
+      edge-train-revision: ${{ inputs.edge-train-revision }}
     # The catalog key comes from this repository's catalog-signing
     # environment, which the reusable workflow's signing job runs in.
     secrets:

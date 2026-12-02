@@ -21,6 +21,7 @@ defaults:
     shell: bash
 jobs:
   image:
+    if: inputs.channel != 'edge' || (github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04-arm
     # The Debian base and the desktop come from snapshot.debian.org.
     timeout-minutes: 240
@@ -34,8 +35,7 @@ jobs:
           persist-credentials: false
       # The image installs from this snapshot; apt checks its signature with
       # the key aurora-archive-keyring pins (AURORA_ARCHIVE_KEY's default). A
-      # Stable image installs only a Stable snapshot, any other image its own
-      # channel's or a Testing one (scripts/check-repository.py --image).
+      # Stable and Edge require their own signed suite.
       - name: Fetch and check the signed package snapshot
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,10 +46,17 @@ jobs:
           [[ $RELEASE_TAG =~ ^(testing|stable|edge)-[0-9]{8}\.[0-9]+$ ]]
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/snapshot" \
             --pattern debian-aurora-repository.tar
-          mkdir -p out/repository
-          tar -C out/repository --no-same-owner -xf "$RUNNER_TEMP/snapshot/debian-aurora-repository.tar"
+          archive="$RUNNER_TEMP/snapshot/debian-aurora-repository.tar"
+          edge_args=()
+          if [[ $CHANNEL == edge ]]; then
+            [[ $RELEASE_TAG =~ ^edge-[0-9]{8}\.[1-9][0-9]*$ ]]
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/packages.yml" --deny-self-hosted-runners
+            edge_args=(--edge-tag "$RELEASE_TAG")
+          fi
+          python3 -m tarfile --filter data -e "$archive" out/repository
           python3 scripts/check-repository.py --repository out/repository --image "$CHANNEL" \
-            --keyring "$(bash scripts/archive-keyring "$RUNNER_TEMP")"
+            --keyring "$(bash scripts/archive-keyring "$RUNNER_TEMP")" "${edge_args[@]}"
       # The finalizer is the aurora-platform pin in sources.json
       # (aurora-firstboot); it seals debian-* profiles only once that pin
       # includes aurora-platform's Debian support.
@@ -57,19 +64,26 @@ jobs:
         env:
           PROFILE: ${{ inputs.profile }}
           CHANNEL: ${{ inputs.channel }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
           set -euo pipefail
+          snapshot=()
+          if [[ $CHANNEL == edge ]]; then snapshot=("$RELEASE_TAG"); fi
           docker run --rm --privileged --ipc=host -v /dev:/dev -v /run/udev:/run/udev:ro -v "$PWD:/src" -w /src \
             debian:testing bash -euo pipefail -c '
               apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends btrfs-progs \
                 ca-certificates curl debian-archive-keyring dosfstools e2fsprogs fdisk gnupg gpgv mmdebstrap mount \
                 python3 udev util-linux zstd >/dev/null
-              bash scripts/build-image "$1" out/repository "$2"
-            ' image "$PROFILE" "$CHANNEL" 2>&1 | tee image-build.log
+              bash scripts/build-image "$1" out/repository "${@:2}"
+            ' image "$PROFILE" "$CHANNEL" "${snapshot[@]}" 2>&1 | tee image-build.log
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/*-filesystems.tar.zst
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: inputs.channel == 'edge'
+        with:
+          subject-path: out/${{ inputs.profile }}-installer/edge-image-proof.json
       # aurora-distributions' build-payload.yml downloads this artifact by
       # name and reads out/<profile>-filesystems.tar.zst{,.sha256}; the log at
       # the top level keeps the out/ prefix in the artifact.
@@ -82,4 +96,5 @@ jobs:
             image-build.log
             out/*-filesystems.tar.zst*
             out/*-installer/image.json
+            out/*-installer/edge-image-proof.json
           retention-days: 14

@@ -34,6 +34,8 @@ import subprocess
 import sys
 import tempfile
 
+import edge
+
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = 'Aurora Silicon'
 LABEL = 'Aurora, based on Debian testing'
@@ -183,7 +185,7 @@ def check_production(fingerprint, packages=None):
             raise SystemExit(f'{deb.name} carries the development key')
 
 
-def assemble(packages, output, channel, now):
+def assemble(packages, output, channel, now, edge_record=None):
     pool = output / 'pool/main'
     pool.mkdir(parents=True)
     debs = sorted(p for p in packages.glob('*.deb') if not p.name.endswith('-dbgsym.deb')
@@ -218,6 +220,13 @@ def assemble(packages, output, channel, now):
         '-o', 'APT::FTPArchive::Release::Components=main',
         '-o', f'APT::FTPArchive::Release::Description={description(channel)}',
         'release', '.'], cwd=dists, text=True)
+    if edge_record is not None:
+        record = output / edge.RECORD
+        shutil.copyfile(edge_record, record)
+        digest = hashlib.sha256(record.read_bytes()).hexdigest()
+        metadata = edge.read_record(output, {edge.RELEASE_FIELD: digest})
+        edge.package_paths(output, metadata['packages'])
+        release = f'{edge.RELEASE_FIELD}: {digest}\n{release}'
     (dists / 'Release').write_text(stamp(release, now, format_date(now)))
     return dists
 
@@ -270,7 +279,12 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--channel', choices=CHANNELS, required=True)
     parser.add_argument('--production', action='store_true')
+    parser.add_argument('--edge-record', type=Path, help='the provenance record to bind to a new Edge Release')
     args = parser.parse_args()
+    if args.edge_record and (not args.packages or args.channel != 'edge'):
+        parser.error('--edge-record requires a new Edge snapshot')
+    if args.production and args.packages and args.channel == 'edge' and not args.edge_record:
+        parser.error('a production Edge snapshot requires --edge-record')
     if args.output.exists():
         sys.exit(f'{args.output} exists; use a new directory')
     fingerprint = signing_fingerprint()
@@ -278,7 +292,7 @@ def main():
         check_production(fingerprint, args.packages)
     now = datetime.datetime.now(datetime.timezone.utc)
     if args.packages:
-        dists = assemble(args.packages, args.output, args.channel, now)
+        dists = assemble(args.packages, args.output, args.channel, now, args.edge_record)
     else:
         dists = refresh(args.refresh, args.output, args.channel, fingerprint, now)
     sign(dists, fingerprint)

@@ -17,6 +17,7 @@ import pwd
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 NOW = datetime.datetime(2026, 11, 26, 12, 0, tzinfo=datetime.timezone.utc)
 
 
@@ -245,8 +247,10 @@ class SignedSnapshots(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 return checker.check_image_source(repository, channel, self.keyring)
         self.assertEqual(image(stable, 'stable')['distribution'], 'aurora-stable')
-        self.assertEqual(image(edge, 'edge')['channel'], 'edge')
-        self.assertEqual(image(testing, 'edge')['channel'], 'testing')
+        with self.assertRaisesRegex(ValueError, 'immutable snapshot tag'):
+            image(edge, 'edge')
+        self.refused('an image of the edge channel does not install from a snapshot of the testing channel',
+                     image, testing, 'edge')
         self.assertEqual(image(testing, 'testing')['channel'], 'testing')
         self.refused('an image of the stable channel does not install from a snapshot of the testing channel',
                      image, testing, 'stable')
@@ -371,13 +375,13 @@ class StageChannels(unittest.TestCase):
         channel = tag.split('-')[0]
         return str(self.snapshots[tag] / 'dists' / signer.distribution(channel) / 'InRelease')
 
-    def stage(self, explicit=None, floors=None):
+    def stage(self, explicit=None, floors=None, adopted_edge=None):
         output = self.work / 'metadata'
         shutil.rmtree(output, ignore_errors=True)
         none = {channel: str(self.work / 'nothing-served') for channel in signer.CHANNELS}
         with contextlib.redirect_stderr(io.StringIO()):
             return stager.stage_all(explicit or {}, self.releases, KEYS['keyring'], output, self.download,
-                                    dict(none, **(floors or {})))
+                                    dict(none, **(floors or {})), adopted_edge)
 
     def test_releases_newest_first(self):
         releases = [{'tag_name': tag, 'draft': draft, 'assets': [{'name': asset}]} for tag, draft, asset in (
@@ -391,11 +395,17 @@ class StageChannels(unittest.TestCase):
         self.release('testing-20261126.2', channel='edge')
         self.release('edge-20261126.1', channel='edge')
         summary = self.stage()
-        self.assertEqual(summary['tags'], {'testing': 'testing-20261126.1', 'edge': 'edge-20261126.1'})
+        self.assertEqual(summary['tags'], {'testing': 'testing-20261126.1'})
         self.assertEqual(len(summary['failed']), 1)
         self.assertIn('testing: testing-20261126.2:', summary['failed'][0])
         self.assertTrue((self.work / 'metadata/testing/dists/aurora/InRelease').is_file())
-        self.assertTrue((self.work / 'metadata/edge/dists/aurora-edge/InRelease').is_file())
+        self.assertFalse((self.work / 'metadata/edge').exists())
+
+    def test_an_explicit_tag_cannot_override_the_adopted_snapshot(self):
+        self.release('edge-20261126.1')
+        summary = self.stage({'edge': 'edge-20261126.1'})
+        self.assertEqual(summary['fatal'], ['edge'])
+        self.assertEqual(summary['failed'], ['edge: edge-20261126.1 is not the adopted Edge snapshot'])
 
     def test_an_unserved_channel_with_nothing_that_passes_is_reported_and_left_out(self):
         self.release('testing-20261126.1')
@@ -445,7 +455,8 @@ class StageChannels(unittest.TestCase):
                      '--output', str(self.work / 'out')]
         for fatal, status in ((['testing'], 1), ([], 0)):
             summary = {'tags': {}, 'failed': [], 'fatal': fatal, 'stable-promotion': False, 'snapshots': {}}
-            with mock.patch.object(stager, 'stage_all', return_value=summary), mock.patch('sys.argv', arguments), \
+            with mock.patch.object(stager, 'stage_all', return_value=summary), \
+                    mock.patch.object(stager.edge, 'live_adoption', return_value=None), mock.patch('sys.argv', arguments), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(stager.main(), status)
 

@@ -1,16 +1,15 @@
 #!/bin/bash
 # Build and seal an image of "Aurora, based on Debian testing" for the native installer.
 #
-#   scripts/build-image PROFILE REPOSITORY [CHANNEL]
+#   scripts/build-image PROFILE REPOSITORY [CHANNEL [EDGE_SNAPSHOT]]
 #
 # PROFILE is debian-kde, debian-gnome or debian-minimal. REPOSITORY is the
 # signed Aurora package repository the image installs from: an https URL, or
 # a local directory (scripts/sign-repository.py output), served on loopback
 # while the image is built. CHANNEL (testing, stable or edge) is the feed the
-# installed system follows afterwards. A Stable image installs only from a
-# Stable snapshot; any other image from its own channel's or a Testing one
-# (scripts/check-repository.py --image). The Debian base comes from the
-# snapshot pinned in images/base.json.
+# installed system follows afterwards. Edge requires a local signed Edge
+# snapshot and its tag. Stable requires its own suite. The Debian base comes
+# from the snapshot pinned in images/base.json.
 #
 # Follows alarm-aurora's scripts/build-image step for step; see
 # docs/images.md for where Debian differs. Requires a disposable privileged
@@ -23,7 +22,17 @@ export AURORA_DEVICE_TREE_COMPATIBLE=/nonexistent
 profile=${1:?debian-kde, debian-gnome or debian-minimal required}
 repository=${2:?signed Aurora package repository required}
 channel=${3:-testing}
+edge_tag=${4:-}
 [[ $profile =~ ^debian-(kde|gnome|minimal)$ && $channel =~ ^(testing|stable|edge)$ ]]
+edge_args=()
+edge_repository=''
+if [[ $channel == edge ]]; then
+  [[ -d $repository && $edge_tag =~ ^edge-[0-9]{8}\.[1-9][0-9]*$ ]]
+  edge_repository=$(realpath "$repository")
+  edge_args=(--edge-tag "$edge_tag")
+else
+  [[ -z $edge_tag ]]
+fi
 # Each channel's Release file names its own distribution (scripts/sign-repository.py).
 distribution=aurora
 [[ $channel == testing ]] || distribution=aurora-$channel
@@ -73,7 +82,7 @@ if [[ -d $repository ]]; then
   checked=$(mktemp)
   gpg --batch --yes --dearmor --output "$checked" "$key"
   source_distribution=$(python3 "$root/scripts/check-repository.py" --repository "$repository" --image "$channel" \
-    --keyring "$checked" | python3 -c 'import json, sys; print(json.load(sys.stdin)["distribution"])')
+    --keyring "$checked" "${edge_args[@]}" | python3 -c 'import json, sys; print(json.load(sys.stdin)["distribution"])')
   rm -f "$checked"
   port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
   python3 -m http.server --bind 127.0.0.1 --directory "$repository" "$port" >/dev/null 2>&1 &
@@ -126,6 +135,10 @@ install -d -m 0755 "$mountroot/etc/apt/keyrings" "$mountroot/etc/apt/preferences
 gpg --batch --dearmor < "$key" > "$mountroot/etc/apt/keyrings/aurora-build.gpg"
 printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: main\nSigned-By: /etc/apt/keyrings/aurora-build.gpg\n' \
   "$repository" "$source_distribution" > "$mountroot/etc/apt/sources.list.d/aurora-build.sources"
+if [[ $channel == edge ]]; then
+  # InRelease names this immutable snapshot even after the live feed moves.
+  echo 'Check-Valid-Until: no' >> "$mountroot/etc/apt/sources.list.d/aurora-build.sources"
+fi
 cp "$root/packages/aurora-archive-keyring/aurora.pref" "$mountroot/etc/apt/preferences.d/aurora.pref"
 # Debian's default GRUB settings, which the image extends below; only the
 # full grub-efi-arm64 package would install them, and it reinstalls GRUB on
@@ -161,6 +174,22 @@ chroot "$mountroot" apt-get update
 # install it when the repository provides it.
 if chroot "$mountroot" apt-cache show aurora-flatpak-gl >/dev/null 2>&1; then
   packages+=(aurora-flatpak-gl)
+fi
+if [[ $channel == edge ]]; then
+  # Install the exact binaries authenticated by the Edge receipt. A version
+  # string alone can match another build from a second apt source.
+  exact=$(python3 "$root/scripts/edge.py" install "$edge_repository")
+  declare -A edge_packages=()
+  while read -r name path; do
+    edge_packages[$name]=$path
+  done <<< "$exact"
+  for i in "${!packages[@]}"; do
+    if [[ -v edge_packages[${packages[i]}] ]]; then unset 'packages[i]'; fi
+  done
+  mkdir "$mountroot/run/aurora-edge-packages"
+  mount --bind "$edge_repository/pool/main" "$mountroot/run/aurora-edge-packages"
+  mount -o remount,bind,ro "$mountroot/run/aurora-edge-packages"
+  packages+=("${edge_packages[@]}")
 fi
 attempt=1
 until chroot "$mountroot" env DEBIAN_FRONTEND=noninteractive apt-get install -y "$recommends" "${packages[@]}"; do
@@ -347,6 +376,9 @@ fi
 # Every image ships the basics; a build that lacks one fails here instead of
 # on a Mac.
 python3 "$root/scripts/check-basics.py" --profile "$desktop" --root "$mountroot"
+if [[ $channel == edge ]]; then
+  python3 "$root/scripts/edge.py" proof "$mountroot" "$profile" "$edge_repository" "$output/edge-image-proof.json"
+fi
 for path in dev proc sys run boot/efi boot ''; do
   if mountpoint -q "$mountroot${path:+/$path}"; then umount -R "$mountroot${path:+/$path}"; fi
 done
@@ -383,5 +415,8 @@ fi
 # installer writes.
 python3 "$root/scripts/check-basics.py" --profile "$desktop" --esp "$root/out/$profile-installer/esp" \
   --boot-image "$root/out/$profile-installer/boot.img" --boot-uuid "$boot_uuid"
+if [[ $channel == edge ]]; then
+  cp "$output/edge-image-proof.json" "$root/out/$profile-installer/edge-image-proof.json"
+fi
 tar --sparse -C "$root/out/$profile-installer" -cf - . | zstd -T4 -3 -o "$root/out/$profile-filesystems.tar.zst"
 sha256sum "$root/out/$profile-filesystems.tar.zst" > "$root/out/$profile-filesystems.tar.zst.sha256"
