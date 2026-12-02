@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# 0.1-5 shipped aurora-speaker-upgrade.service with --no-enable, which
+# recorded a disabled deb-systemd-helper statefile. Removing --no-enable in
+# 0.1-6 did not enable the unit on upgrades because was-enabled saw that
+# statefile. Enable it once on upgrade from pre-0.1-8 versions so existing
+# installs migrate off the removed legacy speaker daemons at next boot.
+if [ "$1" = "configure" ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt-nl "0.1-8~"; then
+    if command -v deb-systemd-helper >/dev/null 2>&1; then
+        deb-systemd-helper enable aurora-speaker-upgrade.service >/dev/null || true
+    fi
+fi
+
+#DEBHELPER#
