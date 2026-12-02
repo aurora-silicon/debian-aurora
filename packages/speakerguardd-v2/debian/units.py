@@ -2,7 +2,7 @@
 """Write the upstream speakerguardd 1.0 units under their speakerguardd-v2 names.
 
 alarm-aurora's prepare() with Debian's program directory: the programs move to
-LIBEXEC, every unit and the legacy gate are renamed beside speakerguardd 0.1,
+LIBEXEC, every unit is renamed speakerguardd-v2,
 and the lines the stack depends on must be present after the rewrite.
 Provisioning and the self-check are hard prerequisites of the supervisor, and
 every system unit carries the fleet gate.
@@ -68,12 +68,6 @@ def main():
     # The kernel's "Speaker Protection" lock and lease writes need CAP_SYS_ADMIN.
     if not re.search(r'^CapabilityBoundingSet=.*\bCAP_SYS_ADMIN\b', (out / 'speakerguardd-v2.service').read_text(), re.M):
         sys.exit('speakerguardd-v2.service: CapabilityBoundingSet lacks CAP_SYS_ADMIN')
-
-    # The older daemons start only where v2 does not run and the kernel has no
-    # v2 interface: exactly one stack holds the speakers on each boot.
-    gate = Path('packaging/systemd/legacy-gate.conf').read_text().replace('/usr/libexec/speakerguardd/', lx + '/')
-    (out / 'legacy-gate.conf').write_text(gate)
-    must('legacy-gate.conf', f'ExecCondition=+{lx}/speakerguardd-gate legacy')
 
 
 if __name__ == '__main__':

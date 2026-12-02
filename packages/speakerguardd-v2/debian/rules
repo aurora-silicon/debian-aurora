@@ -68,11 +68,6 @@ override_dh_auto_install:
 	for u in speakerguardd-v2-session.service speakerguardd-v2-graph.service; do \
 	  install -Dm644 $(UNITS)/$$u $(PKG)/usr/lib/systemd/user/$$u || exit 1; \
 	done
-	# The older daemons start only where v2 does not run and the kernel has no
-	# v2 interface: exactly one stack holds the speakers on each boot.
-	for u in speakersafetyd speakerguardd; do \
-	  install -Dm644 $(UNITS)/legacy-gate.conf $(PKG)/usr/lib/systemd/system/$$u.service.d/60-speakerguardd-v2-gate.conf || exit 1; \
-	done
 
 # Enabled as alarm-aurora's package enables them; the gate in every unit
 # decides whether anything runs. Provisioning, the self-check and the switch

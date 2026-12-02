@@ -1,9 +1,9 @@
 {
   "source": "aurora-audio",
-  "version": "4.1.aurora2-4",
+  "version": "4.1.aurora2-5",
   "kind": "upstream",
   "upstream": {"pin": "aurora-audio"},
-  "changes": "Aurora's Apple Silicon PipeWire and WirePlumber DSP profiles (its asahi-audio fork), including the MacBook Neo (J700), with the legacy speaker graphs restored for the protection that keeps the speakers until a switch to speakerguardd v2. MCA speaker PCMs and the J616's wake on period interrupts. Pulls the whole speaker protection stack, as alarm-aurora's aurora-audio does, and replaces Debian's asahi-audio.\nThe legacy speaker protection (speakersafetyd, speakerguardd 0.1) is deprecated and will be removed; speakerguardd v2 is opt in through aurora-speaker-upgrade, and the description says so.",
+  "changes": "Aurora's Apple Silicon PipeWire and WirePlumber DSP profiles (its asahi-audio fork), including the MacBook Neo (J700), installing no Asahi speaker graph where speakerguardd v2 builds it. MCA speaker PCMs and the J616's wake on period interrupts. Pulls the whole speaker protection stack, as alarm-aurora's aurora-audio does, and replaces Debian's asahi-audio.\nRevision 5: speakerguardd v2 is the only speaker stack, as on alarm-aurora and fedora-aurora (aurora-audio 4.1-18). The package requires speakerguardd-v2 and aurora-speaker-upgrade, conflicts with and replaces the speakersafetyd, speakersafetyd-aurora-profiles and speakerguardd 0.1 builds Aurora shipped (versioned, so a speakersafetyd a user installs later on purpose is not removed), and drops the patch that restored the legacy speaker graphs.",
   "alarm": ["aurora-audio"],
   "notes": "alarm-aurora's mkinitcpio snippet (snd-seq in the initramfs) and the v2-preview link cleanup are not carried; see docs/parity/audio.md."
 }

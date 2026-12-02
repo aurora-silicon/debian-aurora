@@ -223,9 +223,14 @@ done
 [[ -L $mountroot/etc/systemd/system/multi-user.target.wants/aurora-wifi-firmware.service ]]
 # The Touch ID security key is opt in: installed, never enabled by the image.
 [[ ! -e $mountroot/etc/systemd/system/multi-user.target.wants/aurora-fido.service ]]
-# speakerguardd v2 is opt in: the legacy protection keeps the speakers until the
-# user runs aurora-speaker-upgrade, so the image never enables its boot unit.
-[[ ! -e $mountroot/etc/systemd/system/multi-user.target.wants/aurora-speaker-upgrade.service ]]
+# speakerguardd v2 is the only speaker protection: its boot unit moves the Mac at
+# first boot, and no legacy speaker daemon is installed.
+[[ -L $mountroot/etc/systemd/system/multi-user.target.wants/aurora-speaker-upgrade.service ]]
+for package in speakersafetyd speakersafetyd-aurora-profiles speakerguardd; do
+  if chroot "$mountroot" dpkg-query -W -f '${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
+    echo "$package (legacy speaker protection) is installed" >&2; exit 1
+  fi
+done
 
 # A UTF-8 default locale; first-boot setup may change the language afterwards.
 sed -i 's/^# *\(en_US\.UTF-8 UTF-8\)/\1/' "$mountroot/etc/locale.gen"

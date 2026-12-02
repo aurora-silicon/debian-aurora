@@ -6,3 +6,6 @@ enable aurora-touchid-rearm.socket
 enable aurora-touchid-boot.service
 enable aurora-kbd-light.service
 enable aurora-wifi-firmware.service
+# At boot, moves a Mac whose own tuning passes the silent self-check to
+# speakerguardd v2, the only speaker protection.
+enable aurora-speaker-upgrade.service
