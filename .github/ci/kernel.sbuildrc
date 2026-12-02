@@ -1,0 +1,24 @@
+# Only the trusted GCP kernel driver installs this configuration.
+$manual_depends = ['ccache:native'];
+# Keep absolute source paths stable across package revisions for debug info.
+$dsc_dir = 'linux-aurora';
+my $cache = '/var/cache/aurora-kernel';
+my $stats = '/run/aurora-kernel-ccache';
+$unshare_bind_mounts = [
+    { directory => $cache, mountpoint => $cache },
+    { directory => $stats, mountpoint => $stats },
+];
+$external_commands->{'starting-build-commands'} = [
+    ['install', '-d', '-m', '0700', '-o', 'sbuild', '-g', 'sbuild', "$cache/objects", "$stats/job"],
+];
+$build_environment = {
+    CCACHE_DIR => "$cache/objects",
+    CCACHE_MAXSIZE => '4G',
+    CCACHE_STATSLOG => "$stats/job/stats.log",
+    CCACHE_COMPILERCHECK => 'content',
+    CCACHE_NAMESPACE => $ENV{'AURORA_KERNEL_TOOLCHAIN'},
+    # The recipe prepends LLVM's bin directory to PATH. Select the Debian
+    # ccache wrappers explicitly for Kbuild's target and host compilers.
+    GNUMAKEFLAGS => 'CC=/usr/lib/ccache/clang-23 HOSTCC=/usr/lib/ccache/clang-23 HOSTCXX=/usr/lib/ccache/clang++-23',
+};
+1;
