@@ -13,7 +13,7 @@ Rules-Requires-Root: no
 
 Package: linux-image-7.3.0-6-aurora
 Architecture: arm64
-Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio, avd-fw, aurora-stage2-trial, aurora-userpages,
+Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
 Recommends: firmware-linux-free
 Provides: linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem
