@@ -74,7 +74,7 @@ jobs:
       ${{ fromJSON(
       needs.gate.outputs.gcp-allowed == 'true' &&
       matrix.package.runner == 'ubuntu-24.04-arm' &&
-      contains(fromJSON('["linux-aurora","mesa","aura"]'), matrix.package.name) &&
+      matrix.package.name == 'linux-aurora' &&
       '{"group":"aurora-gcp-arm64","labels":"aurora-gcp-arm64"}' ||
       (matrix.package.runner == 'ubuntu-24.04' && '"ubuntu-24.04"' || '"ubuntu-24.04-arm"')) }}
     # GitHub's limit for a hosted job.

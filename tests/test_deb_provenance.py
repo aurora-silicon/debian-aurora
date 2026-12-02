@@ -41,6 +41,11 @@ class GCPGateTests(unittest.TestCase):
         gate, build = (workflow['jobs'][name] for name in ('gate', 'build'))
         self.assertEqual(gate['runs-on'], 'ubuntu-24.04')
         self.assertEqual(build['needs'], 'gate')
+        self.assertIn("matrix.package.name == 'linux-aurora'", build['runs-on'])
+        self.assertNotIn('contains(', build['runs-on'])
+        for package in ('mesa', 'aura'):
+            result = subprocess.run(['bash', str(ROOT / '.github/ci/build-package-on-gcp.sh'), package])
+            self.assertEqual(result.returncode, 2)
         self.assertIn("needs.gate.outputs.gcp-allowed == 'true'", build['runs-on'])
         self.assertEqual(gate['outputs']['gcp-allowed'], '${{ steps.route.outputs.gcp-allowed }}')
         step = next(step for step in gate['steps'] if step.get('id') == 'route')
@@ -315,7 +320,7 @@ podman() {
   return 24
 }
 ''')
-            result = subprocess.run(['bash', str(ROOT / '.github/ci/build-package-on-gcp.sh'), 'aura'], cwd=root,
+            result = subprocess.run(['bash', str(ROOT / '.github/ci/build-package-on-gcp.sh'), 'linux-aurora'], cwd=root,
                                     env={**os.environ, 'BASH_ENV': str(mocks), 'TEST_CACHE': scratch})
             self.assertEqual(result.returncode, 23)
             self.assertEqual(set(root.iterdir()), {other, mocks})
