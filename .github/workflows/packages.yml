@@ -394,3 +394,8 @@ jobs:
       id-token: write
     with:
       testing-tag: ${{ needs.publish.outputs.tag }}
+    # The signing key and passphrase live in the testing-signing environment,
+    # which deploy-pages.yml's refresh job runs in.
+    secrets:
+      DEBIAN_SIGNING_KEY: ${{ secrets.DEBIAN_SIGNING_KEY }}
+      DEBIAN_SIGNING_PASSPHRASE: ${{ secrets.DEBIAN_SIGNING_PASSPHRASE }}

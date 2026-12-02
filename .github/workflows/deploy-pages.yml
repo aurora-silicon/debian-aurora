@@ -40,6 +40,17 @@ on:
       dry-run:
         type: boolean
         default: false
+    secrets:
+      DEBIAN_SIGNING_KEY:
+        description: >-
+          Resolved from the testing-signing environment in the refresh job
+          (the environment secret takes precedence over a passed value)
+        required: false
+      DEBIAN_SIGNING_PASSPHRASE:
+        description: >-
+          Resolved from the testing-signing environment in the refresh job
+          (the environment secret takes precedence over a passed value)
+        required: false
 permissions: {}
 # Only the deploy job takes the debian-aurora-pages concurrency group, so a run
 # waiting at approve-stable holds up no other run's signing and deployment.
@@ -158,6 +169,10 @@ jobs:
           TAGS: ${{ needs.stage.outputs.tags }}
         run: |
           set -euo pipefail
+          if [[ -z $DEBIAN_SIGNING_KEY ]]; then
+            echo 'The testing-signing job did not receive DEBIAN_SIGNING_KEY.' >&2
+            exit 1
+          fi
           channels=$(jq -r 'keys[]' <<<"$TAGS")
           docker run --rm --network none -e DEBIAN_SIGNING_KEY -e DEBIAN_SIGNING_PASSPHRASE -e CHANNELS="$channels" \
             -v "$PWD:/src" -w /src debian-aurora-signer bash -euo pipefail -c '

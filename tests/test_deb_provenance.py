@@ -83,6 +83,20 @@ class GCPGateTests(unittest.TestCase):
         for level in ('level1', 'level2', 'level3'):
             self.assertEqual(caller['jobs'][level]['with']['package-plan'], '${{ toJSON(needs.plan.outputs) }}')
 
+    def test_deploy_pages_workflow_call_forwards_signing_secrets(self):
+        deploy_pages = yaml.load((ROOT / '.github/workflows/deploy-pages.yml').read_text(), Loader=yaml.BaseLoader)
+        packages = yaml.load((ROOT / '.github/workflows/packages.yml').read_text(), Loader=yaml.BaseLoader)
+        expected = ('DEBIAN_SIGNING_KEY', 'DEBIAN_SIGNING_PASSPHRASE')
+        self.assertEqual(deploy_pages['jobs']['refresh']['environment'], 'testing-signing')
+        declared = deploy_pages['on']['workflow_call']['secrets']
+        for name in expected:
+            self.assertIn(name, declared)
+            self.assertEqual(declared[name]['required'], 'false')
+        deploy_job = packages['jobs']['deploy']
+        self.assertEqual(deploy_job['uses'], './.github/workflows/deploy-pages.yml')
+        for name in expected:
+            self.assertEqual(deploy_job['secrets'][name], f'${{{{ secrets.{name} }}}}')
+
 
 class ArtifactSelectionTests(unittest.TestCase):
     def setUp(self):
