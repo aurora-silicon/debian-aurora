@@ -282,7 +282,10 @@ jobs:
   # stage and assemble checked the live channels, so this checks them again.
   deploy:
     needs: [stage, assemble]
-    if: ${{ !inputs.dry-run }}
+    # approve-stable is skipped on every run without a stable promotion, and a
+    # skipped job upstream makes the implicit success() false, so name the
+    # results this job depends on.
+    if: ${{ !cancelled() && !inputs.dry-run && needs.stage.result == 'success' && needs.assemble.result == 'success' }}
     runs-on: ubuntu-24.04
     concurrency:
       group: debian-aurora-pages
