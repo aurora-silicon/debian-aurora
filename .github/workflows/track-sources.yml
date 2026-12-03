@@ -40,9 +40,9 @@ jobs:
           ENABLED: ${{ vars.TRACK_SOURCES }}
         run: |
           live=false
-          if [[ $GITHUB_REF == refs/heads/main ]]; then
+          if [[ $GITHUB_REF == refs/heads/main && $ENABLED == true ]]; then
             case $EVENT in
-              schedule) [[ $ENABLED != true ]] || live=true ;;
+              schedule) live=true ;;
               workflow_dispatch) [[ $DRY_RUN != false ]] || live=true ;;
             esac
           fi
@@ -51,7 +51,7 @@ jobs:
 
   merge:
     # Runs first so a passed proposal lands before new tips are planned.
-    # Merging to main automatically triggers packages.yml (build, sign, publish, deploy).
+    # App merges trigger packages.yml on push; github.token dispatches it explicitly.
     needs: mode
     if: needs.mode.outputs.live == 'true'
     runs-on: ubuntu-24.04
@@ -79,7 +79,10 @@ jobs:
       - env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           AUTO_MERGE_SOURCES: ${{ vars.AUTO_MERGE_SOURCES }}
-        run: python3 scripts/track-sources.py merge --publish-workflow '' 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          # GitHub suppresses push-triggered workflows for github.token merges,
+          # so dispatch packages.yml explicitly unless the optional App merged it.
+          PUBLISH_WORKFLOW: ${{ steps.app.outputs.token == '' && 'packages.yml' || '' }}
+        run: python3 scripts/track-sources.py merge --publish-workflow "$PUBLISH_WORKFLOW" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
   plan:
     # Read-only: resolves tips, downloads and verifies archives, edits a

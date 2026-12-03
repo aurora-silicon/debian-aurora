@@ -188,5 +188,162 @@ class DebianRecipeAdapterTests(unittest.TestCase):
             self.assertEqual(self.recipe_version(pkg), f'{up}-{int(rev) + 1}')
 
 
+class TrackerSafetyTests(unittest.TestCase):
+    def _init_git_pair(self, tmp):
+        origin = tmp / 'origin.git'
+        work = tmp / 'work'
+        subprocess.run(['git', 'init', '--bare', '-b', 'main', str(origin)], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(['git', 'clone', str(origin), str(work)], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env = {'GIT_AUTHOR_NAME': 'Maintainer', 'GIT_AUTHOR_EMAIL': 'm@example.com',
+               'GIT_COMMITTER_NAME': 'Maintainer', 'GIT_COMMITTER_EMAIL': 'm@example.com'}
+        (work / 'tracking.json').write_text(json.dumps({
+            'schema': 1, 'branch': 'auto/track-sources',
+            'sources': {'aura': {'repository': 'aurora-silicon/aura', 'branch': 'main', 'merge': 'auto'}},
+        }))
+        (work / 'sources.json').write_text(json.dumps({'aura': {'commit': 'a' * 40}}) + '\n')
+        subprocess.run(['git', '-C', str(work), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(work), 'commit', '-m', 'init'], check=True,
+                       env=env, stdout=subprocess.DEVNULL)
+        subprocess.run(['git', '-C', str(work), 'push', '-u', 'origin', 'main'], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return origin, work, env
+
+    def _make_plan(self, work, plan_dir, new_commit):
+        base = subprocess.check_output(['git', '-C', str(work), 'rev-parse', 'origin/main'], text=True).strip()
+        (work / 'sources.json').write_text(json.dumps({'aura': {'commit': new_commit}}) + '\n')
+        patch = subprocess.check_output(['git', '-C', str(work), 'diff', '--binary'], text=True)
+        subprocess.run(['git', '-C', str(work), 'checkout', '--', 'sources.json'], check=True)
+        plan_dir.mkdir(parents=True, exist_ok=True)
+        (plan_dir / 'sources').mkdir(exist_ok=True)
+        (plan_dir / 'changes.patch').write_text(patch)
+        (plan_dir / 'summary.md').write_text('summary\n')
+        (plan_dir / 'result.json').write_text(json.dumps({
+            'schema': 1, 'repository': 'aurora-silicon/debian-aurora', 'base': base,
+            'changes': True, 'items': [{'key': 'aura', 'status': 'update', 'old': 'a' * 40,
+                                        'new': new_commit, 'repository': 'aurora-silicon/aura',
+                                        'branch': 'main', 'sha256': '0' * 64, 'nix_hash': 'sha256-x'}],
+            'auto_merge': True, 'reasons': [], 'ci': {}, 'title': f'Track upstream: aura {new_commit[:7]}',
+            'paths': [r'sources\.json'],
+        }))
+        return base
+
+    def test_open_pr_fast_forwards_without_force_and_protects_maintainer_branches(self):
+        self.assertNotRegex((ROOT / 'scripts/trackerlib.py').read_text(), r"'push'[^\n]*--force")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            origin, work, env = self._init_git_pair(tmp)
+            orig_root = tl.ROOT
+            orig_open_pr = tl.open_pr
+            orig_head_bot = tl.head_commit_is_bot
+            orig_ci_state = tl.ci_state
+            orig_dispatch = tl.dispatch
+            orig_gh = tl.lib.gh
+            try:
+                tl.ROOT = work
+                tl.ci_state = lambda *a, **kw: ('success', {})
+                tl.dispatch = lambda *a, **kw: None
+
+                class Args:
+                    repository = 'aurora-silicon/debian-aurora'
+                    force = True
+                    input = ''
+
+                # 1. Existing branch with no open PR and a maintainer commit must be left untouched.
+                subprocess.run(['git', '-C', str(work), 'checkout', '-b', 'auto/track-sources'],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                (work / 'sources.json').write_text('{"maintainer": true}\n')
+                subprocess.run(['git', '-C', str(work), 'commit', '-am', 'maintainer wip'],
+                               check=True, env=env, stdout=subprocess.DEVNULL)
+                maintainer_sha = subprocess.check_output(['git', '-C', str(work), 'rev-parse', 'HEAD'], text=True).strip()
+                subprocess.run(['git', '-C', str(work), 'push', 'origin', 'HEAD:refs/heads/auto/track-sources'],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(['git', '-C', str(work), 'checkout', 'main'],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+                plan1 = tmp / 'plan1'
+                self._make_plan(work, plan1, 'b' * 40)
+                Args.input = str(plan1)
+                tl.open_pr = lambda *a: None
+                tl.head_commit_is_bot = lambda repo, sha: sha != maintainer_sha
+                tl.open_pr_command(Args, ['checks.yml'])
+                remote_sha = subprocess.check_output(
+                    ['git', '-C', str(origin), 'rev-parse', 'refs/heads/auto/track-sources'], text=True).strip()
+                self.assertEqual(remote_sha, maintainer_sha)
+
+                # 2. If the branch is bot-owned and main advances, open_pr_command fast-forwards cleanly.
+                subprocess.run(['git', '-C', str(origin), 'branch', '-D', 'auto/track-sources'],
+                               check=True, stdout=subprocess.DEVNULL)
+                created = []
+                tl.lib.gh = lambda *a, **kw: type('R', (), {'stdout': 'https://github.com/o/r/pull/99\n'})()
+                tl.head_commit_is_bot = lambda *a: True
+                tl.open_pr_command(Args, ['checks.yml'])
+                first_head = subprocess.check_output(
+                    ['git', '-C', str(origin), 'rev-parse', 'refs/heads/auto/track-sources'], text=True).strip()
+                # Advance main, replan, and update the existing bot PR fast-forward.
+                subprocess.run(['git', '-C', str(work), 'checkout', 'main'],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                (work / 'README.md').write_text('moved main\n')
+                subprocess.run(['git', '-C', str(work), 'add', 'README.md'], check=True)
+                subprocess.run(['git', '-C', str(work), 'commit', '-m', 'main moves'],
+                               check=True, env=env, stdout=subprocess.DEVNULL)
+                subprocess.run(['git', '-C', str(work), 'push', 'origin', 'main'],
+                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                new_main = subprocess.check_output(['git', '-C', str(work), 'rev-parse', 'main'], text=True).strip()
+                plan2 = tmp / 'plan2'
+                self._make_plan(work, plan2, 'c' * 40)
+                Args.input = str(plan2)
+                tl.open_pr = lambda *a: {
+                    'number': 99, 'head': {'sha': first_head}, 'updated_at': '2026-01-01T00:00:00Z',
+                    'body': f'<!-- {tl.MARKER} {json.dumps({"head": first_head, "base": "old", "targets": {}})} -->',
+                }
+                tl.open_pr_command(Args, ['checks.yml'])
+                second_head = subprocess.check_output(
+                    ['git', '-C', str(origin), 'rev-parse', 'refs/heads/auto/track-sources'], text=True).strip()
+                # Strictly fast-forward over first_head AND incorporates new_main.
+                self.assertEqual(subprocess.run(
+                    ['git', '-C', str(origin), 'merge-base', '--is-ancestor', first_head, second_head]).returncode, 0)
+                self.assertEqual(subprocess.run(
+                    ['git', '-C', str(origin), 'merge-base', '--is-ancestor', new_main, second_head]).returncode, 0)
+                final_sources = subprocess.check_output(
+                    ['git', '-C', str(origin), 'show', f'{second_head}:sources.json'], text=True)
+                self.assertEqual(json.loads(final_sources)['aura']['commit'], 'c' * 40)
+                self.assertEqual(created, [])
+            finally:
+                tl.ROOT = orig_root
+                tl.open_pr = orig_open_pr
+                tl.head_commit_is_bot = orig_head_bot
+                tl.ci_state = orig_ci_state
+                tl.dispatch = orig_dispatch
+                tl.lib.gh = orig_gh
+
+    def test_workflow_mode_requires_track_sources_opt_in_for_all_live_paths(self):
+        workflow = (ROOT / '.github/workflows/track-sources.yml').read_text()
+        match = re.search(r'(?ms)live=false\n(.*?)echo "live=\$live"', workflow)
+        self.assertIsNotNone(match)
+        snippet = 'live=false\n' + match[1] + 'printf "%s" "$live"\n'
+        cases = [
+            # (ref, event, dry_run, enabled, expected_live)
+            ('refs/heads/main', 'workflow_dispatch', 'false', '', 'false'),
+            ('refs/heads/main', 'workflow_dispatch', 'false', 'false', 'false'),
+            ('refs/heads/main', 'workflow_dispatch', 'true', 'true', 'false'),
+            ('refs/heads/main', 'workflow_dispatch', 'false', 'true', 'true'),
+            ('refs/heads/main', 'schedule', '', '', 'false'),
+            ('refs/heads/main', 'schedule', '', 'true', 'true'),
+            ('refs/pull/46/merge', 'pull_request', 'false', 'true', 'false'),
+        ]
+        for ref, event, dry_run, enabled, expected in cases:
+            out = subprocess.check_output(
+                ['bash', '-c', snippet], text=True,
+                env={'GITHUB_REF': ref, 'EVENT': event, 'DRY_RUN': dry_run, 'ENABLED': enabled})
+            self.assertEqual(out, expected, f'failed for {(ref, event, dry_run, enabled)}')
+
+    def test_workflow_merge_dispatches_packages_yml_under_default_token(self):
+        workflow = (ROOT / '.github/workflows/track-sources.yml').read_text()
+        self.assertIn("PUBLISH_WORKFLOW: ${{ steps.app.outputs.token == '' && 'packages.yml' || '' }}", workflow)
+        self.assertIn('merge --publish-workflow "$PUBLISH_WORKFLOW"', workflow)
+
+
 if __name__ == '__main__':
     unittest.main()

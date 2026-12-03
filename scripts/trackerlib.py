@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Source-pin tracking shared by the Aurora distribution repositories.
 
-Copied verbatim into alarm-aurora, fedora-aurora and nixos-aurora; each
-repository's scripts/track-sources.py supplies only the recipe adapter.
+Shared across alarm-aurora, fedora-aurora, nixos-aurora and debian-aurora;
+each repository's scripts/track-sources.py supplies only the recipe adapter.
 
 The tracker runs in two privilege levels. `plan` needs only read access: it
 resolves branch tips, downloads and verifies source archives, edits a
@@ -522,16 +522,42 @@ def open_pr_command(args, workflows):
     if main != result['base']:
         lib.log(f'main moved from {result["base"]} to {main} after planning; the next run replans.')
         return
+    remote_ref = subprocess.run(
+        ['git', '-C', str(ROOT), 'ls-remote', '--heads', 'origin', f'refs/heads/{branch}'],
+        capture_output=True, text=True, check=True).stdout.strip()
+    remote_head = remote_ref.split()[0] if remote_ref else None
+    if remote_head:
+        if not pr and not head_commit_is_bot(repository, remote_head):
+            lib.log(f'Branch {branch} exists without an open PR and its head is not a bot commit; leaving it alone.')
+            return
+        if pr and remote_head != pr['head']['sha']:
+            lib.log(f'Branch {branch} moved from {pr["head"]["sha"]} to {remote_head}; leaving it alone.')
+            return
+        lib.git(ROOT, 'fetch', '--quiet', 'origin', f'refs/heads/{branch}')
     patch = source / 'changes.patch'
     check_patch_paths(patch, result['paths'])
-    lib.git(ROOT, 'checkout', '--quiet', '-B', branch, main)
+    lib.git(ROOT, 'checkout', '--quiet', '--detach', main)
     subprocess.run(['git', '-C', str(ROOT), 'apply', '--index', '--whitespace=nowarn', str(patch.resolve())],
                    check=True)
+    tree = lib.git(ROOT, 'write-tree')
     message = source / 'commit-message.txt'
     message.write_text(_commit_message(result))
-    subprocess.run(['git', '-C', str(ROOT), '-c', f'user.name={BOT_NAME}', '-c', f'user.email={BOT_EMAIL}',
-                    'commit', '--quiet', '--file', str(message.resolve())], check=True)
-    head = lib.git(ROOT, 'rev-parse', 'HEAD')
+    parents = []
+    if remote_head:
+        parents += ['-p', remote_head]
+        is_ancestor = subprocess.run(
+            ['git', '-C', str(ROOT), 'merge-base', '--is-ancestor', main, remote_head],
+            check=False).returncode == 0
+        if not is_ancestor:
+            parents += ['-p', main]
+    else:
+        parents += ['-p', main]
+    env = {**os.environ, 'GIT_AUTHOR_NAME': BOT_NAME, 'GIT_AUTHOR_EMAIL': BOT_EMAIL,
+           'GIT_COMMITTER_NAME': BOT_NAME, 'GIT_COMMITTER_EMAIL': BOT_EMAIL}
+    head = subprocess.run(
+        ['git', '-C', str(ROOT), 'commit-tree', tree, *parents, '-F', str(message.resolve())],
+        capture_output=True, text=True, check=True, env=env).stdout.strip()
+    lib.git(ROOT, 'checkout', '--quiet', '-B', branch, head)
     # Archives first: CI may fetch them from the mirror as soon as it starts.
     archives = sorted((source / 'sources').glob('*.tar.gz'))
     if archives:
@@ -540,7 +566,8 @@ def open_pr_command(args, workflows):
                     if 'sha256' in pin and pin.get('redistribute_source', True)}
         verified = [path for path in archives if expected.get(path.name) == lib.sha256_file(path)]
         upload_mirror(repository, verified)
-    subprocess.run(['git', '-C', str(ROOT), 'push', '--quiet', '--force', 'origin', f'HEAD:refs/heads/{branch}'],
+    # Strictly fast-forward push (no --force): fails atomically if a maintainer pushed meanwhile.
+    subprocess.run(['git', '-C', str(ROOT), 'push', '--quiet', 'origin', f'{head}:refs/heads/{branch}'],
                    check=True)
     record = {'head': head, 'base': main, 'targets': targets, 'auto_merge': result['auto_merge'],
               'reasons': result['reasons'], 'ci': result['ci']}
