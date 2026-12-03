@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+# 0.1-5 shipped aurora-speaker-upgrade.service with --no-enable, which ran
+# deb-systemd-helper update-state and created aurora-speaker-upgrade.service.dsh-also
+# without ever creating the deb-systemd-helper enable marker under
+# multi-user.target.wants/. Removing --no-enable in 0.1-6 left upgrades disabled
+# because deb-systemd-helper saw the .dsh-also statefile with no link in /etc.
+# Clear that stale .dsh-also file once on upgrades from pre-0.1-8 when the
+# enable marker is absent so the debhelper snippet enables the unit via
+# systemctl preset, while preserving an admin's `systemctl disable` on a fresh
+# 0.1-6/0.1-7 install (which keeps the enable marker).
+if [ "$1" = "configure" ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt-nl "0.1-8~"; then
+    dsh_dir="${DPKG_ROOT:-}/var/lib/systemd/deb-systemd-helper-enabled"
+    if [ -f "$dsh_dir/aurora-speaker-upgrade.service.dsh-also" ] &&
+       [ ! -e "$dsh_dir/multi-user.target.wants/aurora-speaker-upgrade.service" ]; then
+        rm -f "$dsh_dir/aurora-speaker-upgrade.service.dsh-also"
+    fi
+fi
+
+#DEBHELPER#
