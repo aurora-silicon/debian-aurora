@@ -14,7 +14,10 @@ shift 2
 here=$(dirname -- "$0")
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 for branch in "$@"; do
-	flatpak install --user --noninteractive --no-related -y flathub \
+	# Fetch objects rather than static deltas: Flathub's CDN can serve a
+	# broken delta superblock (HTTP 503) for hours, and flatpak does not
+	# fall back to objects on its own.
+	flatpak install --user --noninteractive --no-related --no-static-deltas -y flathub \
 		"org.freedesktop.Platform/aarch64/$branch" \
 		"org.freedesktop.Sdk/aarch64/$branch" \
 		"org.freedesktop.Sdk.Extension.llvm22/aarch64/$branch"
