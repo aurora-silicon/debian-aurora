@@ -12,12 +12,33 @@ repo=$1
 workdir=$2
 shift 2
 here=$(dirname -- "$0")
-flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+retry() {
+	attempt=1
+	while :; do
+		if "$@"; then
+			return 0
+		fi
+		if [ "$attempt" -ge 3 ]; then
+			return 1
+		fi
+		attempt=$((attempt + 1))
+		sleep $((attempt * 5))
+	done
+}
+
+retry flatpak remote-add --user --if-not-exists flathub \
+	https://dl.flathub.org/repo/flathub.flatpakrepo
 for branch in "$@"; do
-	flatpak install --user --noninteractive --no-related -y flathub \
+	if ! retry flatpak install --user --noninteractive --no-related -y flathub \
 		"org.freedesktop.Platform/aarch64/$branch" \
 		"org.freedesktop.Sdk/aarch64/$branch" \
-		"org.freedesktop.Sdk.Extension.llvm22/aarch64/$branch"
+		"org.freedesktop.Sdk.Extension.llvm22/aarch64/$branch"; then
+		retry flatpak install --user --noninteractive --no-related --no-static-deltas -y flathub \
+			"org.freedesktop.Platform/aarch64/$branch" \
+			"org.freedesktop.Sdk/aarch64/$branch" \
+			"org.freedesktop.Sdk.Extension.llvm22/aarch64/$branch"
+	fi
 	bash "$here/build-extension.sh" "$branch" "$repo" "$workdir/work-$branch"
 	# Free this branch's unpacked build tree before starting the next branch.
 	rm -rf "$workdir/work-$branch"
