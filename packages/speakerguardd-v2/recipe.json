@@ -1,10 +1,10 @@
 {
   "source": "speakerguardd-v2",
-  "version": "1.0.0~alpha.2-5",
+  "version": "1.0.0~alpha.2-6",
   "kind": "upstream",
   "upstream": {"pin": "speakerguardd-v2"},
   "network": true,
-  "changes": "speakerguardd 1.0 (the v2 branch), Aurora's in-graph speaker protection, the only speaker protection, as alarm-aurora and fedora-aurora install it: the shipped crates (supervisor, LV2 protection unit, tuning reader), provisioning, the silent self-check and the fleet gate, with the upstream units renamed speakerguardd-v2.\nRevision 5 moves to speakerguardd 5144ca72, adding 7.1.4 spatial audio (speakerguardd#328) and macOS-style runtime device names with hidden raw microphone array channels (speakerguardd#329).",
+  "changes": "speakerguardd 1.0 (the v2 branch), Aurora's in-graph speaker protection, the only speaker protection, as alarm-aurora and fedora-aurora install it: the shipped crates (supervisor, LV2 protection unit, tuning reader), provisioning, the silent self-check and the fleet gate, with the upstream units renamed speakerguardd-v2.\nRevision 5 moves to speakerguardd 5144ca72, adding 7.1.4 spatial audio (speakerguardd#328) and macOS-style runtime device names with hidden raw microphone array channels (speakerguardd#329).\nRevision 6 moves to speakerguardd dd5cc41e: ADT from /sys/firmware/apple/adt in aurora-speaker-upgrade (speakerguardd#330), runuser from /usr/sbin (#331), family device names from self-check records older than #329 and raw microphone labels (#332), and J704 playback rows (#333).",
   "alarm": ["speakerguardd-v2"],
   "notes": "The build fetches the crates Cargo.lock pins from crates.io (cargo --locked), as alarm-aurora's build does, and uses Debian's Rust toolchain. The programs go to /usr/libexec/speakerguardd-v2 (upstream's and fedora-aurora's directory, which aurora-speaker-upgrade looks in first) instead of alarm-aurora's /usr/lib/speakerguardd-v2."
 }
