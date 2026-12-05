@@ -169,7 +169,10 @@ case $desktop in
       nautilus gnome-terminal gnome-keyring gvfs firefox xdg-desktop-portal-gnome gnome-initial-setup
       gnome-backgrounds plymouth plymouth-theme-aurora gamemode aurora-gamemode);;
 esac
-chroot "$mountroot" apt-get update
+# Image builds only install pinned packages and never need localized package
+# descriptions; skipping Translation-* indices matches mmdebstrap and avoids
+# snapshot.debian.org CDN truncations on Translation-en.xz.
+chroot "$mountroot" apt-get -o Acquire::Languages=none update
 # aurora-flatpak-gl cannot yet be built inside sbuild (docs/parity/graphics.md);
 # install it when the repository provides it.
 if chroot "$mountroot" apt-cache show aurora-flatpak-gl >/dev/null 2>&1; then
