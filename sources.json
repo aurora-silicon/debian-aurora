@@ -139,11 +139,11 @@
   },
   "aurora-firstboot": {
     "repository": "https://github.com/aurora-silicon/aurora-platform",
-    "commit": "0d07f1ba78b15a54afa0aa9fbb616609fa7f3db7",
+    "commit": "b8d92906483a946864d8d792bdea1a133e807029",
     "version": "0.1.13",
-    "source_url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/0d07f1ba78b15a54afa0aa9fbb616609fa7f3db7",
-    "archive_root": "aurora-platform-0d07f1ba78b15a54afa0aa9fbb616609fa7f3db7",
-    "sha256": "b2b54bf53d87cbeda1c13e14ae6bc14b79238c7cdcbf8548bdf107969bd0f15d"
+    "source_url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/b8d92906483a946864d8d792bdea1a133e807029",
+    "archive_root": "aurora-platform-b8d92906483a946864d8d792bdea1a133e807029",
+    "sha256": "87dabfa33466206454c49f9f55ed3b023787a4d8890f6f706a6bbe899caf77c1"
   },
   "libva-v4l2-request-avd": {
     "repository": "https://github.com/omacom/libva-v4l2_request",
@@ -349,11 +349,11 @@
   },
   "omdrop-awdl": {
     "repository": "https://github.com/netmojo-systems/omdrop-awdl",
-    "commit": "ffc201f33773541063f2f3d57c8a279cad5ede11",
-    "version": "0.10.5",
-    "source_url": "https://codeload.github.com/netmojo-systems/omdrop-awdl/tar.gz/ffc201f33773541063f2f3d57c8a279cad5ede11",
-    "archive_root": "omdrop-awdl-ffc201f33773541063f2f3d57c8a279cad5ede11",
-    "sha256": "bc52318293615f773ef0f9a9523772a83bf73edaaf87b528e2a32856ff02d385",
+    "commit": "9b59420299203805b213f7f65fbcba1d7690177f",
+    "version": "0.10.7",
+    "source_url": "https://codeload.github.com/netmojo-systems/omdrop-awdl/tar.gz/9b59420299203805b213f7f65fbcba1d7690177f",
+    "archive_root": "omdrop-awdl-9b59420299203805b213f7f65fbcba1d7690177f",
+    "sha256": "a332002304b6c76986dfcfb2ba82c27d0b23c298200bb4e325bab2bf53de275c",
     "extra_sources": {
       "omdrop-plugin": {
         "repository": "https://github.com/netmojo-systems/omdrop-plugin",

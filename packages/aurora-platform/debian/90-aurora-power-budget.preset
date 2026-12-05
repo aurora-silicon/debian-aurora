@@ -1,1 +1,2 @@
 enable aurora-power-budget.service
+enable aurora-power-modes.service

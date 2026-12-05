@@ -1,9 +1,9 @@
 {
   "source": "aurora-audio",
-  "version": "4.1.aurora2-6",
+  "version": "4.1.aurora2-7",
   "kind": "upstream",
   "upstream": {"pin": "aurora-audio"},
-  "changes": "Aurora's Apple Silicon PipeWire and WirePlumber DSP profiles (its asahi-audio fork), including the MacBook Neo (J700), installing no Asahi speaker graph where speakerguardd v2 builds it. MCA speaker PCMs and the J616's wake on period interrupts. Pulls the whole speaker protection stack, as alarm-aurora's aurora-audio does, and replaces Debian's asahi-audio.\nRevision 6 moves to asahi-audio a7e71f78 (asahi-audio#52: macOS-style device names, Headphones / External Microphone jack rules, HDMI/DisplayPort card labels, generalized lpai disable and AOP mic card hide).",
+  "changes": "Aurora's Apple Silicon PipeWire and WirePlumber DSP profiles (its asahi-audio fork), including the MacBook Neo (J700), installing no Asahi speaker graph where speakerguardd v2 builds it. MCA speaker PCMs and the J616's wake on period interrupts. Pulls the whole speaker protection stack, as alarm-aurora's aurora-audio does, and replaces Debian's asahi-audio.\nRevision 7 adds rtkit to Depends so PipeWire and the speakerguardd v2 speaker graph always get realtime scheduling priority on minimal and desktop images alike (alarm-aurora#548).",
   "alarm": ["aurora-audio"],
   "notes": "alarm-aurora's mkinitcpio snippet (snd-seq in the initramfs) and the v2-preview link cleanup are not carried; see docs/parity/audio.md."
 }
