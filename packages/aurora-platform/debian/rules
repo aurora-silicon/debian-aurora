@@ -23,5 +23,5 @@ override_dh_auto_install:
 # package installation starts none of them.
 override_dh_installsystemd:
 	dh_installsystemd -paurora-firstboot --no-start aurora-firstboot.service aurora-initrd-keymap.path
-	dh_installsystemd -paurora-power-budget --no-start aurora-power-budget.service
+	dh_installsystemd -paurora-power-budget --no-start aurora-power-budget.service aurora-power-modes.service
 	dh_installsystemd -paurora-secboot --no-start aurora-secboot-adopt.service

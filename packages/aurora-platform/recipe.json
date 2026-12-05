@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-4",
+  "version": "0.1.13-5",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Aurora's shared first boot (root encryption and owner setup), power budget, GameMode defaults and secure-boot tooling, with Debian initrd/finalizer support from aurora-platform#37 and Debian's kernel hooks.",
+  "changes": "Aurora's shared first boot (root encryption and owner setup), power budget, GameMode defaults and secure-boot tooling, with Debian initrd/finalizer support from aurora-platform#37 and Debian's kernel hooks.\nRevision 5 advances the aurora-platform pin to b8d92906483a (bringing in aurora-platform#39 boot ordering for power services alongside alarm-aurora) and enables aurora-power-modes.service in both 90-aurora-power-budget.preset and dh_installsystemd.",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
