@@ -78,16 +78,49 @@ class PayloadNames(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'none of'):
                 validator.validate_payload(tmp, COMMIT)
 
+    def test_mismatched_branch_icd_names_are_refused(self):
+        import shutil
+        validator = load_validator()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            for branch, names in (
+                ('25.08', ('libvulkan_asahi.so', 'asahi_icd.aarch64.json', '00-hk-defaults.conf')),
+                ('26.08', ('libvulkan_aurora.so', 'aurora_icd.aarch64.json', '00-borealis-defaults.conf')),
+            ):
+                tree = repo / branch
+                self.payload(tree / 'files', *names)
+                (tree / 'metadata').write_text(
+                    f'[Runtime]\nname={validator.ID}\n'
+                    f'[ExtensionOf]\nref=runtime/org.freedesktop.Platform/aarch64/{branch}\npriority=10\n')
+                (repo / f'aurora-mesa-commit.{branch}').write_text(COMMIT)
+            def checkout(ref, tree):
+                shutil.copytree(repo / ref.rsplit('/', 1)[1], tree)
+            with self.assertRaisesRegex(ValueError, 'disagree on the Vulkan ICD name'):
+                validator.validate(repo, COMMIT, checkout)
+
 
 FLATPAK = '''#!/bin/bash
 t=$TEST_ROOT
 case $1 in
 remotes) cat "$t/remotes" ;;
 remote-add) echo "${@: -2:1}" >> "$t/remotes" ;;
-remote-modify|install|pin|uninstall|remote-delete) ;;
-list) [ -d "$t/deploy" ] && echo "org.freedesktop.Platform.GL.aurora/aarch64/25.08" ;;
-info) [[ $2 == --system && $3 == --show-location && $4 == runtime/*/aarch64/25.08 ]] || exit 2
-  echo "$t/deploy" ;;
+remote-modify|pin|uninstall|remote-delete) ;;
+install)
+  ref=${@: -1}
+  [ "${FAKE_FLATPAK_FAIL:-}" = install ] && exit 1
+  [ "${FAKE_FLATPAK_FAIL_REF:-}" = "$ref" ] && exit 1
+  b=${ref##*/}
+  [ -d "$t/deploy/$b" ] || mkdir -p "$t/deploy/$b"
+  grep -qxF "org.freedesktop.Platform.GL.aurora/aarch64/$b" "$t/installed" 2>/dev/null || \
+    echo "org.freedesktop.Platform.GL.aurora/aarch64/$b" >> "$t/installed" ;;
+list)
+  [ "${FAKE_FLATPAK_FAIL:-}" = list ] && exit 1
+  [ -f "$t/installed" ] && cat "$t/installed" || true ;;
+info)
+  [[ $2 == --system && $3 == --show-location && $4 == runtime/*/aarch64/* ]] || exit 2
+  b=${4##*/}
+  [ -d "$t/deploy/$b" ] || exit 1
+  echo "$t/deploy/$b" ;;
 override)
   [[ $2 == --system && $3 == --env=* ]] || exit 2
   line=${3#--env=}; key=${line%%=*}; f=$AURORA_FLATPAK_GL_OVERRIDES
@@ -117,16 +150,24 @@ class WrapperNames(unittest.TestCase):
                         AURORA_FLATPAK_GL_REPO=str(self.root / 'repo'),
                         AURORA_FLATPAK_GL_OVERRIDES=str(self.overrides))
 
-    def deploy(self, icd):
-        icd_dir = self.root / 'deploy/files/vulkan/icd.d'
+    def deploy(self, icd, branch='25.08'):
+        icd_dir = self.root / f'deploy/{branch}/files/vulkan/icd.d'
         for old in icd_dir.glob('*') if icd_dir.exists() else ():
             old.unlink()
         icd_dir.mkdir(parents=True, exist_ok=True)
         (icd_dir / icd).write_text('{}')
+        inst = self.root / 'installed'
+        ref = f'{ID}/aarch64/{branch}'
+        lines = inst.read_text().splitlines() if inst.exists() else []
+        if ref not in lines:
+            lines.append(ref)
+            inst.write_text('\n'.join(lines) + '\n')
 
-    def run_wrapper(self, command):
+    def run_wrapper(self, command, *, expect_rc=0):
         result = subprocess.run(['bash', str(WRAPPER), command], env=self.env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        if expect_rc is not None:
+            self.assertEqual(result.returncode, expect_rc, result.stderr)
+        return result
 
     def vk(self):
         return [line for line in self.overrides.read_text().splitlines() if line.startswith('VK_DRIVER_FILES=')]
@@ -146,6 +187,28 @@ class WrapperNames(unittest.TestCase):
         self.run_wrapper('enable')
         self.assertEqual(self.vk(), [vk_line('aurora_icd.aarch64.json')])
 
+    def test_partial_upgrade_mixed_branches_keep_both_working_and_recover(self):
+        (self.root / f'repo/refs/heads/runtime/{ID}/aarch64/26.08').write_text('0' * 64)
+        self.deploy('asahi_icd.aarch64.json', '25.08')
+        self.deploy('aurora_icd.aarch64.json', '26.08')
+        self.overrides.write_text(f'[Environment]\n{vk_line("asahi_icd.aarch64.json")}\n')
+        self.env['FAKE_FLATPAK_FAIL_REF'] = f'runtime/{ID}/aarch64/25.08'
+        result = self.run_wrapper('enable', expect_rc=None)
+        self.assertNotEqual(result.returncode, 0)
+        mixed = (f'VK_DRIVER_FILES={GL}/aurora/vulkan/icd.d/aurora_icd.aarch64.json:'
+                 f'{GL}/aurora/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
+        self.assertEqual(self.vk(), [mixed])
+        self.env.pop('FAKE_FLATPAK_FAIL_REF')
+        self.deploy('aurora_icd.aarch64.json', '25.08')
+        self.run_wrapper('enable')
+        self.assertEqual(self.vk(), [vk_line('aurora_icd.aarch64.json')])
+
+    def test_zero_installed_branches_after_failed_install_writes_no_override(self):
+        self.env['FAKE_FLATPAK_FAIL'] = 'install'
+        result = self.run_wrapper('enable', expect_rc=None)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.overrides.exists())
+
     def test_administrator_choice_is_kept(self):
         self.deploy('aurora_icd.aarch64.json')
         self.overrides.write_text('[Environment]\nVK_DRIVER_FILES=/custom.json\n')
@@ -153,10 +216,12 @@ class WrapperNames(unittest.TestCase):
         self.assertEqual(self.vk(), ['VK_DRIVER_FILES=/custom.json'])
 
     def test_disable_removes_either_packaged_line(self):
-        for icd in ('aurora_icd.aarch64.json', 'asahi_icd.aarch64.json'):
-            with self.subTest(icd=icd):
-                self.deploy(icd)
-                self.overrides.write_text(f'[Environment]\n{vk_line(icd)}\nKEEP=1\n')
+        mixed = (f'VK_DRIVER_FILES={GL}/aurora/vulkan/icd.d/aurora_icd.aarch64.json:'
+                 f'{GL}/aurora/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
+        for line in (vk_line('aurora_icd.aarch64.json'), vk_line('asahi_icd.aarch64.json'), mixed):
+            with self.subTest(line=line):
+                self.deploy('aurora_icd.aarch64.json')
+                self.overrides.write_text(f'[Environment]\n{line}\nKEEP=1\n')
                 self.run_wrapper('disable')
                 self.assertEqual(self.overrides.read_text(), '[Environment]\nKEEP=1\n')
 
