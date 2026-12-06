@@ -371,7 +371,9 @@ class Update:
         # version (such as 1.6.1) does not imply aura-try support.
         if self.board() is None:
             return False
-        aura_version = self.chosen('aura,stage1-version')
+        # aurora,aura-stage1-version is aura#313's name for asahi,m1n1-stage1-version, which
+        # Stage 2 writes too for a while (LEGACY-ASAHI(2027-02-28)).
+        aura_version = self.chosen('aura,stage1-version') or self.chosen('aurora,aura-stage1-version')
         version = aura_version or self.chosen('asahi,m1n1-stage1-version')
         match = re.fullmatch(r'(?:aura[- v]?)?v?(\d+)\.(\d+)\.(\d+)(?:b(\d+))?(?:-(?:[0-9]+-)?g[0-9a-f]+)?(?:-dirty)?', version)
         if not match or (match[4] is None and not aura_version and

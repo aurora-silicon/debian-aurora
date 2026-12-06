@@ -876,6 +876,11 @@ class TrialTests(unittest.TestCase):
                                   ('1.0.0', True), ('1.6.1', False), ('unknown', False)]:
             self.put('/proc/device-tree/chosen/asahi,m1n1-stage1-version', version.encode() + b'\0')
             self.assertEqual(update.supports_trial(), expected, version)
+        # aura#313's aurora,aura-stage1-version is read before asahi,m1n1-stage1-version
+        # (LEGACY-ASAHI(2027-02-28)).
+        self.put('/proc/device-tree/chosen/asahi,m1n1-stage1-version', b'1.6.1\0')
+        self.put('/proc/device-tree/chosen/aurora,aura-stage1-version', b'1.6.1\0')
+        self.assertTrue(update.supports_trial())
         self.put('/proc/device-tree/chosen/aura,stage1-version', b'2.0.0\0')
         self.assertTrue(update.supports_trial())
 
