@@ -67,12 +67,12 @@ class OverlayUnitTests(unittest.TestCase):
 
 
 class RootfsBindTests(unittest.TestCase):
-    def run_select(self, mounts, remount_fails=False):
+    def run_select(self, mounts, remount_fails=False, tree=TREE):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         provider, run = root / 'provider', root / 'run/fex-emu'
-        for name, data in TREE.items():
+        for name, data in tree.items():
             (provider / name).parent.mkdir(parents=True, exist_ok=True)
             (provider / name).write_bytes(data)
         names = {'provider': str(provider), 'rootfs': str(run / 'rootfs')}
@@ -107,6 +107,21 @@ class RootfsBindTests(unittest.TestCase):
                 self.assertEqual(stack, [('provider', 'ovl1', '0'), ('rootfs', 'ovl1', '0')])
                 self.assertEqual(flags['rootfs'], {'ro', 'nosuid', 'nodev'})
                 self.assertEqual(selected, {'Config': {'RootFS': rootfs}})
+
+    def test_layer_driver_under_the_new_or_the_old_name(self):
+        # Mesa renames libvulkan_asahi.so to libvulkan_aurora.so.
+        lib = 'usr/lib/x86_64-linux-gnu/'
+        base = {k: v for k, v in TREE.items() if not k.endswith('libvulkan_asahi.so')}
+        for driver in ('libvulkan_aurora.so', 'libvulkan_asahi.so'):
+            with self.subTest(driver=driver):
+                result, _, _, selected, rootfs = self.run_select(
+                    [('provider', 'ovl1', 0, 'ro')], tree=dict(base, **{lib + driver: X86_64}))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(selected, {'Config': {'RootFS': rootfs}})
+        result, stack, _, selected, _ = self.run_select([('provider', 'ovl1', 0, 'ro')], tree=base)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(stack, [('provider', 'ovl1', '0')])
+        self.assertIsNone(selected)
 
     def test_kept_bind_gets_nosuid_nodev(self):
         # A bind made read-only only, before this, that a program still uses.
