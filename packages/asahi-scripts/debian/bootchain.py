@@ -366,20 +366,42 @@ class Update:
         path = self.path('/proc/device-tree/chosen') / name
         return path.read_bytes().rstrip(b'\0').decode('ascii') if path.exists() else ''
 
+    def stage1_property(self, name):
+        """A /chosen Stage 1 version string up to its first NUL, or '' when unreadable."""
+        path = self.path('/proc/device-tree/chosen') / name
+        try:
+            return path.read_bytes().split(b'\0')[0].decode('ascii').strip()
+        except (OSError, UnicodeDecodeError):
+            return ''
+
+    STAGE1_VERSION = re.compile(r'(?:aura[- v]?)?v?(\d+)\.(\d+)\.(\d+)(?:b(\d+))?(?:-(?:[0-9]+-)?g[0-9a-f]+)?(?:-dirty)?')
+
     def supports_trial(self):
-        # The aura property is authoritative when present. A stock m1n1
+        # aura,stage1-version is authoritative when present. A stock m1n1
         # version (such as 1.6.1) does not imply aura-try support.
         if self.board() is None:
             return False
-        aura_version = self.chosen('aura,stage1-version')
-        version = aura_version or self.chosen('asahi,m1n1-stage1-version')
-        match = re.fullmatch(r'(?:aura[- v]?)?v?(\d+)\.(\d+)\.(\d+)(?:b(\d+))?(?:-(?:[0-9]+-)?g[0-9a-f]+)?(?:-dirty)?', version)
-        if not match or (match[4] is None and not aura_version and
+        aura_version = self.stage1_property('aura,stage1-version')
+        if aura_version:
+            return self.trial_capable(aura_version, aura=True)
+        # aurora,aura-stage1-version is the renamed asahi,m1n1-stage1-version
+        # and carries the same value, which can be stock m1n1's: both get the
+        # same qualification. The first that parses wins, so a blank or
+        # malformed new name falls back to the old one (LEGACY-ASAHI(2027-02-28)).
+        for name in ('aurora,aura-stage1-version', 'asahi,m1n1-stage1-version'):
+            version = self.stage1_property(name)
+            if self.STAGE1_VERSION.fullmatch(version):
+                return self.trial_capable(version, aura=False)
+        return False
+
+    def trial_capable(self, version, aura):
+        match = self.STAGE1_VERSION.fullmatch(version)
+        if not match or (match[4] is None and not aura and
                          not version.startswith(('aura', '1.0.0', 'v1.0.0'))):
             return False
         release = tuple(map(int, match.group(1, 2, 3)))
         return release > (1, 0, 0) or (release == (1, 0, 0) and
-                                                   (match[4] is None or int(match[4]) >= 4))
+                                       (match[4] is None or int(match[4]) >= 4))
 
     def check_esp(self):
         device = self.env.get('ESP_DEVICE', '')
