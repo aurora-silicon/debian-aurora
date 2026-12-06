@@ -12,7 +12,7 @@ Package: aura
 Architecture: arm64
 Depends: asahi-scripts (>= 20260127.1), aurora-stage2-ctxr-slot, aurora-stage2-trial, uboot-aurora,
  ${aura:CtxrKernel}, ${misc:Depends}
-Provides: m1n1 (= 1.6.1.aurora19)
+Provides: m1n1 (= 1.6.1.aurora20)
 Conflicts: m1n1
 Description: Aurora Silicon boot loader for Apple Silicon Macs
  aura is Aurora's boot loader, based on m1n1. This package carries the Stage 2

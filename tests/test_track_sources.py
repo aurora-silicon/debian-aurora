@@ -145,12 +145,15 @@ class DebianRecipeAdapterTests(unittest.TestCase):
         seeded['evidence'] = {'native_build': {'passed': True, 'report': 'old'}}
         qual_path.write_text(json.dumps(seeded, indent=2) + '\n')
 
+        # One beta past the pinned recipe, so the test keeps working as the pin moves.
+        upstream, _ = module.split_deb_version(self.recipe_version('aura'))
+        nxt = int(re.fullmatch(r'1\.0\.0~b(\d+)', upstream)[1]) + 1
         archive = self.root / 'aura.tar.gz'
-        make_archive(archive, f'aura-{NEW}', {'VERSION': '1.0.0b20\n'})
+        make_archive(archive, f'aura-{NEW}', {'VERSION': f'1.0.0b{nxt}\n'})
         item = self.prepare_item('aura', archive_path=str(archive))
         module.update_recipe(self.root, item, TODAY)
-        self.assertEqual(self.recipe_version('aura'), '1.0.0~b20-1')
-        self.assertEqual(tl.load_pins(self.root)['aura']['version'], '1.0.0b20')
+        self.assertEqual(self.recipe_version('aura'), f'1.0.0~b{nxt}-1')
+        self.assertEqual(tl.load_pins(self.root)['aura']['version'], f'1.0.0b{nxt}')
         record = json.loads(qual_path.read_text())
         self.assertEqual(record['source_commit'], NEW)
         self.assertFalse(record['hardware_tested'])
