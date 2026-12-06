@@ -9,6 +9,21 @@ override_dh_auto_build:
 
 override_dh_auto_install:
 	$(MAKE) PREFIX=/usr DESTDIR=$(CURDIR)/$(PKG) install install-dracut install-udev-hwdb
+	# Replace upstream functions.sh and dracut modules with Aurora names,
+	# :: Aurora: messages, and aurora,efi-system-partition lookup with asahi, fallback.
+	install -Dm644 debian/functions.sh $(PKG)/usr/share/aurora-vendor-firmware/functions.sh
+	rm -f $(PKG)/usr/share/asahi-scripts/functions.sh
+	ln -s ../aurora-vendor-firmware/functions.sh $(PKG)/usr/share/asahi-scripts/functions.sh
+	rm -f $(PKG)/usr/lib/dracut/dracut.conf.d/10-asahi.conf
+	install -Dm644 debian/10-aurora-vendor-firmware.conf $(PKG)/usr/lib/dracut/dracut.conf.d/10-aurora-vendor-firmware.conf
+	if [ -d $(PKG)/usr/lib/dracut/modules.d/91kernel-modules-asahi ]; then \
+	  mv $(PKG)/usr/lib/dracut/modules.d/91kernel-modules-asahi $(PKG)/usr/lib/dracut/modules.d/91kernel-modules-aurora; \
+	fi
+	rm -rf $(PKG)/usr/lib/dracut/modules.d/99asahi-firmware
+	install -Dm755 debian/99aurora-firmware-module-setup.sh $(PKG)/usr/lib/dracut/modules.d/99aurora-firmware/module-setup.sh
+	install -Dm755 debian/load-aurora-firmware.sh $(PKG)/usr/lib/dracut/modules.d/99aurora-firmware/load-aurora-firmware.sh
+	install -Dm755 debian/install-aurora-firmware.sh $(PKG)/usr/lib/dracut/modules.d/99aurora-firmware/install-aurora-firmware.sh
+	install -Dm755 debian/99asahi-firmware-compat-module-setup.sh $(PKG)/usr/lib/dracut/modules.d/99asahi-firmware/module-setup.sh
 	# Aurora's trial-then-commit updater replaces the tag's update-m1n1.
 	install -m755 debian/update-m1n1 $(PKG)/usr/bin/update-m1n1
 	install -Dm644 -t $(PKG)/usr/libexec/aurora debian/bootchain.py debian/bootchain_debian.py
