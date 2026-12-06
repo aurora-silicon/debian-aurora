@@ -15,3 +15,6 @@ override_dh_auto_install:
 	  test ! -e $(SHARE)/asahi-audio/$$board/graph.json || exit 1; \
 	  ! grep -q /usr/share/asahi-audio/$$board/graph.json $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf || exit 1; \
 	done
+	grep -qF 'session.dont-restore-off-profile = true' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
+	grep -qF 'event:get_properties () ["node.name"]' $(SHARE)/wireplumber/scripts/device/asahi-jack-switch.lua
+	! grep -qF 'event:get_subject ().properties' $(SHARE)/wireplumber/scripts/device/asahi-jack-switch.lua
