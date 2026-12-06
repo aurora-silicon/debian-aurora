@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: libva-v4l2_request
-Upstream-Contact: https://github.com/omacom/libva-v4l2_request
-Source: https://github.com/omacom/libva-v4l2_request
+Upstream-Contact: https://github.com/aurora-silicon/libva-v4l2_request
+Source: https://github.com/aurora-silicon/libva-v4l2_request
 
 Files: *
 Copyright: 2026 Ondrej Jirman <megi@xff.cz>
