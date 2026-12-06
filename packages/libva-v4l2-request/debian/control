@@ -12,7 +12,7 @@ Build-Depends:
  pkgconf,
  python3:native
 Rules-Requires-Root: no
-Homepage: https://github.com/omacom/libva-v4l2_request
+Homepage: https://github.com/aurora-silicon/libva-v4l2_request
 
 Package: libva-v4l2-request
 Architecture: arm64
