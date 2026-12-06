@@ -876,11 +876,22 @@ class TrialTests(unittest.TestCase):
                                   ('1.0.0', True), ('1.6.1', False), ('unknown', False)]:
             self.put('/proc/device-tree/chosen/asahi,m1n1-stage1-version', version.encode() + b'\0')
             self.assertEqual(update.supports_trial(), expected, version)
-        # aura#313's aurora,aura-stage1-version is read before asahi,m1n1-stage1-version
+        # aurora,aura-stage1-version is the renamed asahi,m1n1-stage1-version with the
+        # same value, so a stock m1n1 version stays unsupported under either name
         # (LEGACY-ASAHI(2027-02-28)).
+        new = '/proc/device-tree/chosen/aurora,aura-stage1-version'
         self.put('/proc/device-tree/chosen/asahi,m1n1-stage1-version', b'1.6.1\0')
-        self.put('/proc/device-tree/chosen/aurora,aura-stage1-version', b'1.6.1\0')
-        self.assertTrue(update.supports_trial())
+        self.put(new, b'1.6.1\0')
+        self.assertFalse(update.supports_trial())
+        for version, expected in [('1.0.0b3', False), ('1.0.0b4', True), ('1.6.1', False)]:
+            self.put(new, version.encode() + b'\0')
+            self.assertEqual(update.supports_trial(), expected, version)
+        # A blank, NUL-led, malformed or non-ASCII new name falls back to a valid old one.
+        self.put('/proc/device-tree/chosen/asahi,m1n1-stage1-version', b'1.0.0b4\0')
+        for raw in (b' \n\0', b'\0foo', b'unknown\0', b'\xff\xfe\0'):
+            self.put(new, raw)
+            self.assertTrue(update.supports_trial(), raw)
+        # aura,stage1-version stays authoritative.
         self.put('/proc/device-tree/chosen/aura,stage1-version', b'2.0.0\0')
         self.assertTrue(update.supports_trial())
 
