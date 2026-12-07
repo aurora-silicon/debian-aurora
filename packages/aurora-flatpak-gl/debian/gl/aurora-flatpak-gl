@@ -27,11 +27,6 @@ vk_line() {
 }
 env_vk_new=$(vk_line aurora_icd.aarch64.json)
 env_vk_old=$(vk_line asahi_icd.aarch64.json)
-# If a partial upgrade leaves one installed branch on aurora_icd and another on
-# asahi_icd, keep both names in the merged GL directory (aurora_icd first) so
-# both GL.aurora branches and any GL.default-only runtime keep hardware Vulkan
-# until the interrupted upgrade completes.
-env_vk_mixed="VK_DRIVER_FILES=$gl/vulkan/icd.d/aurora_icd.aarch64.json:$gl/vulkan/icd.d/asahi_icd.aarch64.json:$gl/vulkan/icd.d/lvp_icd.aarch64.json"
 env_egl="__EGL_VENDOR_LIBRARY_FILENAMES=$gl/glvnd/egl_vendor.d/50_mesa.json"
 env_dri="LIBGL_DRIVERS_PATH=$gl/lib/dri"
 
@@ -77,9 +72,12 @@ installed_vk_line() {
       return 1
     fi
   done
-  if [ "$has_new" -eq 1 ] && [ "$has_old" -eq 1 ]; then
-    echo "$env_vk_mixed"
-  elif [ "$has_new" -eq 1 ]; then
+  # Switch to aurora_icd only when every installed GL.aurora branch carries it.
+  # During a mixed partial upgrade (one branch on aurora_icd, another still on
+  # asahi_icd), keep asahi_icd so every sandbox (un-updated GL.aurora, updated
+  # branch via GL.default, and GL.default-only runtimes) loads exactly one
+  # hardware ICD with zero double enumeration until the retry finishes.
+  if [ "$has_new" -eq 1 ] && [ "$has_old" -eq 0 ]; then
     echo "$env_vk_new"
   else
     echo "$env_vk_old"
@@ -117,7 +115,7 @@ enable() {
       # a Vulkan line this script wrote for another ICD name is replaced.
       if [ -f "$overrides" ] && grep -q "^$key=" "$overrides"; then
         if [ "$key" != VK_DRIVER_FILES ] ||
-           grep "^$key=" "$overrides" | grep -qvxF -e "$env_vk_new" -e "$env_vk_old" -e "$env_vk_mixed"; then
+           grep "^$key=" "$overrides" | grep -qvxF -e "$env_vk_new" -e "$env_vk_old"; then
           continue
         fi
       fi
@@ -136,7 +134,7 @@ disable() {
   remotes=$(remote_names) || return 1
   if [ -f "$overrides" ]; then
     local line
-    for line in "$env_vk_new" "$env_vk_old" "$env_vk_mixed" "$env_egl" "$env_dri"; do
+    for line in "$env_vk_new" "$env_vk_old" "$env_egl" "$env_dri"; do
       grep -vxF "$line" "$overrides" > "$overrides.tmp" || true
       cat "$overrides.tmp" > "$overrides"
       rm -f "$overrides.tmp"

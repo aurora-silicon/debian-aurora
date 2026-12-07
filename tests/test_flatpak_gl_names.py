@@ -188,7 +188,7 @@ class WrapperNames(unittest.TestCase):
         self.run_wrapper('enable')
         self.assertEqual(self.vk(), [vk_line('aurora_icd.aarch64.json')])
 
-    def test_partial_upgrade_mixed_branches_keep_both_working_and_recover(self):
+    def test_partial_upgrade_mixed_branches_keep_single_icd_and_recover(self):
         (self.root / f'repo/refs/heads/runtime/{ID}/aarch64/26.08').write_text('0' * 64)
         self.deploy('asahi_icd.aarch64.json', '25.08')
         self.deploy('aurora_icd.aarch64.json', '26.08')
@@ -196,9 +196,9 @@ class WrapperNames(unittest.TestCase):
         self.env['FAKE_FLATPAK_FAIL_REF'] = f'runtime/{ID}/aarch64/25.08'
         result = self.run_wrapper('enable', expect_rc=None)
         self.assertNotEqual(result.returncode, 0)
-        mixed = (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/aurora_icd.aarch64.json:'
-                 f'{GL}/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
-        self.assertEqual(self.vk(), [mixed])
+        # Mixed branches keep the single asahi_icd override (no double enumeration
+        # on 26.08 and GL.default fallback preserved on 24.08) until 25.08 catches up.
+        self.assertEqual(self.vk(), [vk_line('asahi_icd.aarch64.json')])
         self.env.pop('FAKE_FLATPAK_FAIL_REF')
         self.deploy('aurora_icd.aarch64.json', '25.08')
         self.run_wrapper('enable')
@@ -228,9 +228,7 @@ class WrapperNames(unittest.TestCase):
         self.assertEqual(self.vk(), ['VK_DRIVER_FILES=/custom.json'])
 
     def test_disable_removes_either_packaged_line(self):
-        mixed = (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/aurora_icd.aarch64.json:'
-                 f'{GL}/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
-        for line in (vk_line('aurora_icd.aarch64.json'), vk_line('asahi_icd.aarch64.json'), mixed):
+        for line in (vk_line('aurora_icd.aarch64.json'), vk_line('asahi_icd.aarch64.json')):
             with self.subTest(line=line):
                 self.deploy('aurora_icd.aarch64.json')
                 self.overrides.write_text(f'[Environment]\n{line}\nKEEP=1\n')
