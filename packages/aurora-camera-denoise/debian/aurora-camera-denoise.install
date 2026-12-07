@@ -1,0 +1,7 @@
+usr/bin/*
+usr/lib/*/aurora-camera-denoise/cdn-backend-*.so
+usr/lib/systemd/user/aurora-camera-denoise.service
+usr/share/aurora-camera-denoise/ane
+usr/share/aurora-camera-denoise/boards.conf
+usr/share/aurora-camera-denoise/examples
+usr/share/wireplumber
