@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -m unittest tests.test_cec
+endif
+
+override_dh_auto_install:
+	$(MAKE) install-cec DESTDIR=$(CURDIR)/debian/aurora-cec PREFIX=/usr
+	install -Dm644 debian/90-aurora-cec.preset debian/aurora-cec/usr/lib/systemd/system-preset/90-aurora-cec.preset
+
+override_dh_installsystemd:
+	dh_installsystemd -paurora-cec --no-start aurora-cec-sleep.service

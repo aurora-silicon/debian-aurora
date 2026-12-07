@@ -1,0 +1,18 @@
+Source: aurora-cec
+Section: admin
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/aurora-platform
+Rules-Requires-Root: no
+
+Package: aurora-cec
+Architecture: all
+Depends: bash, coreutils, grep, systemd, v4l-utils, ${misc:Depends}
+Description: HDMI-CEC TV power, input switch, and volume control (Aurora)
+ Turns the TV on and selects this Mac at boot, resume, and hotplug, puts the
+ TV in standby on sleep unless another device is the active source, grants the
+ local seat uaccess on the built-in apple-dcp CEC adapter, and installs the
+ aurora-cec interactive CLI. Macs without an HDMI port, kernels without
+ CONFIG_DRM_APPLE_CEC, and USB CEC dongles are left untouched.
