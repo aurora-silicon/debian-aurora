@@ -1,11 +1,11 @@
 {
   "source": "mesa-aurora-fex-guest",
-  "version": "26.3.0~devel.202612062346.99871be63cf-2",
+  "version": "26.3.0~devel.202612070125.73256d5c5e0-2",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora-fex-guest"
   },
-  "changes": "Aurora's x86_64 Mesa (aurora-silicon/mesa 99871be63cf, the same commit as the host mesa) as the FEX guest graphics layer with PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk) drivers alongside Asahi, Borealis, Zink and softpipe, and aurora-fex-mesa.service.\nRevision 2 checks the guest Vulkan driver as libvulkan_aurora.so or libvulkan_asahi.so, whichever Mesa builds.",
+  "changes": "Aurora's x86_64 Mesa (aurora-silicon/mesa 73256d5c5e0, the same commit as the host mesa) as the FEX guest graphics layer with PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk) drivers alongside Asahi, Borealis, Zink and softpipe, and aurora-fex-mesa.service.\nRevision 2 checks the guest Vulkan driver as libvulkan_aurora.so or libvulkan_asahi.so, whichever Mesa builds.",
   "alarm": [
     "mesa-aurora-fex-guest"
   ],
