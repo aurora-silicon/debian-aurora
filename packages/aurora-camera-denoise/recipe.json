@@ -1,9 +1,9 @@
 {
   "source": "aurora-camera-denoise",
-  "version": "0.1.0-4",
+  "version": "0.1.0-5",
   "kind": "upstream",
   "upstream": {"pin": "aurora-camera-denoise"},
-  "changes": "PipeWire filter that denoises the built-in camera of Apple silicon laptops, with its video-encoder and Neural Engine backends; the user service is enabled for every user, as alarm-aurora's user preset does. Revision 4 restores the previous camera policy to preserve portal access.",
+  "changes": "PipeWire filter that denoises the built-in camera of Apple silicon laptops, with its video-encoder and Neural Engine backends; the user service is enabled for every user, as alarm-aurora's user preset does. Revision 5 updates the buffer handling and restores the WirePlumber camera policy with the portal permission fix.",
   "alarm": ["aurora-camera-denoise"],
   "notes": "Backends live in /usr/lib/<triplet>/aurora-camera-denoise (Debian's libdir); alarm-aurora uses /usr/lib/aurora-camera-denoise. The daemon has the directory built in."
 }

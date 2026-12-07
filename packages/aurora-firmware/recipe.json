@@ -1,6 +1,6 @@
 {
   "source": "aurora-firmware",
-  "version": "20261018.1",
+  "version": "20261018.2",
   "kind": "native",
   "changes": "Admit the peripherals that need this Mac's own firmware (AOP, MT7932 Wi-Fi and Bluetooth, DockChannel HID) once the initrd has extracted it, with fedora-aurora's dracut module and alarm-aurora's admission script.",
   "alarm": ["aurora-firmware"],

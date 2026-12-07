@@ -1,10 +1,10 @@
 {
   "source": "aurora-flatpak-gl",
-  "version": "26.3.0~devel.202612042059.932669a560f-2",
+  "version": "26.3.0~devel.202612062346.99871be63cf-2",
   "kind": "upstream",
   "upstream": {"pin": "mesa-aurora"},
   "network": true,
-  "changes": "org.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, and the Flatpak override names the ICD the installed extension ships. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
+  "changes": "org.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
   "alarm": ["aurora-flatpak-gl"],
   "notes": "Its source is the Mesa archive pinned for mesa-aurora (the extension's Mesa module builds from it); the packaging is alarm-aurora's recipe. The build installs the aarch64 Freedesktop runtimes, SDK and LLVM 22 SDK extension from Flathub and fetches the manifest's pinned sources, as alarm-aurora's does."
 }
