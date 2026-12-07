@@ -217,8 +217,8 @@ Aurora's fork of libva-v4l2_request (aurora-silicon/libva-v4l2_request) at
 backing size (aurora-silicon/libva-v4l2_request#5), with alarm-aurora's three
 patches (all apply unchanged: offline test portability, Chrome's AV1 path,
 multi-tile AV1), codecs H.264, HEVC, VP9 and AV1 forced on, installed in
-Debian's VA driver directory with the `asahi_drv_video.so` and
-`aurora_drv_video.so` aliases. The binary package provides `va-driver`
+Debian's VA driver directory with the `aurora_drv_video.so` alias. The
+binary package provides `va-driver`
 (libva2 recommends one). Revision 2 publishes the cleanup test PID file
 atomically. The arm64 package cross-built on Debian Forky, and all 247
 Meson tests selected on the native x86_64 test host passed.

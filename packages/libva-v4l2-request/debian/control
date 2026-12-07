@@ -26,5 +26,5 @@ Description: VA-API driver for the Apple Video Decoder (V4L2 Request API)
  on the AVD with it.
  .
  The driver is installed as v4l2_request and as the VA-API driver of the AGX
- render node (asahi, aurora), so libva selects it without configuration. It
+ render node (aurora), so libva selects it without configuration. It
  installs no firmware, browser preferences or environment overrides.

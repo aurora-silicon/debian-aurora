@@ -1,8 +1,8 @@
 {
   "source": "libva-v4l2-request",
-  "version": "1.3+r11.g4781759-1",
+  "version": "1.3+r11.g4781759-2",
   "kind": "upstream",
   "upstream": {"pin": "libva-v4l2-request-avd"},
-  "changes": "VA-API driver for the Apple Video Decoder (AVD) through the V4L2 Request API, from Aurora's fork, aurora-silicon/libva-v4l2_request, at 4781759 (omacom 4f60c51 plus the AV1 10-bit sequence probe for backing size, aurora-silicon/libva-v4l2_request#5), with alarm-aurora's three patches (offline test portability, Chrome's AV1 path and multi-tile AV1).\nSelected for the AGX render node under both of its driver names (asahi, aurora).\nPublish the cleanup fixture PID atomically during package tests.",
+  "changes": "VA-API driver for the Apple Video Decoder (AVD) through the V4L2 Request API, from Aurora's fork, aurora-silicon/libva-v4l2_request, at 4781759 (omacom 4f60c51 plus the AV1 10-bit sequence probe for backing size, aurora-silicon/libva-v4l2_request#5), with alarm-aurora's three patches (offline test portability, Chrome's AV1 path and multi-tile AV1).\nSelected for the AGX render node under Aurora's driver name (aurora); drop the legacy asahi_drv_video.so symlink.\nPublish the cleanup fixture PID atomically during package tests.",
   "alarm": ["libva-v4l2-request-avd"]
 }

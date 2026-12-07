@@ -22,6 +22,5 @@ override_dh_auto_test:
 override_dh_auto_install:
 	dh_auto_install --destdir=debian/tmp
 	# libva loads <render node driver>_drv_video.so; Aurora kernels name the
-	# AGX render node's driver "aurora", Asahi kernels "asahi".
-	ln -s v4l2_request_drv_video.so debian/tmp$(DRIVERDIR)/asahi_drv_video.so
+	# AGX render node's driver "aurora".
 	ln -s v4l2_request_drv_video.so debian/tmp$(DRIVERDIR)/aurora_drv_video.so
