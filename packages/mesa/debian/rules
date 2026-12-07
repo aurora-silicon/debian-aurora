@@ -227,7 +227,10 @@ ifneq ($(CROSS_PROFILE),yes)
 endif
 	# alarm-aurora's package checks: Borealis names the pinned commit, and
 	# nothing but Rusticl and lavapipe follows LLVM or SPIRV-Tools.
-	strings debian/tmp/$(LIBDIR)/libvulkan_asahi.so | \
+	# Mesa renames libvulkan_asahi.so to libvulkan_aurora.so; accept either.
+	lib=debian/tmp/$(LIBDIR)/libvulkan_aurora.so; \
+	[ -e $$lib ] || lib=debian/tmp/$(LIBDIR)/libvulkan_asahi.so; \
+	strings $$lib | \
 		grep -F "(git-$(shell printf %.10s $(MESA_COMMIT))), Borealis"
 	set -e; find debian/tmp -name '*.so*' -type f \
 		! -name 'libRusticlOpenCL.so*' ! -name libvulkan_lvp.so | \
@@ -252,6 +255,21 @@ override_dh_install:
 	   debian/libgl1-mesa-dri/$(LIBDIR)/dri/
 
 	dh_install -a
+	# The Asahi and Borealis drirc defaults, under Mesa's new name or the old
+	# one (00-asahi -> 00-aurora, 00-hk -> 00-borealis); one must exist.
+	set -e; drirc() { \
+		pkg=$$1; shift; \
+		for name in "$$@"; do \
+			f=debian/tmp/usr/share/drirc.d/00-$$name-defaults.conf; \
+			if [ -f $$f ]; then \
+				install -Dm644 $$f debian/$$pkg/usr/share/drirc.d/00-$$name-defaults.conf; \
+				return 0; \
+			fi; \
+		done; \
+		echo "no drirc defaults for $$pkg ($$*)" >&2; return 1; \
+	}; \
+	drirc libgl1-mesa-dri aurora asahi; \
+	drirc mesa-vulkan-drivers borealis hk
 	if [ -f debian/tmp/usr/share/drirc.d/00-nvk-defaults.conf ]; then \
 		install -Dm644 debian/tmp/usr/share/drirc.d/00-nvk-defaults.conf \
 			debian/mesa-vulkan-drivers/usr/share/drirc.d/00-nvk-defaults.conf; \

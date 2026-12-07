@@ -8,12 +8,12 @@ import tempfile
 import unittest
 
 import test_sign_repository as apt
-from edge import FEED, KERNEL, RECORD, REQUIRED, ROOT, adoption, sha256
+from edge import FEED, KERNEL, MESA_DSOS, RECORD, REQUIRED, ROOT, adoption, mesa_dso, sha256
 
 TAG = 'edge-20261126.1'
 KERNEL_NAME = 'linux-image-7.3.0-4-aurora'
 KERNEL_FILE = 'boot/vmlinuz-7.3.0-4-aurora'
-MESA_FILE = 'usr/lib/aarch64-linux-gnu/libvulkan_asahi.so'
+MESA_FILE = 'usr/lib/aarch64-linux-gnu/libvulkan_aurora.so'
 FILES = {KERNEL_NAME: KERNEL_FILE, 'mesa-vulkan-drivers': MESA_FILE}
 
 
@@ -40,6 +40,18 @@ class Adoption(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'adopted Debian'):
             adoption(dict(train, schema_version=2))
         self.assertIsNone(adoption(dict(train, schema_version=2, distributions={})))
+
+
+class MesaDso(unittest.TestCase):
+    def test_proof_takes_the_new_or_the_old_vulkan_driver_name(self):
+        new, old = MESA_DSOS
+        for present, expected in (((new,), new), ((old,), old), ((new, old), new)):
+            with self.subTest(present=present), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for member in present:
+                    (root / member).parent.mkdir(parents=True, exist_ok=True)
+                    (root / member).write_bytes(b'mesa')
+                self.assertEqual(mesa_dso(root), expected)
 
 
 @unittest.skipUnless(all(shutil.which(tool) for tool in ('apt-ftparchive', 'dpkg-deb', 'gpg', 'gpgv', 'xz')),

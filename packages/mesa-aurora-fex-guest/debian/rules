@@ -113,8 +113,10 @@ override_dh_auto_install:
 	install -d debian/mesa-aurora-fex-guest/usr/share/guestos/aurora-fex-mesa
 	# alarm-aurora's checks: x86-64 drivers that need no runtime whose
 	# soname follows the guest's release.
-	set -e; for f in $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so \
-		$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; do \
+	# Mesa renames libvulkan_asahi.so to libvulkan_aurora.so; accept either.
+	set -e; vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
+	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
+	for f in $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so $$vk; do \
 		readelf -h $$f | grep -q 'Class:.*ELF64'; \
 		readelf -h $$f | grep -q 'Machine:.*X86-64'; \
 	done
@@ -122,7 +124,9 @@ override_dh_auto_install:
 		grep -E 'NEEDED.*(libLLVM|libSPIRV-Tools|libsensors|libunwind)'; then \
 		echo 'guest driver needs a release-specific runtime' >&2; exit 1; \
 	fi
-	strings $(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so | \
+	vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
+	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
+	strings $$vk | \
 		grep -F "(git-$(shell printf %.10s $(MESA_COMMIT))), Borealis"
 
 override_dh_auto_clean:

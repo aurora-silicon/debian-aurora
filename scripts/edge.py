@@ -170,6 +170,15 @@ def packaged_file(deb, member):
         return found
 
 
+# Mesa renames libvulkan_asahi.so to libvulkan_aurora.so; the image has one.
+MESA_DSOS = ('usr/lib/aarch64-linux-gnu/libvulkan_aurora.so', 'usr/lib/aarch64-linux-gnu/libvulkan_asahi.so')
+
+
+def mesa_dso(root):
+    """The Mesa Vulkan driver in the image: the new name first, else the old one."""
+    return next((member for member in MESA_DSOS if (root / member).exists()), MESA_DSOS[0])
+
+
 def image_proof(root, profile, repository, record):
     root = root.resolve(strict=True)
     if profile not in PROFILES:
@@ -189,7 +198,7 @@ def image_proof(root, profile, repository, record):
     files = {}
     for field, name, member in (
         ('kernelImageSHA256', kernel, f'boot/vmlinuz-{release}'),
-        ('mesaDsoSHA256', 'mesa-vulkan-drivers', 'usr/lib/aarch64-linux-gnu/libvulkan_asahi.so'),
+        ('mesaDsoSHA256', 'mesa-vulkan-drivers', mesa_dso(root)),
     ):
         path = root / member
         if not path.resolve(strict=True).is_relative_to(root) or not path.is_file():

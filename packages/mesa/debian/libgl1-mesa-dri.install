@@ -1,5 +1,4 @@
 usr/share/drirc.d/00-mesa-defaults.conf
-usr/share/drirc.d/00-asahi-defaults.conf
 usr/share/drirc.d/00-crocus-defaults.conf
 usr/share/drirc.d/00-iris-defaults.conf
 usr/share/drirc.d/00-r300-defaults.conf

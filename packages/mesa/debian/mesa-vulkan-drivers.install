@@ -4,7 +4,6 @@ usr/lib/*/libVkLayer_*.so
 usr/lib/*/libvulkan_*.so
 usr/share/drirc.d/00-anv-defaults.conf
 usr/share/drirc.d/00-hasvk-defaults.conf
-usr/share/drirc.d/00-hk-defaults.conf
 usr/share/drirc.d/00-radv-defaults.conf
 usr/share/vulkan/explicit_layer.d/*.json
 usr/share/vulkan/icd.d/*.json
