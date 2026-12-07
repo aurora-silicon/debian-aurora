@@ -1,10 +1,10 @@
 {
   "source": "speakerguardd-v2",
-  "version": "1.0.0~alpha.2-6",
+  "version": "1.0.0~alpha.2-7",
   "kind": "upstream",
   "upstream": {"pin": "speakerguardd-v2"},
   "network": true,
-  "changes": "speakerguardd 1.0 (the v2 branch), Aurora's in-graph speaker protection, the only speaker protection, as alarm-aurora and fedora-aurora install it: the shipped crates (supervisor, LV2 protection unit, tuning reader), provisioning, the silent self-check and the fleet gate, with the upstream units renamed speakerguardd-v2.\nRevision 5 moves to speakerguardd 5144ca72, adding 7.1.4 spatial audio (speakerguardd#328) and macOS-style runtime device names with hidden raw microphone array channels (speakerguardd#329).\nRevision 6 moves to speakerguardd 30876bef: the built-in microphone follows the lid's Internal Mic Jack, so a closed lid takes it out of the input list (speakerguardd#353), and speakerguardd#301, #330-#333, #336-#338, #340, #345, #347, #348, #350.",
+  "changes": "speakerguardd 1.0 (the v2 branch), Aurora's in-graph speaker protection, the only speaker protection, as alarm-aurora and fedora-aurora install it: the shipped crates (supervisor, LV2 protection unit, tuning reader), provisioning, the silent self-check and the fleet gate, with the upstream units renamed speakerguardd-v2.\nRevision 5 moves to speakerguardd 5144ca72, adding 7.1.4 spatial audio (speakerguardd#328) and macOS-style runtime device names with hidden raw microphone array channels (speakerguardd#329).\nRevision 6 moves to speakerguardd 30876bef: the built-in microphone follows the lid's Internal Mic Jack, so a closed lid takes it out of the input list (speakerguardd#353), and speakerguardd#301, #330-#333, #336-#338, #340, #345, #347, #348, #350.\nRevision 7 moves to speakerguardd c147e6f6: Macs with spatial audio list one \"<Mac> Speakers\" sink, with 7.1.4 spatial audio behind it when the bound blob compiles (speakerguardd#356), and speakerguardd#342, #357, #354, #359, #204.",
   "alarm": ["speakerguardd-v2"],
   "notes": "The build fetches the crates Cargo.lock pins from crates.io (cargo --locked), as alarm-aurora's build does, and uses Debian's Rust toolchain. The programs go to /usr/libexec/speakerguardd-v2 (upstream's and fedora-aurora's directory, which aurora-speaker-upgrade looks in first) instead of alarm-aurora's /usr/lib/speakerguardd-v2."
 }
