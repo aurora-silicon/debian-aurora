@@ -117,6 +117,7 @@ list)
   [ "${FAKE_FLATPAK_FAIL:-}" = list ] && exit 1
   [ -f "$t/installed" ] && cat "$t/installed" || true ;;
 info)
+  [ "${FAKE_FLATPAK_FAIL:-}" = info ] && exit 1
   [[ $2 == --system && $3 == --show-location && $4 == runtime/*/aarch64/* ]] || exit 2
   b=${4##*/}
   [ -d "$t/deploy/$b" ] || exit 1
@@ -195,13 +196,24 @@ class WrapperNames(unittest.TestCase):
         self.env['FAKE_FLATPAK_FAIL_REF'] = f'runtime/{ID}/aarch64/25.08'
         result = self.run_wrapper('enable', expect_rc=None)
         self.assertNotEqual(result.returncode, 0)
-        mixed = (f'VK_DRIVER_FILES={GL}/aurora/vulkan/icd.d/aurora_icd.aarch64.json:'
-                 f'{GL}/aurora/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
+        mixed = (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/aurora_icd.aarch64.json:'
+                 f'{GL}/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
         self.assertEqual(self.vk(), [mixed])
         self.env.pop('FAKE_FLATPAK_FAIL_REF')
         self.deploy('aurora_icd.aarch64.json', '25.08')
         self.run_wrapper('enable')
         self.assertEqual(self.vk(), [vk_line('aurora_icd.aarch64.json')])
+
+    def test_failed_location_query_preserves_existing_override(self):
+        (self.root / f'repo/refs/heads/runtime/{ID}/aarch64/26.08').write_text('0' * 64)
+        self.deploy('asahi_icd.aarch64.json', '25.08')
+        self.deploy('asahi_icd.aarch64.json', '26.08')
+        self.run_wrapper('enable')
+        self.assertEqual(self.vk(), [vk_line('asahi_icd.aarch64.json')])
+        self.env['FAKE_FLATPAK_FAIL'] = 'info'
+        result = self.run_wrapper('enable', expect_rc=None)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.vk(), [vk_line('asahi_icd.aarch64.json')])
 
     def test_zero_installed_branches_after_failed_install_writes_no_override(self):
         self.env['FAKE_FLATPAK_FAIL'] = 'install'
@@ -216,8 +228,8 @@ class WrapperNames(unittest.TestCase):
         self.assertEqual(self.vk(), ['VK_DRIVER_FILES=/custom.json'])
 
     def test_disable_removes_either_packaged_line(self):
-        mixed = (f'VK_DRIVER_FILES={GL}/aurora/vulkan/icd.d/aurora_icd.aarch64.json:'
-                 f'{GL}/aurora/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
+        mixed = (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/aurora_icd.aarch64.json:'
+                 f'{GL}/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
         for line in (vk_line('aurora_icd.aarch64.json'), vk_line('asahi_icd.aarch64.json'), mixed):
             with self.subTest(line=line):
                 self.deploy('aurora_icd.aarch64.json')
