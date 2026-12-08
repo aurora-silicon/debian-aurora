@@ -1,0 +1,12 @@
+{
+  "source": "aurora-cec",
+  "version": "0.1.13-1",
+  "kind": "upstream",
+  "upstream": {
+    "pin": "aurora-cec"
+  },
+  "changes": "HDMI-CEC TV power, input switch, and volume control for the built-in HDMI port (aurora-platform#32), packaged from aurora-platform 3d59ce93 with its udev rule, systemd watcher/sleep units, preset, and unit tests.",
+  "alarm": [
+    "aurora-cec"
+  ]
+}
