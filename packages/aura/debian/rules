@@ -42,10 +42,12 @@ override_dh_auto_build:
 override_dh_auto_test:
 
 override_dh_auto_install:
-	install -Dm644 build/aura.bin debian/aura/usr/lib/asahi-boot/m1n1.bin
-	install -d debian/aura/usr/lib/m1n1-neo
-	ln -s ../asahi-boot/m1n1.bin debian/aura/usr/lib/m1n1-neo/m1n1.bin
-	# Without the monitor, update-m1n1 stops writing boot.bin on Mach-O Macs.
+	install -Dm644 build/aura.bin debian/aura/usr/lib/aurora-boot/aura.bin
+	# LEGACY-ASAHI(2027-02-28): keep legacy payload paths while updaters migrate.
+	install -d debian/aura/usr/lib/asahi-boot debian/aura/usr/lib/m1n1-neo
+	ln -s ../aurora-boot/aura.bin debian/aura/usr/lib/asahi-boot/m1n1.bin
+	ln -s ../aurora-boot/aura.bin debian/aura/usr/lib/m1n1-neo/m1n1.bin
+	# Without the monitor, update-aura stops writing boot.bin on Mach-O Macs.
 	if [ -f debian/monitor-free ]; then install -Dm644 /dev/null debian/aura/usr/share/aura/monitor-free; fi
 	for file in aura-raw.bin aura-boot.macho aura.macho aura-secure-raw.bin; do \
 	  install -Dm644 $(STAGE1)/$$file debian/aura/usr/share/aura/stage1/$$file || exit 1; \
