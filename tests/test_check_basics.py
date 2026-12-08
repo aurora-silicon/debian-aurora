@@ -137,6 +137,8 @@ class CheckBasicsTests(unittest.TestCase):
         link(e / 'systemd/system/multi-user.target.wants/NetworkManager.service',
              '/usr/lib/systemd/system/NetworkManager.service')
         write(e / 'apt/sources.list.d/aurora.sources', aurora_source('testing', 'aurora'))
+        write(e / 'apt/preferences.d/aurora.pref',
+              (ROOT / 'packages/aurora-archive-keyring/aurora.pref').read_text())
         write(e / 'apt/apt.conf.d/20listchanges', 'APT::Periodic::Update-Package-Lists "1";\n')
         touchid_files(root, profile)
         if profile != 'minimal':
@@ -216,6 +218,36 @@ class CheckBasicsTests(unittest.TestCase):
         self.assert_fails('gnome', lambda root: write(root / 'etc/apt/apt.conf.d/99mmdebstrap',
                           'Acquire::Check-Valid-Until "false";\nAcquire::Retries "5";\n'),
                           "/etc/apt/apt.conf.d/99mmdebstrap turns off apt's Valid-Until check")
+
+    def test_missing_aurora_pin_fails(self):
+        self.assert_fails('minimal', lambda root: (root / 'etc/apt/preferences.d/aurora.pref').unlink(),
+                          'no apt pin prefers Aurora Silicon packages')
+
+    def test_ignored_preferences_filename_fails(self):
+        def mutate(root):
+            pref = root / 'etc/apt/preferences.d/aurora.pref'
+            write(root / 'etc/apt/preferences.d/aurora.conf', pref.read_text())
+            pref.unlink()
+        self.assert_fails('minimal', mutate, 'no apt pin prefers Aurora Silicon packages')
+
+    def test_aurora_pin_at_or_below_default_release_priority_fails(self):
+        self.assert_fails('minimal', lambda root: write(
+            root / 'etc/apt/preferences.d/aurora.pref',
+            'Package: *\nPin: release o=Aurora Silicon\nPin-Priority: 990\n'),
+            'apt pin priority is 990, not above 990')
+
+    def test_aurora_pin_forcing_downgrades_fails(self):
+        self.assert_fails('minimal', lambda root: write(
+            root / 'etc/apt/preferences.d/aurora.pref',
+            'Package: *\nPin: release o=Aurora Silicon\nPin-Priority: 1001\n'),
+            'apt pin priority is 1001, which forces downgrades')
+
+    def test_aurora_pin_in_preferences_or_quoted_origin_passes(self):
+        def mutate(root):
+            (root / 'etc/apt/preferences.d/aurora.pref').unlink()
+            write(root / 'etc/apt/preferences',
+                  'Package: *\nPin: release o="Aurora Silicon"\nPin-Priority: 995\n')
+        self.assert_passes('minimal', mutate)
 
     # GL selection
 

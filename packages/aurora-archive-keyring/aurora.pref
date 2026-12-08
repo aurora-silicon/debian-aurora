@@ -1,9 +1,10 @@
 Explanation: Aurora's builds of hardware and desktop packages replace Debian's
-Explanation: packages of the same name, even when Debian has a newer version;
-Explanation: Aurora rebases its builds onto Debian's updates.
+Explanation: packages of the same name, even when Debian has a newer version or
+Explanation: a target release (priority 990) is set; Aurora rebases its builds
+Explanation: onto Debian's updates.
 Package: *
 Pin: release o=Aurora Silicon
-Pin-Priority: 990
+Pin-Priority: 995
 
 Explanation: Debian's own Asahi speaker stack never replaces Aurora's: its
 Explanation: profiles and daemon do not carry Aurora's protection.

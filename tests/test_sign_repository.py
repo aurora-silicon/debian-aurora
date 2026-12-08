@@ -517,22 +517,26 @@ class StageChannels(unittest.TestCase):
         self.assertIn('stable: no release of the snapshot it serves', summary['failed'][-1])
 
 
-@unittest.skipUnless(HAVE_GPG and shutil.which('apt-get'), 'needs apt-get, gpg and gpgv')
+@unittest.skipUnless(HAVE_GPG and shutil.which('apt-get') and shutil.which('apt-cache'),
+                     'needs apt-get, apt-cache, gpg and gpgv')
 class AptClient(unittest.TestCase):
-    """apt-get update against a copy: repository, with nothing of the host's apt configuration."""
+    """apt-get update and policy against copy: repositories, with nothing of the host's apt configuration."""
+
+    AURORA_PREF = ROOT / 'packages/aurora-archive-keyring/aurora.pref'
 
     def setUp(self):
         self.work = Path(tempfile.mkdtemp(prefix='aurora-apt-'))
         self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
         self.repository = self.work / 'repository'
-        for directory in ('etc/apt.conf.d', 'etc/sources.list.d', 'etc/trusted.gpg.d', 'state/lists/partial',
-                          'cache/archives/partial'):
+        for directory in ('etc/apt.conf.d', 'etc/preferences.d', 'etc/sources.list.d', 'etc/trusted.gpg.d',
+                          'state/lists/partial', 'cache/archives/partial'):
             (self.work / directory).mkdir(parents=True)
         (self.work / 'state/status').touch()
         user = pwd.getpwuid(os.geteuid()).pw_name
         # APT_CONFIG is read before anything else, so the host's configuration never applies.
         (self.work / 'apt.conf').write_text(
             f'Dir::Etc::Parts "{self.work}/etc/apt.conf.d"; Dir::Etc::Main "/dev/null";\n'
+            f'Dir::Etc::Preferences "/dev/null"; Dir::Etc::PreferencesParts "{self.work}/etc/preferences.d";\n'
             f'Dir::Etc::SourceList "/dev/null"; Dir::Etc::SourceParts "{self.work}/etc/sources.list.d";\n'
             f'Dir::Etc::Trusted "/dev/null"; Dir::Etc::TrustedParts "{self.work}/etc/trusted.gpg.d";\n'
             f'Dir::State "{self.work}/state"; Dir::State::status "{self.work}/state/status";\n'
@@ -551,10 +555,44 @@ class AptClient(unittest.TestCase):
             f'Types: deb\nURIs: copy:{self.repository}\nSuites: {signer.distribution(follow)}\n'
             f'Components: main\nSigned-By: {KEYS["keyring"]}\n')
 
-    def update(self, *options):
+    def apt(self, command, *arguments):
         environment = dict(os.environ, APT_CONFIG=str(self.work / 'apt.conf'), LC_ALL='C.UTF-8')
-        result = subprocess.run(['apt-get', 'update', *options], env=environment, capture_output=True, text=True)
+        result = subprocess.run([command, *arguments], env=environment, capture_output=True, text=True)
         return result.returncode, result.stdout + result.stderr
+
+    def update(self, *options):
+        return self.apt('apt-get', 'update', *options)
+
+    def serve_repository(self, name, origin, suite, packages, when=None):
+        """Write and sign a copy: repository under self.work/name and add it to sources.list.d."""
+        path = self.work / name
+        shutil.rmtree(path, ignore_errors=True)
+        dists = path / 'dists' / suite
+        (dists / 'main/binary-arm64').mkdir(parents=True)
+        stanzas = ''.join(
+            f'Package: {package}\nVersion: {version}\nArchitecture: arm64\n'
+            f'Maintainer: {origin} <noreply@example.invalid>\n'
+            f'Filename: pool/main/{package}_{version}_arm64.deb\nSize: 1\n'
+            f'SHA256: {"0" * 64}\nDescription: {package}\n\n'
+            for package, version in packages)
+        index = stanzas.encode()
+        (dists / 'main/binary-arm64/Packages').write_bytes(index)
+        now = when or datetime.datetime.now(datetime.timezone.utc)
+        release = (f'Origin: {origin}\nLabel: {origin}\nSuite: {suite}\nCodename: {suite}\n'
+                   f'Architectures: arm64 all\nComponents: main\n'
+                   f'Date: {signer.format_date(now)}\n'
+                   f'SHA256:\n {hashlib.sha256(index).hexdigest()} {len(index):>16} main/binary-arm64/Packages\n')
+        (dists / 'Release').write_text(release)
+        signer.sign(dists, KEYS['key'])
+        (self.work / f'etc/sources.list.d/{name}.sources').write_text(
+            f'Types: deb\nURIs: copy:{path}\nSuites: {suite}\nComponents: main\nSigned-By: {KEYS["keyring"]}\n')
+
+    def candidate(self, package, *options):
+        status, output = self.apt('apt-cache', 'policy', *options, package)
+        self.assertEqual(status, 0, output)
+        match = re.search(r'^\s+Candidate:\s+(\S+)', output, re.MULTILINE)
+        self.assertIsNotNone(match, output)
+        return match[1]
 
     def stored_date(self):
         lists = list((self.work / 'state/lists').glob('*_InRelease'))
@@ -597,6 +635,54 @@ class AptClient(unittest.TestCase):
         status, output = self.update()
         self.assertEqual(status, 0, output)
         self.assertEqual(self.stored_date(), newer)
+
+    def test_aurora_pin_prefers_aurora_over_other_repositories(self):
+        shutil.copyfile(self.AURORA_PREF, self.work / 'etc/preferences.d/aurora.pref')
+        self.serve_repository('aurora', signer.ORIGIN, 'aurora',
+                              [('mesa', '1.0-1+aurora1'), ('firefox', '1.0-1+aurora1'), ('upower', '1.0-1+aurora1')])
+        self.serve_repository('debian', 'Debian', 'testing',
+                              [('mesa', '2.0-1'), ('firefox', '2.0-1'), ('upower', '2.0-1'),
+                               ('asahi-audio', '1.0-1'), ('alsa-ucm-conf-asahi', '1.0-1'),
+                               ('speakersafetyd', '3.0.0-1')])
+        self.serve_repository('thirdparty', 'ThirdParty', 'stable', [('firefox', '3.0-1')])
+        (self.work / 'state/status').write_text(
+            'Package: upower\nStatus: install ok installed\nPriority: optional\nSection: admin\n'
+            'Installed-Size: 1\nMaintainer: Aurora Silicon <noreply@aurorasilicon.org>\n'
+            'Architecture: arm64\nVersion: 1.0-1+aurora1\nDescription: upower\n\n'
+            'Package: mesa\nStatus: install ok installed\nPriority: optional\nSection: libs\n'
+            'Installed-Size: 1\nMaintainer: Local <noreply@example.invalid>\n'
+            'Architecture: arm64\nVersion: 2.0-1\nDescription: mesa\n\n')
+        status, output = self.update()
+        self.assertEqual(status, 0, output)
+        status, policy = self.apt('apt-cache', 'policy')
+        self.assertEqual(status, 0, policy)
+        self.assertRegex(policy, r'(?m)^\s*995\s+\S+\s+aurora/main\b')
+        # Aurora wins over newer Debian and third-party packages, including with -t testing (priority 990).
+        for options in ((), ('-t', 'testing')):
+            self.assertEqual(self.candidate('firefox', *options), '1.0-1+aurora1')
+            self.assertEqual(self.candidate('upower', *options), '1.0-1+aurora1')
+            # Priority 995 does not force downgrades of a higher installed version.
+            self.assertEqual(self.candidate('mesa', *options), '2.0-1')
+        status, upgrade = self.apt('apt-get', 'upgrade', '-s', '-t', 'testing')
+        self.assertEqual(status, 0, upgrade)
+        self.assertNotIn('Inst upower [1.0-1+aurora1] (2.0-1', upgrade)
+        self.assertNotIn('Inst mesa [2.0-1] (1.0-1+aurora1', upgrade)
+        # Debian's own Asahi speaker stack is pinned out.
+        for package in ('asahi-audio', 'alsa-ucm-conf-asahi', 'speakersafetyd'):
+            self.assertEqual(self.candidate(package), '(none)')
+
+    def test_aurora_pin_applies_to_every_channel(self):
+        shutil.copyfile(self.AURORA_PREF, self.work / 'etc/preferences.d/aurora.pref')
+        now = datetime.datetime.now(datetime.timezone.utc)
+        for channel in signer.CHANNELS:
+            with self.subTest(channel=channel):
+                self.serve(channel, now)
+                status, output = self.update()
+                self.assertEqual(status, 0, output)
+                status, policy = self.apt('apt-cache', 'policy')
+                self.assertEqual(status, 0, policy)
+                dist = signer.distribution(channel)
+                self.assertRegex(policy, rf'(?m)^\s*995\s+\S+\s+{re.escape(dist)}/main\b')
 
 
 @unittest.skipUnless(shutil.which('dpkg') and shutil.which('cmp'), 'needs dpkg and cmp')

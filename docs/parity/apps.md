@@ -297,7 +297,7 @@ three pacman hooks.
 2. **Debian binNMUs sort above `+auroraN`.** Testing's arm64 network-manager
    binaries are `1.58.1-1+b1` (gtk+2.0 is `+b2`), and
    `1.58.1-1+aurora1 < 1.58.1-1+b1`. aurora-archive-keyring pins Aurora's
-   archive at 990, so a fresh install takes Aurora's build; replacing an
+   archive at 995, so a fresh install takes Aurora's build; replacing an
    already installed binNMU would need 1000 or more. Alternatively the
    validator could allow a rebuild version based on the binNMU
    (`1.58.1-1+b1+aurora1`).
