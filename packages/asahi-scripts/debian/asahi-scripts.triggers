@@ -1,2 +1,3 @@
+interest-noawait /usr/lib/aurora-boot
 interest-noawait /usr/lib/asahi-boot
 activate-noawait update-initramfs

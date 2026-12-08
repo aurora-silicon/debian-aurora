@@ -25,7 +25,10 @@ override_dh_auto_install:
 	install -Dm755 debian/install-aurora-firmware.sh $(PKG)/usr/lib/dracut/modules.d/99aurora-firmware/install-aurora-firmware.sh
 	install -Dm755 debian/99asahi-firmware-compat-module-setup.sh $(PKG)/usr/lib/dracut/modules.d/99asahi-firmware/module-setup.sh
 	# Aurora's trial-then-commit updater replaces the tag's update-m1n1.
-	install -m755 debian/update-m1n1 $(PKG)/usr/bin/update-m1n1
+	install -Dm755 debian/update-m1n1 $(PKG)/usr/bin/update-aura
+	# LEGACY-ASAHI(2027-02-28): keep update-m1n1 alias for existing scripts and muscle memory.
+	rm -f $(PKG)/usr/bin/update-m1n1
+	ln -s update-aura $(PKG)/usr/bin/update-m1n1
 	install -Dm644 -t $(PKG)/usr/libexec/aurora debian/bootchain.py debian/bootchain_debian.py
 	install -Dm755 debian/aurora-stage2-commit $(PKG)/usr/libexec/aurora/aurora-stage2-commit
 	install -Dm644 -t $(PKG)/usr/lib/systemd/system debian/aurora-stage2-commit.service \
