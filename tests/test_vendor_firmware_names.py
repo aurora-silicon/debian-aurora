@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+import fcntl
 import json
 import os
 import subprocess
@@ -102,6 +103,7 @@ class VendorFirmwareNamesTests(unittest.TestCase):
         self.assertIn('/usr/bin/update-aura', (SCRIPTS / 'zz-aurora-update-aura').read_text())
         self.assertIn('update-aura', (SCRIPTS / 'update-aura.postinst').read_text())
         self.assertIn('exec 9>/run/lock/update-aura.lock', (SCRIPTS / 'update-aura.sh').read_text())
+        self.assertIn('exec 8>/run/lock/update-m1n1.lock', (SCRIPTS / 'update-aura.sh').read_text())
         self.assertIn('update-aura (>= 20261023-5)', (FIRMWARE / 'debian/control').read_text())
         build_image = (ROOT / 'scripts/build-image').read_text()
         self.assertIn('aura uboot-aurora update-aura ', build_image)
@@ -175,6 +177,36 @@ class VendorFirmwareNamesTests(unittest.TestCase):
         res, _ = eval_cfg(setup_override)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines()[0], '/new.bin')
+
+    def test_update_aura_serializes_with_legacy_m1n1_lock(self):
+        script = (SCRIPTS / 'update-aura.sh').read_text()
+        start = script.index('mkdir -p /run/lock\n')
+        end = script.index('mounted=false\n')
+        lock_block = script[start:end]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_dir = Path(tmp) / 'run/lock'
+            probe = lock_block.replace('/run/lock', str(lock_dir)) + 'printf "ACQUIRED\\n"\n'
+            # Uncontended: acquires lock(s) cleanly.
+            res = subprocess.run(['bash', '-euo', 'pipefail', '-c', probe],
+                                 capture_output=True, text=True, timeout=5)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout.strip(), 'ACQUIRED')
+
+            # Contended against either the new lock or the legacy lock held by an
+            # in-flight pre-upgrade updater: must block rather than run concurrently.
+            for held_name in ('update-aura.lock', 'update-m1n1.lock'):
+                with self.subTest(held=held_name):
+                    held_path = lock_dir / held_name
+                    held_path.parent.mkdir(parents=True, exist_ok=True)
+                    with open(held_path, 'wb') as fh:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+                        try:
+                            with self.assertRaises(subprocess.TimeoutExpired):
+                                subprocess.run(['bash', '-euo', 'pipefail', '-c', probe],
+                                               capture_output=True, text=True, timeout=0.3)
+                        finally:
+                            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 if __name__ == '__main__':
