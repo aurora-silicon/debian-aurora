@@ -36,7 +36,7 @@ The build follows alarm-aurora's `scripts/build-image` step for step:
 
 ### The apt pin
 
-During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` (by default `packages/aurora-archive-keyring/keys/aurora-debian-archive.asc`). Aurora's builds replace Debian's packages of the same name, even when Debian has a newer version. The pin that does this is `aurora-archive-keyring`'s `/etc/apt/preferences.d/aurora.pref`: `o=Aurora Silicon` at priority 990. The build writes the pin before installing anything; the package installs the same file. alarm-aurora gets the same effect by listing `[aurora]` before `[core]` and `[extra]`. After installation, the build fails if any of these hold:
+During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` (by default `packages/aurora-archive-keyring/keys/aurora-debian-archive.asc`). Aurora's builds replace Debian's packages of the same name, even when Debian has a newer version. The pin that does this is `aurora-archive-keyring`'s `/etc/apt/preferences.d/aurora.pref`: `o=Aurora Silicon` at priority 995 (above `APT::Default-Release`'s 990, without forcing downgrades). The build writes the pin before installing anything; the package installs the same file, and `check-basics.py` checks that it is in place. alarm-aurora gets the same effect by listing `[aurora]` before `[core]` and `[extra]`. After installation, the build fails if any of these hold:
 
 - Debian's `alsa-ucm-conf-asahi`, `asahi-audio` or `sddm` is installed;
 - `alsa-ucm-conf-aurora`, `aurora-audio` or `linux-image-aurora` is missing;

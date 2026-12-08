@@ -9,7 +9,7 @@
 | aurora-boot | aurora-boot | native | 20261018.1 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-1 |
-| aurora-keyring | aurora-archive-keyring | native | 2026.11.1 |
+| aurora-keyring | aurora-archive-keyring | native | 2026.12.1 |
 
 ## Deviations from alarm-aurora, and why
 
@@ -18,7 +18,7 @@
 - **Initrd.** dracut, so the initrd follows fedora-aurora's modules (update-aura's `91kernel-modules-aurora` and `99aurora-firmware`, `98aurora-peripherals`, `91aurora-usb4`, `91aurora-early-kms`, aurora-platform's `97aurora-root`), with alarm-aurora's module lists where they are newer (the T6040 USB2 and DPTX PHYs in early KMS, and a `91aurora-display` module for alarm-aurora's display-chain hook). Packages that change initrd contents activate Debian dracut's `update-initramfs` trigger.
 - **GRUB.** `grub-efi-arm64-bin` and `grub2-common` only: the full `grub-efi-arm64` package reinstalls GRUB on every update, which would replace aurora-platform's hardened core image. The console drop-in recognises Debian's default 5 s menu (no `GRUB_TIMEOUT_STYLE`).
 - **Presets.** `80-aurora-image.preset` with Debian's ssh unit names, plus `99-aurora-default.preset` (`disable *`): Debian ships no catch-all, and the first boot's enable-only preset pass would otherwise enable every installed unit.
-- **No per-machine keyring.** alarm-aurora's `aurora-alarm-keyring.service` initialises pacman's local master key; apt has no equivalent. `aurora-archive-keyring` ships Aurora's public key and the apt pin (priority 990 for origin "Aurora Silicon").
+- **No per-machine keyring.** alarm-aurora's `aurora-alarm-keyring.service` initialises pacman's local master key; apt has no equivalent. `aurora-archive-keyring` ships Aurora's public key and the apt pin (priority 995 for origin "Aurora Silicon").
 - **aurora-platform patch.** The Debian support in aurora-platform (`finalize-image`'s `debian-*` branch, the `initrd.img-*` keymap check) is on its `feat/debian` branch; until the pin includes it, the package carries the runtime part as a patch and `build-image` takes the finalizer from `AURORA_PLATFORM_SOURCE`.
 - **aurora-secboot.** Debian's kernel packages run `/etc/kernel` hooks rather than kernel-install plugins, so the package adds a postinst.d/postrm.d hook calling the same `aurora-secboot hook`. A later initrd rebuild through `update-initramfs` alone does not rebuild the UKI; that needs a dracut hook and is open.
 - **aura / kernel version constraints.** alarm-aurora's `Conflicts: aurora-fido<0.2.0-2` is dropped: no older Debian aurora-fido exists. `aurora-audio` and `avd-fw` are unversioned until their Debian versions settle.

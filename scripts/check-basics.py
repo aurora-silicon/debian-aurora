@@ -29,8 +29,9 @@ with Debian's file names:
 and one of Debian's own:
 
   apt        the image follows an Aurora channel at that channel's
-             distribution, with Aurora's key, and no apt configuration
-             turns off the Valid-Until check
+             distribution, with Aurora's key, pins Aurora Silicon above
+             APT::Default-Release (990) without forcing downgrades, and no
+             apt configuration turns off the Valid-Until check
 """
 import argparse
 import importlib.util
@@ -542,7 +543,59 @@ def check_logos(root):
 APT_SOURCE = '/etc/apt/sources.list.d/aurora.sources'
 APT_KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
 APT_CHANNEL = re.compile(r'https://aurorasilicon\.org/debian-aurora/([a-z]+)')
+APT_ORIGIN = 'Aurora Silicon'
+APT_PREF_NAME = re.compile(r'^[A-Za-z0-9_.-]+$')
 VALID_UNTIL_OFF = re.compile(r'Check-Valid-Until\s*"?(false|no|0|off)\b', re.IGNORECASE)
+
+
+def apt_preference_files(root):
+    """Preference files apt reads: /etc/apt/preferences and valid /etc/apt/preferences.d entries."""
+    files = []
+    if root.path('/etc/apt/preferences').is_file():
+        files.append('/etc/apt/preferences')
+    directory = root.path('/etc/apt/preferences.d')
+    if directory.is_dir():
+        for path in sorted(directory.iterdir()):
+            if not path.is_file():
+                continue
+            name = path.name
+            if APT_PREF_NAME.fullmatch(name) and ('.' not in name or name.endswith('.pref')):
+                files.append(f'/etc/apt/preferences.d/{name}')
+    return files
+
+
+def aurora_origin_pin_priorities(text):
+    """Priorities assigned to Package: * for Pin: release o=Aurora Silicon in an apt preferences file."""
+    priorities = []
+    for stanza in re.split(r'\r?\n[ \t]*\r?\n', text.strip()):
+        fields = {}
+        for line in stanza.splitlines():
+            name, separator, value = line.partition(':')
+            if separator and line[:1] not in (' ', '\t', '#'):
+                fields[name.strip().lower()] = value.strip()
+        if fields.get('package') != '*':
+            continue
+        pin = fields.get('pin', '')
+        kind, _, spec = pin.partition(' ')
+        if kind.lower() != 'release':
+            continue
+        clauses = []
+        for part in spec.split(','):
+            part = part.strip()
+            if not part:
+                continue
+            key, eq, val = part.partition('=')
+            if not eq:
+                clauses = None
+                break
+            clauses.append((key.strip(), val.strip().strip('"')))
+        if clauses != [('o', APT_ORIGIN)]:
+            continue
+        try:
+            priorities.append(int(fields.get('pin-priority', '')))
+        except ValueError:
+            continue
+    return priorities
 
 
 def channel_distribution(channel):
@@ -571,6 +624,16 @@ def check_apt(root):
         return f'{APT_SOURCE} asks the {match[1]} channel for {fields.get("Suites")!r}, not {distribution}'
     if fields.get('Signed-By') != APT_KEYRING:
         return f'{APT_SOURCE} is not checked with {APT_KEYRING}'
+    priorities = []
+    for name in apt_preference_files(root):
+        priorities.extend(aurora_origin_pin_priorities(root.text(name) or ''))
+    if not priorities:
+        return f'no apt pin prefers {APT_ORIGIN} packages in /etc/apt/preferences(.d)'
+    effective = max(priorities)
+    if effective <= 990:
+        return f'the {APT_ORIGIN} apt pin priority is {effective}, not above 990'
+    if effective >= 1000:
+        return f'the {APT_ORIGIN} apt pin priority is {effective}, which forces downgrades (must be below 1000)'
     configuration = root.path('/etc/apt/apt.conf.d')
     files = ['/etc/apt/apt.conf'] + [f'/etc/apt/apt.conf.d/{path.name}' for path in
                                       (sorted(configuration.iterdir()) if configuration.is_dir() else ())]

@@ -1,8 +1,8 @@
 {
   "source": "aurora-archive-keyring",
-  "version": "2026.11.4",
+  "version": "2026.12.1",
   "kind": "native",
-  "changes": "On an upgrade, remove the apt configuration that Aurora's Debian images kept from their build (/etc/apt/apt.conf.d/99mmdebstrap, when unchanged), which stopped apt from refusing expired Release files.",
+  "changes": "Raise the Aurora repository apt pin from 990 to 995 so Aurora packages stay preferred even when APT::Default-Release or apt -t (priority 990) is set, without forcing downgrades.",
   "alarm": ["aurora-keyring"],
   "notes": "keys/aurora-debian-archive.asc is the owner's production public key (keys/README.md). A local development build adds keys/development.asc from scripts/dev-signing-key; it is never committed, and publication refuses a keyring that contains it."
 }
