@@ -20,7 +20,7 @@ The build follows alarm-aurora's `scripts/build-image` step for step:
 
 1. The disk is the same as alarm-aurora's: a GPT image with 4096-byte sectors, 6 GiB for minimal and 16 GiB for desktops. It has a 512 MiB EFI partition, a 1 GiB ext4 `/boot` (an XBOOTLDR partition) and a btrfs root with `root` and `home` subvolumes, compressed with `zstd:1`.
 2. Install the base, Aurora's packages and the desktop. Configure the locale, the accounts, the units and the display manager.
-3. Configure GRUB, the initrd and Stage 2 (`update-m1n1`).
+3. Configure GRUB, the initrd and Stage 2 (`update-aura`).
 4. Point apt at the live feeds, and check that the first boot finds nothing left to change.
 5. Run `scripts/check-basics.py` on the root.
 6. Seal the image with aurora-platform's `images/finalize-image`. Without `AURORA_PLATFORM_SOURCE`, this is the `aurora-firstboot` pin in `sources.json`. With `AURORA_PLATFORM_SOURCE`, it is a local checkout.

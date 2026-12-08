@@ -93,7 +93,7 @@ def main():
         else:
             update.apply()
     except (Refused, OSError, ValueError, subprocess.SubprocessError) as error:
-        print(f'update-m1n1: {error}; keeping the last complete Stage 2 and trial evidence', file=sys.stderr)
+        print(f'update-aura: {error}; keeping the last complete Stage 2 and trial evidence', file=sys.stderr)
         return 1
     return 0
 

@@ -1,0 +1,2 @@
+rm_conffile /etc/kernel/postinst.d/zz-aurora-update-m1n1 20261023-5~ asahi-scripts
+rm_conffile /etc/kernel/postrm.d/zz-aurora-update-m1n1 20261023-5~ asahi-scripts

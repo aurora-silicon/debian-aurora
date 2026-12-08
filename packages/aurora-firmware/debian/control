@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: aurora-firmware
 Architecture: all
-Depends: asahi-scripts (>= 20261023-3), dracut, kmod, wireless-regdb, cpio, util-linux, ${misc:Depends}
+Depends: update-aura (>= 20261023-5), dracut, kmod, wireless-regdb, cpio, util-linux, ${misc:Depends}
 Description: Admit Apple Silicon peripherals after their firmware is extracted
  Peripherals that need the Mac's own firmware (the always-on processor, the
  MT7932 Wi-Fi and Bluetooth, DockChannel keyboards) are kept from loading

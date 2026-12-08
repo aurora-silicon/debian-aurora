@@ -11,7 +11,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | linux-aurora (+headers, aurora-userpages) | linux-aurora | upstream | built (cross; headers native only) |
 | aura | aura | upstream | built |
 | uboot-aurora | uboot-aurora | upstream | built |
-| asahi-scripts (update-m1n1, bootchain) | asahi-scripts | upstream | built |
+| update-aura (bootchain, vendor firmware) | update-aura (+ transitional asahi-scripts) | upstream | built |
 | aurora-boot | aurora-boot | native | built |
 | aurora-firmware | aurora-firmware | native | built |
 | aurora-firstboot (+power-budget, gamemode, secboot) | aurora-platform | upstream | built |

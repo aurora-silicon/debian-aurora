@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Aurora's Stage 2 updater for Debian. The logic is the shared bootchain.py;
 # bootchain_debian.py gives it Debian's paths. The kernel hooks in
-# /etc/kernel/postinst.d and postrm.d, and the asahi-scripts dpkg trigger for
+# /etc/kernel/postinst.d and postrm.d, and the update-aura dpkg trigger for
 # aura and U-Boot updates, run it once the installed kernels are final.
 set -euo pipefail
 # shellcheck disable=SC1091
@@ -68,7 +68,7 @@ fi
 # One lock covers discovery, mounting, staging and the rename, for the kernel
 # hooks, the dpkg trigger, the boot-time commit and the guard alike.
 mkdir -p /run/lock
-exec 9>/run/lock/update-m1n1.lock
+exec 9>/run/lock/update-aura.lock
 flock -x 9
 mounted=false
 cleanup() {

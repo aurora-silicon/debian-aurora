@@ -144,7 +144,7 @@ cp "$root/packages/aurora-archive-keyring/aurora.pref" "$mountroot/etc/apt/prefe
 # full grub-efi-arm64 package would install them, and it reinstalls GRUB on
 # every update, which would undo the hardened core image.
 packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot aurora-firstboot aurora-firmware
-  aura uboot-aurora asahi-scripts grub-efi-arm64-bin grub2-common dracut cryptsetup-bin systemd-cryptsetup
+  aura uboot-aurora update-aura grub-efi-arm64-bin grub2-common dracut cryptsetup-bin systemd-cryptsetup
   btrfs-progs python3 network-manager wpasupplicant bluez wireless-regdb firmware-linux aurora-sep fprintd libpam-fprintd
   avd-fw libva-v4l2-request upower mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 mesa-aurora-fex-guest
   aurora-system-fixes aurora-logos aurora-audio alsa-utils alsa-ucm-conf-aurora aurora-bless
@@ -347,7 +347,7 @@ grep -Eq '^\s*linux\s.*\suser4k=on(\s|$)' "$mountroot/boot/grub/grub.cfg"
 mkdir -p "$mountroot/boot/efi/m1n1"
 # In the C locale t6040-j616s-tether.dtb sorts before t6040-j616s.dtb, and aura
 # boots the last tree of a board, so the board's main tree has to come last.
-LC_ALL=C chroot "$mountroot" update-m1n1 /boot/efi/m1n1/boot.bin
+LC_ALL=C chroot "$mountroot" update-aura /boot/efi/m1n1/boot.bin
 monitor_free=false
 if [[ -e $mountroot/usr/share/aura/monitor-free ]]; then monitor_free=true; fi
 
