@@ -16,5 +16,12 @@ override_dh_auto_install:
 	  ! grep -q /usr/share/asahi-audio/$$board/graph.json $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf || exit 1; \
 	done
 	grep -qF 'session.dont-restore-off-profile = true' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
+	grep -qF 'node.description = "External Headphones"' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
+	grep -qF 'Apple[JK][0-9][0-9][0-9][a-z]?Mic,0' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
 	grep -qF 'event:get_properties () ["node.name"]' $(SHARE)/wireplumber/scripts/device/asahi-jack-switch.lua
 	! grep -qF 'event:get_subject ().properties' $(SHARE)/wireplumber/scripts/device/asahi-jack-switch.lua
+	test -s $(SHARE)/wireplumber/scripts/device/asahi-headphone-law.lua
+	test -s $(SHARE)/wireplumber/scripts/lib/asahi-headphone-utils.lua
+	test -s $(SHARE)/wireplumber/scripts/default-nodes/aurora-network-sinks.lua
+	test -s $(SHARE)/asahi-audio/j704/mic.json
+	test -s $(SHARE)/asahi-audio/j714/headphones.json

@@ -1,8 +1,12 @@
 {
   "source": "alsa-ucm-conf-aurora",
-  "version": "10.aurora2-6",
+  "version": "10.aurora2-7",
   "kind": "upstream",
-  "upstream": {"pin": "alsa-ucm-conf-aurora"},
-  "changes": "Aurora's Apple Silicon ALSA UCM profiles, including the MacBook Neo (J700); replaces Debian's alsa-ucm-conf-asahi. Revision 5 moves to efcf20d5 (alsa-ucm-conf-asahi#38: External Microphone jack and desktop Speakers labels). Revision 6 backports alsa-ucm-conf-asahi#43 (34522588) to park Speaker Playback Mux on Secondary in cs42l84/HiFi-jack.conf (fedora-aurora#661).",
-  "alarm": ["alsa-ucm-conf-aurora"]
+  "upstream": {
+    "pin": "alsa-ucm-conf-aurora"
+  },
+  "changes": "Aurora's Apple Silicon ALSA UCM profiles, including the MacBook Neo (J700); replaces Debian's alsa-ucm-conf-asahi. Revision 5 moves to efcf20d5 (alsa-ucm-conf-asahi#38: External Microphone jack and desktop Speakers labels). Revision 6 backports alsa-ucm-conf-asahi#43 (34522588) to park Speaker Playback Mux on Secondary in cs42l84/HiFi-jack.conf (fedora-aurora#661). Revision 7 moves to a2bf6c5a: External Headphones jack naming (alsa-ucm-conf-asahi#39), J704/J715 microphone profiles (#40, #23), upstream cs42l84 speaker mux parking (#43, dropping backport patch), and the standard built-in microphone card profile without the low-power PCM (#45).",
+  "alarm": [
+    "alsa-ucm-conf-aurora"
+  ]
 }
