@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+import fcntl
+import json
 import os
 import subprocess
 import tempfile
@@ -6,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / 'packages/asahi-scripts/debian'
+SCRIPTS = ROOT / 'packages/update-aura/debian'
 FIRMWARE = ROOT / 'packages/aurora-firmware'
 
 
@@ -55,18 +57,60 @@ class VendorFirmwareNamesTests(unittest.TestCase):
                 self.assertEqual(res.stdout.strip(), good)
 
     def test_update_aura_packaging_and_trigger(self):
+        recipe = json.loads((ROOT / 'packages/update-aura/recipe.json').read_text())
+        self.assertEqual(recipe['source'], 'update-aura')
+        self.assertEqual(recipe['version'], '20261023-5')
+        self.assertFalse((ROOT / 'packages/asahi-scripts').exists())
+
+        control = (SCRIPTS / 'control').read_text()
+        self.assertIn('Source: update-aura\n', control)
+        self.assertIn('Package: update-aura\n', control)
+        self.assertIn('asahi-scripts (= ${binary:Version})', control)
+        self.assertIn('Breaks: asahi-scripts (<< 20261023-5~)\n', control)
+        self.assertIn('Replaces: asahi-scripts (<< 20261023-5~)\n', control)
+        self.assertIn('Package: asahi-scripts\nSection: oldlibs\n', control)
+        self.assertIn('Pre-Depends: ${misc:Pre-Depends}\n', control)
+        self.assertIn('Depends: update-aura (= ${source:Version}), ${misc:Depends}\n', control)
+
+        maintscript = (SCRIPTS / 'asahi-scripts.maintscript').read_text()
+        self.assertIn(
+            'rm_conffile /etc/kernel/postinst.d/zz-aurora-update-m1n1 20261023-5~ asahi-scripts\n',
+            maintscript,
+        )
+        self.assertIn(
+            'rm_conffile /etc/kernel/postrm.d/zz-aurora-update-m1n1 20261023-5~ asahi-scripts\n',
+            maintscript,
+        )
+
         rules = (SCRIPTS / 'rules').read_text()
-        self.assertIn('install -Dm755 debian/update-m1n1 $(PKG)/usr/bin/update-aura', rules)
+        self.assertIn('PKG := debian/update-aura\n', rules)
+        self.assertIn('install -Dm755 debian/update-aura.sh $(PKG)/usr/bin/update-aura', rules)
         self.assertIn('ln -s update-aura $(PKG)/usr/bin/update-m1n1', rules)
-        triggers = (SCRIPTS / 'asahi-scripts.triggers').read_text()
+        self.assertIn(
+            'install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postinst.d/zz-aurora-update-aura',
+            rules,
+        )
+        self.assertIn(
+            'install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postrm.d/zz-aurora-update-aura',
+            rules,
+        )
+        self.assertIn('dh_installsystemd -pupdate-aura --no-start', rules)
+
+        triggers = (SCRIPTS / 'update-aura.triggers').read_text()
         self.assertIn('interest-noawait /usr/lib/aurora-boot\n', triggers)
         self.assertIn('interest-noawait /usr/lib/asahi-boot\n', triggers)
         self.assertIn('exec /usr/bin/update-aura "$@"', (SCRIPTS / 'aurora-stage2-commit').read_text())
-        self.assertIn('/usr/bin/update-aura', (SCRIPTS / 'zz-aurora-update-m1n1').read_text())
-        self.assertIn('update-aura', (SCRIPTS / 'asahi-scripts.postinst').read_text())
+        self.assertIn('/usr/bin/update-aura', (SCRIPTS / 'zz-aurora-update-aura').read_text())
+        self.assertIn('update-aura', (SCRIPTS / 'update-aura.postinst').read_text())
+        self.assertIn('exec 9>/run/lock/update-aura.lock', (SCRIPTS / 'update-aura.sh').read_text())
+        self.assertIn('exec 8>/run/lock/update-m1n1.lock', (SCRIPTS / 'update-aura.sh').read_text())
+        self.assertIn('update-aura (>= 20261023-5)', (FIRMWARE / 'debian/control').read_text())
+        build_image = (ROOT / 'scripts/build-image').read_text()
+        self.assertIn('aura uboot-aurora update-aura ', build_image)
+        self.assertIn('chroot "$mountroot" update-aura /boot/efi/m1n1/boot.bin', build_image)
 
     def test_update_aura_prefers_aurora_paths_with_legacy_fallback(self):
-        script = (SCRIPTS / 'update-m1n1').read_text()
+        script = (SCRIPTS / 'update-aura.sh').read_text()
         body = script[:script.index('# Unset means the newest installed kernel')]
 
         def eval_cfg(setup, env=None):
@@ -133,6 +177,36 @@ class VendorFirmwareNamesTests(unittest.TestCase):
         res, _ = eval_cfg(setup_override)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.splitlines()[0], '/new.bin')
+
+    def test_update_aura_serializes_with_legacy_m1n1_lock(self):
+        script = (SCRIPTS / 'update-aura.sh').read_text()
+        start = script.index('mkdir -p /run/lock\n')
+        end = script.index('mounted=false\n')
+        lock_block = script[start:end]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_dir = Path(tmp) / 'run/lock'
+            probe = lock_block.replace('/run/lock', str(lock_dir)) + 'printf "ACQUIRED\\n"\n'
+            # Uncontended: acquires lock(s) cleanly.
+            res = subprocess.run(['bash', '-euo', 'pipefail', '-c', probe],
+                                 capture_output=True, text=True, timeout=5)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout.strip(), 'ACQUIRED')
+
+            # Contended against either the new lock or the legacy lock held by an
+            # in-flight pre-upgrade updater: must block rather than run concurrently.
+            for held_name in ('update-aura.lock', 'update-m1n1.lock'):
+                with self.subTest(held=held_name):
+                    held_path = lock_dir / held_name
+                    held_path.parent.mkdir(parents=True, exist_ok=True)
+                    with open(held_path, 'wb') as fh:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+                        try:
+                            with self.assertRaises(subprocess.TimeoutExpired):
+                                subprocess.run(['bash', '-euo', 'pipefail', '-c', probe],
+                                               capture_output=True, text=True, timeout=0.3)
+                        finally:
+                            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 if __name__ == '__main__':

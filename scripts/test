@@ -11,5 +11,5 @@ cd "$root"
 # Recipe directories are source: leave no bytecode in them.
 export PYTHONDONTWRITEBYTECODE=1
 python3 -m unittest discover -s tests -p 'test_*.py'
-python3 -m unittest discover -s packages/asahi-scripts/debian -p 'test_bootchain*.py'
+python3 -m unittest discover -s packages/update-aura/debian -p 'test_bootchain*.py'
 python3 scripts/recipe.py check
