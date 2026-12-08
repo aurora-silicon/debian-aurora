@@ -7,3 +7,8 @@ override_dh_auto_build override_dh_auto_install:
 
 override_dh_auto_test:
 	grep -qF "cset \"name='Speaker Playback Mux' 'Secondary'\"" ucm2/conf.d/macaudio/cs42l84/HiFi-jack.conf
+	grep -qF 'Comment "External Headphones"' ucm2/conf.d/macaudio/cs42l83/Headphones.conf
+	grep -qF 'Comment "External Headphones"' ucm2/conf.d/macaudio/cs42l84/Headphones.conf
+	grep -qF 'Comment "External Headphones"' ucm2/conf.d/macaudio/cs42l84/HiFi-jack.conf
+	test -s ucm2/conf.d/aop_audio/aop_audio.conf
+	test -s ucm2/conf.d/aop_audio/mic/HiFi.conf
