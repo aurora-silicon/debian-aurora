@@ -24,9 +24,11 @@ override_dh_auto_build:
 override_dh_auto_test:
 
 override_dh_auto_install:
-	install -Dm644 build-aurora/u-boot-nodtb.bin debian/uboot-aurora/usr/lib/asahi-boot/u-boot-nodtb.bin
-	install -d debian/uboot-aurora/usr/lib/asahi-boot-j700
-	ln -s ../asahi-boot/u-boot-nodtb.bin debian/uboot-aurora/usr/lib/asahi-boot-j700/u-boot-nodtb.bin
+	install -Dm644 build-aurora/u-boot-nodtb.bin debian/uboot-aurora/usr/lib/aurora-boot/u-boot-nodtb.bin
+	# LEGACY-ASAHI(2027-02-28): keep legacy payload paths while updaters migrate.
+	install -d debian/uboot-aurora/usr/lib/asahi-boot debian/uboot-aurora/usr/lib/asahi-boot-j700
+	ln -s ../aurora-boot/u-boot-nodtb.bin debian/uboot-aurora/usr/lib/asahi-boot/u-boot-nodtb.bin
+	ln -s ../aurora-boot/u-boot-nodtb.bin debian/uboot-aurora/usr/lib/asahi-boot-j700/u-boot-nodtb.bin
 
 # u-boot-nodtb.bin is a boot object, not a program for this system.
 override_dh_strip override_dh_dwz override_dh_shlibdeps:
