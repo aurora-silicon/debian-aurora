@@ -8,7 +8,7 @@ Debian testing (forky) at snapshot `20261120T000000Z`.
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
 | udisks2 | udisks2 | rebuild | 2.11.2-1+aurora1 | built (cross) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
-| firefox | firefox | rebuild of unstable's 160.0.1-1 | 160.0.1-1+aurora1 | built (native arm64, 1 job: 2 h 48 min) |
+| firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
 | aurora-system-fixes | aurora-system-fixes | native | 1.15 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
@@ -92,22 +92,27 @@ to save emulation time; the native CI build runs the test suites.
   does (alarm-aurora and omarchy-aurora 160.0, fedora-aurora 160.0.1,
   nixos-aurora nixpkgs' `firefox-unwrapped`), not Debian testing's ESR.
   Debian testing ships only firefox-esr; the rapid-release `firefox` lives in
-  unstable and never migrates. The recipe rebuilds unstable's 160.0.1-1
-  (`"suite": "unstable"` in its `debian` object); the build root stays
-  testing. Every versioned build dependency resolves there (libnss3-dev
-  2:3.132-1, libnspr4-dev 2:4.40-1, rustc/cargo 1.98.1, cbindgen 0.29.4,
-  nodejs 24, clang/lld and the wasm32 libraries 21.1.8), so the binaries
-  depend only on testing's libraries. Binaries keep Debian's names:
+  unstable and never migrates. The recipe rebuilds unstable's 162.0-1
+  (`"suite": "unstable"` and `"snapshot": "20261209T120000Z"` in its `debian`
+  object); the build root stays testing at `images/base.json`'s snapshot.
+  Firefox 162 requires NSS 3.134 while the pinned `20261120T000000Z` testing
+  snapshot carries `libnss3-dev` 2:3.132-1, so `packaging.patch` uses Firefox's
+  bundled NSS (as Debian itself does on `bullseye`/`bookworm`/`trixie`). Every
+  other versioned build dependency resolves in the pinned testing snapshot
+  (libnspr4-dev 2:4.40-1, rustc/cargo 1.98.1, cbindgen 0.29.4, nodejs 24,
+  clang/lld and the wasm32 libraries 21.1.8), so the binaries depend only on
+  testing's libraries. Binaries keep Debian's names:
   firefox and the firefox-l10n-* packages. The images install `firefox`.
 - Patch: `rdd-v4l2-request.patch`, the file alarm-aurora, fedora-aurora and
   nixos-aurora carry, split at its two commits into `patches/0001-…` and
   `patches/0002-…` and otherwise unchanged (concatenated they are the same
   file, sha256 8bf37b91…): dpkg-source refuses a quilt patch that changes
   the same file twice. The two commits allow
-  V4L2 stateless decoders in the RDD sandbox (Mozilla bug 2080696, under
-  review) and sysinfo there for Mesa's zink driver. Firefox 160 builds with
-  `MOZ_ENABLE_V4L2` on arm64 and `MOZ_ENABLE_VAAPI`, so the patched code is
-  compiled.
+  V4L2 stateless decoders in the RDD sandbox (Mozilla bug 2080696, still
+  unfixed in Firefox 162.0) and sysinfo there for Mesa's zink driver. Firefox
+  162 builds with `MOZ_ENABLE_V4L2` on arm64 and `MOZ_ENABLE_VAAPI`, so the
+  patched code is compiled. Mozilla bug 2084900 (`wayland-shm-texture2d`)
+  landed upstream in 162.0 and is not needed.
 - Not carried: `0001-Install-under-remoting-name.patch`, which is Arch's (Jan
   Steffens) for installing several channels side by side, imported with
   ALARM's recipe, not an Aurora change. Not carried either: ALARM's
@@ -123,22 +128,28 @@ to save emulation time; the native CI build runs the test suites.
   gives Rust debuginfo 0; Debian's rules already strip `-g` from the C/C++
   flags. Rust LTO stays as Debian sets it (no PGO). Built natively on arm64
   (`"cross": false`).
-- Built on 2026-11-21 on an M1 Mac mini (16 GB, Debian, 16K pages) with
-  `TMPDIR=/var/tmp AURORA_BUILD_JOBS=1` and the build pinned to the four
-  P-cores (`taskset -c 4-7`; the energy-aware scheduler otherwise kept the
-  single job on an E-core): 2 h 48 min, 18.5 GB of disk at the peak (sbuild's
-  figure), memory never short once debug info was off. 105 packages:
-  `firefox` (75 MB), `firefox-dbgsym` (9 MB, symbol tables only) and 103
-  `firefox-l10n-*`. libxul contains the patched broker code. An empty
-  testing arm64 system installs `firefox` with 154 dependencies, all from
-  testing.
+- Built on 2026-12-10 on an M1 Mac mini (16 GB, Debian, 16K pages) with
+  `TMPDIR=/var/tmp AURORA_BUILD_JOBS=2` pinned to the four P-cores
+  (`taskset -c 4-7`) inside the pinned `20261120T000000Z` testing arm64
+  build root: 1 h 29 min 50 s (`Build-Time: 5181 s`), 18.8 GB peak disk
+  (`18,811,356 KiB` sbuild figure), memory never short once debug info was
+  off. 105 packages: `firefox` (74 MB), `firefox-dbgsym` (8.8 MB, symbol
+  tables only) and 103 `firefox-l10n-*`. `firefox` bundles NSS 3.134
+  (`/usr/lib/firefox/libnss3.so`, `libsoftokn3.so`, `libfreeblpriv3.so` via
+  `dependentlibs.list`) and carries no `libnss3` runtime dependency; every
+  dependency resolves in the pinned testing snapshot. `libxul.so` contains
+  the patched RDD broker path (`/sys/dev/char/%u:%u/uevent`).
 - Tracking: unstable uploads a new Firefox about every four weeks, and each
   one needs a version bump here (alarm-aurora's track-firefox workflow does
   the same for ALARM's). Not automated yet.
-- Hardware decoding: checked on a MacBook Air (M1, J313) running a
-  debian-minimal install with an X session: `about:support` reports hardware
-  video decoding through VA-API (libva-v4l2-request) with the patched RDD
-  sandbox.
+- Hardware decoding: verified on a MacBook Air M1 (J313, Debian testing,
+  Sway Wayland) upgrading from `160.0.1-1+aurora1` to `162.0-1+aurora1`:
+  `firefox --version` reports `Mozilla Firefox 162.0`, RDD advertises
+  `H264`/`VP9`/`HEVC` `HWDEC` (`H264`/`HEVC` `HWENC`) through
+  `aurora_drv_video.so` (`libva-v4l2request`), and live playback decoded
+  3840x2160 H.264 into client-exported NV12 DMA-BUFs via `/dev/video11`
+  (`avd`) + `/dev/media0` inside the patched RDD sandbox with 0 sandbox
+  denials.
 
 ### gtk+2.0 (gtk2): debian
 

@@ -91,7 +91,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | iwd-aurora | iwd | rebuild | built |
 | udisks2 | udisks2 | rebuild | built |
 | docker | docker.io | rebuild | built |
-| firefox | firefox | rebuild (unstable's 160.0.1) | built (native arm64) |
+| firefox | firefox | rebuild (unstable's 162.0) | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | debian |
 | aurora-system-fixes | aurora-system-fixes | native | built |
 | aurora-keep-config |  | n/a | n/a: dpkg keeps edited conffiles |

@@ -1,6 +1,38 @@
+--- a/debian/control
++++ b/debian/control
+@@ -16,7 +16,6 @@
+                libreadline-dev,
+                python3 (>= 3.8),
+                libnspr4-dev (>= 2:4.32~),
+-               libnss3-dev (>= 2:3.134~),
+                libvpx-dev (>= 1.10.0),
+                libdbus-1-dev,
+                libffi-dev,
+@@ -59,8 +58,7 @@
+          fontconfig,
+          procps,
+          debianutils (>= 1.16),
+-         libnspr4 (>= 2:4.32~),
+-         libnss3 (>= 2:3.134~)
++         libnspr4 (>= 2:4.32~)
+ Recommends: libavcodec63 | libavcodec-extra63 | libavcodec62 | libavcodec-extra62 | libavcodec61 | libavcodec-extra61 | libavcodec60 | libavcodec-extra60 | libavcodec59 | libavcodec-extra59 | libavcodec58 | libavcodec-extra58 | libavcodec57 | libavcodec-extra57 | libavcodec56 | libavcodec-extra56 | libavcodec55 | libavcodec-extra55 | libavcodec54 | libavcodec-extra54 | libavcodec53 | libavcodec-extra53
+ Suggests: fonts-stix | otf-stix,
+           fonts-lmodern,
 --- a/debian/rules
 +++ b/debian/rules
-@@ -96,6 +96,12 @@
+@@ -27,7 +27,10 @@
+ ifeq (,$(filter bullseye,$(DIST)))
+ SYSTEM_LIBS += nspr vpx
+ endif
+-ifeq (,$(filter bullseye bookworm trixie,$(DIST)))
++# Aurora: Firefox 162 requires NSS 3.134 while the pinned testing snapshot
++# carries 3.132; use Firefox's bundled NSS (as Debian does on stable/oldstable)
++# so the package builds and installs against the pinned testing snapshot.
++ifeq (,$(filter bullseye bookworm trixie unknown,$(DIST)))
+ SYSTEM_LIBS += nss
+ endif
+ 
+@@ -95,6 +98,12 @@
  ifeq (riscv64,$(DEB_BUILD_ARCH))
  	CONFIGURE_FLAGS += --disable-debug-symbols
  endif

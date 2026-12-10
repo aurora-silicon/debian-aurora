@@ -21,7 +21,7 @@ Every package of Aurora's Debian testing images is a recipe in `packages/<name>/
 | `version` | Full Debian version. A rebuild is Debian's version plus `+auroraN`; a native package has no revision; everything else has one. |
 | `kind` | `upstream`, `native` or `rebuild` (below). |
 | `upstream` | For `upstream`: `{"pin": "<sources.json key>"}` (the GitHub archive of the pinned commit, checked against its sha256), `{"url": "...", "sha256": "..."}` for a release tarball, or `{"git": "<sources.json key>", "submodules": true}` when the archive lacks submodules. |
-| `debian` | For `rebuild`: the Debian testing source and version the build starts from. apt fetches it from the pinned snapshot and checks the archive signature. `"suite": "unstable"` takes the source from unstable at the same snapshot instead (Firefox); the build root stays testing, so every build dependency must resolve there. |
+| `debian` | For `rebuild`: the Debian testing source and version the build starts from. apt fetches it from the pinned snapshot and checks the archive signature. `"suite": "unstable"` takes the source from unstable instead (Firefox), and an optional `"snapshot": "YYYYMMDDTHHMMSSZ"` pins a newer `snapshot.debian.org` timestamp for that source; the build root stays testing at `images/base.json`'s snapshot, so every build dependency must resolve there. |
 | `changes` | Required. One line per changelog bullet. |
 | `network` | `true` only when the build itself fetches a pinned toolchain or vendored dependencies (rustup, cargo, Go modules), as the matching alarm-aurora recipe does. Default `false`. |
 | `cross` | `false` when the package cannot be cross-built; `build-package --cross` then refuses it. |
