@@ -59,11 +59,13 @@ def load(name, root=ROOT):
         raise RecipeError(f'{name}: an upstream recipe names its pinned source')
     if recipe['kind'] == 'rebuild':
         debian = recipe.get('debian') or {}
-        if not {'source', 'version'} <= set(debian) <= {'source', 'version', 'suite'} \
+        if not {'source', 'version'} <= set(debian) <= {'source', 'version', 'suite', 'snapshot'} \
                 or not VERSION.fullmatch(debian['version']):
             raise RecipeError(f'{name}: a rebuild names the Debian source and version it starts from')
         if debian.get('suite', 'unstable') != 'unstable':
             raise RecipeError(f'{name}: a rebuild starts from testing (the default) or "suite": "unstable"')
+        if 'snapshot' in debian and not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z', str(debian['snapshot'])):
+            raise RecipeError(f'{name}: a rebuild snapshot must be YYYYMMDDTHHMMSSZ')
         if debian['source'] != recipe['source']:
             raise RecipeError(f'{name}: a rebuild keeps the Debian source name, so its binaries replace Debian\'s')
         if not recipe['version'].startswith(debian['version'] + '+aurora'):
@@ -232,8 +234,10 @@ def debian_source(recipe, base, work, cache):
     apt = work / 'apt'
     for directory in ('lists/partial', 'archives/partial', 'etc/preferences.d', 'etc/apt.conf.d'):
         (apt / directory).mkdir(parents=True, exist_ok=True)
+    snapshot = recipe['debian'].get('snapshot')
+    mirror = f'https://snapshot.debian.org/archive/debian/{snapshot}' if snapshot else base['mirror']
     (apt / 'etc/sources.list').write_text(
-        f'deb-src [signed-by={base["keyring"]} check-valid-until=no] {base["mirror"]} '
+        f'deb-src [signed-by={base["keyring"]} check-valid-until=no] {mirror} '
         f'{recipe["debian"].get("suite", base["suite"])} '
         + ' '.join(base['components']) + '\n')
     options = ['-o', f'Dir::Etc={apt / "etc"}', '-o', f'Dir::State::Lists={apt / "lists"}',
