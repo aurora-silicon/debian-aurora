@@ -104,7 +104,9 @@ class VendorFirmwareNamesTests(unittest.TestCase):
         triggers = (SCRIPTS / 'update-aura.triggers').read_text()
         self.assertIn('interest-noawait /usr/lib/aurora-boot\n', triggers)
         self.assertIn('interest-noawait /usr/lib/asahi-boot\n', triggers)
-        self.assertIn('exec /usr/bin/update-aura "$@"', (SCRIPTS / 'aurora-stage2-commit').read_text())
+        commit_launcher = (SCRIPTS / 'aurora-stage2-commit').read_text()
+        self.assertIn('python3 /usr/libexec/aurora/bootchain_debian.py --wait-probe || exit', commit_launcher)
+        self.assertIn('exec /usr/bin/update-aura "$@"', commit_launcher)
         self.assertIn('/usr/bin/update-aura', (SCRIPTS / 'zz-aurora-update-aura').read_text())
         self.assertIn('update-aura', (SCRIPTS / 'update-aura.postinst').read_text())
         self.assertIn('exec 9>/run/lock/update-aura.lock', (SCRIPTS / 'update-aura.sh').read_text())
@@ -243,15 +245,97 @@ class VendorFirmwareNamesTests(unittest.TestCase):
                 (['--allow-downgrade', '--retry'], 'ARGS=--allow-downgrade --retry'),
                 (['--commit'], 'ARGS=--commit'),
                 (['--guard'], 'ARGS=--guard'),
+                (['--wait-probe'], 'ARGS=--wait-probe'),
             ):
                 with self.subTest(cli=cli):
                     res = subprocess.run(['bash', str(rewritten), *cli],
                                          capture_output=True, text=True, env=env, timeout=5)
                     self.assertEqual(res.returncode, 0, res.stderr)
                     self.assertEqual(res.stdout.strip(), expected)
-            bad = subprocess.run(['bash', str(rewritten), '--unknown-flag'],
-                                 capture_output=True, text=True, env=env, timeout=5)
-            self.assertEqual(bad.returncode, 2)
+
+            for bad_cli in (
+                ['--unknown-flag'],
+                ['--allow-downgrade', '--wait-probe'],
+                ['--allow-downgrade', '--commit'],
+                ['--allow-downgrade', '--guard'],
+                ['--wait-probe', 'extra'],
+            ):
+                with self.subTest(bad_cli=bad_cli):
+                    bad = subprocess.run(['bash', str(rewritten), *bad_cli],
+                                         capture_output=True, text=True, env=env, timeout=5)
+                    self.assertEqual(bad.returncode, 2)
+
+            # --wait-probe must dispatch before acquiring either lock or mounting the ESP,
+            # so aurora-stage2-guard can take the locks while a trial boot is waiting.
+            lock_dir.mkdir(parents=True, exist_ok=True)
+            with open(lock_dir / 'update-aura.lock', 'wb') as fh_new, \
+                 open(lock_dir / 'update-m1n1.lock', 'wb') as fh_old:
+                fcntl.flock(fh_new.fileno(), fcntl.LOCK_EX)
+                fcntl.flock(fh_old.fileno(), fcntl.LOCK_EX)
+                try:
+                    no_target_env = {
+                        'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+                        'AURORA_BOOTCHAIN': str(stub),
+                    }
+                    res = subprocess.run(['bash', str(rewritten), '--wait-probe'],
+                                         capture_output=True, text=True, env=no_target_env, timeout=2)
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertEqual(res.stdout.strip(), 'ARGS=--wait-probe')
+                finally:
+                    fcntl.flock(fh_old.fileno(), fcntl.LOCK_UN)
+                    fcntl.flock(fh_new.fileno(), fcntl.LOCK_UN)
+
+    def test_aurora_stage2_commit_waits_for_probe_before_commit(self):
+        launcher = (SCRIPTS / 'aurora-stage2-commit').read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log = root / 'calls.log'
+            stub_bootchain = root / 'bootchain_debian.py'
+            stub_bootchain.write_text(
+                'import os, sys\n'
+                f'with open({str(log)!r}, "a") as fh:\n'
+                '    fh.write("bootchain " + " ".join(sys.argv[1:]) + "\\n")\n'
+                'sys.exit(int(os.environ.get("WAIT_PROBE_RC", "0")))\n'
+            )
+            stub_updater = root / 'update-aura'
+            stub_updater.write_text(
+                '#!/bin/sh\n'
+                f'printf "update-aura %s\\n" "$*" >> "{log}"\n'
+            )
+            stub_updater.chmod(0o755)
+            rewritten = root / 'aurora-stage2-commit'
+            rewritten.write_text(
+                launcher
+                .replace('/usr/libexec/aurora/bootchain_debian.py', str(stub_bootchain))
+                .replace('/usr/bin/update-aura', str(stub_updater))
+            )
+            rewritten.chmod(0o755)
+
+            # Default invocation waits for probe before committing.
+            res = subprocess.run(['sh', str(rewritten)], capture_output=True, text=True, timeout=5)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(log.read_text().splitlines(), [
+                'bootchain --wait-probe',
+                'update-aura --commit',
+            ])
+
+            # Non-commit mode (e.g. --guard) skips --wait-probe.
+            log.unlink()
+            res = subprocess.run(['sh', str(rewritten), '--guard'], capture_output=True, text=True, timeout=5)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(log.read_text().splitlines(), [
+                'update-aura --guard',
+            ])
+
+            # Failed --wait-probe aborts before invoking update-aura --commit.
+            log.unlink()
+            res = subprocess.run(['sh', str(rewritten)],
+                                 env=dict(os.environ, WAIT_PROBE_RC='1'),
+                                 capture_output=True, text=True, timeout=5)
+            self.assertEqual(res.returncode, 1)
+            self.assertEqual(log.read_text().splitlines(), [
+                'bootchain --wait-probe',
+            ])
 
 
 if __name__ == '__main__':

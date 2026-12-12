@@ -63,13 +63,22 @@ if [[ ${1:-} == --allow-downgrade ]]; then
 fi
 mode=${1:-}
 export AURORA_KERNEL_ACTION=refresh AURORA_KERNEL_VERSION=
-if [[ $mode == --commit || $mode == --guard || $mode == --retry ]]; then
-    [[ $# -le 1 ]] || { echo "unknown update-aura option" >&2; exit 2; }
-    export TARGET=${TARGET:-}
-else
-    [[ $# -le 1 && ( -z $mode || $mode != --* ) ]] || { echo "unknown update-aura option" >&2; exit 2; }
-    export TARGET=${TARGET:-$mode}
-fi
+case $mode in
+    --wait-probe)
+        ! $allow_downgrade && [[ $# -le 1 ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        # Wait outside the updater locks and ESP mount so aurora-stage2-guard can intervene.
+        exec python3 "$AURORA_BOOTCHAIN" --wait-probe
+        ;;
+    --commit|--guard|--retry)
+        ! $allow_downgrade || [[ $mode == --retry ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        [[ $# -le 1 ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        export TARGET=${TARGET:-}
+        ;;
+    *)
+        [[ $# -le 1 && ( -z $mode || $mode != --* ) ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        export TARGET=${TARGET:-$mode}
+        ;;
+esac
 
 # One lock covers discovery, mounting, staging and the rename, for the kernel
 # hooks, the dpkg trigger, the boot-time commit and the guard alike.
