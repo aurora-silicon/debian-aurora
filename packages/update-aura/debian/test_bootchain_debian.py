@@ -373,6 +373,19 @@ class DebianTrial(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), b'GOOD-STAGE2')
         self.assertFalse(self.marker.exists())
 
+    def test_fallback_mentions_update_aura_retry_and_retry_rearms(self):
+        self.trial_setup()
+        self.apply()
+        payload = self.candidate.read_bytes()
+        self.marker.write_bytes(b'spent\nm1n1/boot.bin.next\n')
+        with patch('builtins.print') as log:
+            self.commit()
+        self.assertIn('sudo update-aura --retry', log.call_args[0][0])
+        debian.DebianUpdate(self.root, self.env).retry_trial()
+        self.assertEqual(self.marker.read_bytes(), b'armed\nm1n1/boot.bin.next\n')
+        self.assertEqual(self.candidate.read_bytes(), payload)
+        self.assertEqual(self.target.read_bytes(), b'GOOD-STAGE2')
+
 
 if __name__ == '__main__':
     unittest.main()

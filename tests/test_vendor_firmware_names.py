@@ -59,7 +59,7 @@ class VendorFirmwareNamesTests(unittest.TestCase):
     def test_update_aura_packaging_and_trigger(self):
         recipe = json.loads((ROOT / 'packages/update-aura/recipe.json').read_text())
         self.assertEqual(recipe['source'], 'update-aura')
-        self.assertEqual(recipe['version'], '20261023-6')
+        self.assertEqual(recipe['version'], '20261023-7')
         self.assertFalse((ROOT / 'packages/asahi-scripts').exists())
 
         control = (SCRIPTS / 'control').read_text()
@@ -220,6 +220,38 @@ class VendorFirmwareNamesTests(unittest.TestCase):
                                                capture_output=True, text=True, timeout=0.3)
                         finally:
                             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+    def test_update_aura_forwards_retry_and_allow_downgrade(self):
+        script = (SCRIPTS / 'update-aura.sh').read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock_dir = root / 'run/lock'
+            target = root / 'esp/m1n1/boot.bin'
+            target.parent.mkdir(parents=True)
+            stub = root / 'stub_bootchain.py'
+            stub.write_text('import sys; print("ARGS=" + " ".join(sys.argv[1:]))\n')
+            rewritten = root / 'update-aura.sh'
+            rewritten.write_text(script.replace('/run/lock', str(lock_dir)))
+            rewritten.chmod(0o755)
+            env = {
+                'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+                'AURORA_BOOTCHAIN': str(stub),
+                'TARGET': str(target),
+            }
+            for cli, expected in (
+                (['--retry'], 'ARGS=--retry'),
+                (['--allow-downgrade', '--retry'], 'ARGS=--allow-downgrade --retry'),
+                (['--commit'], 'ARGS=--commit'),
+                (['--guard'], 'ARGS=--guard'),
+            ):
+                with self.subTest(cli=cli):
+                    res = subprocess.run(['bash', str(rewritten), *cli],
+                                         capture_output=True, text=True, env=env, timeout=5)
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertEqual(res.stdout.strip(), expected)
+            bad = subprocess.run(['bash', str(rewritten), '--unknown-flag'],
+                                 capture_output=True, text=True, env=env, timeout=5)
+            self.assertEqual(bad.returncode, 2)
 
 
 if __name__ == '__main__':

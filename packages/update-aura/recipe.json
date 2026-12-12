@@ -1,9 +1,9 @@
 {
   "source": "update-aura",
-  "version": "20261023-6",
+  "version": "20261023-7",
   "kind": "upstream",
   "upstream": {"url": "https://github.com/asahi-alarm/asahi-scripts/archive/refs/tags/20261023.tar.gz",
                "sha256": "64c7e8d50f7ad37d58a64d1f1bc7c8848d7507093f40172e6dbce75c72b26ce4"},
-  "changes": "Drop dead upstream extras (asahi-diagnose, asahi-fwupdate) and rename the SDHCI autosuspend hwdb file to 65-autosuspend-override-aurora-sdhci.hwdb.",
+  "changes": "Sync vendored bootchain.py and test_bootchain.py verbatim from fedora-aurora#698 (c6e991562c0e) and wire --retry, --wait-probe, and --allow-downgrade in update-aura and bootchain_debian.py.",
   "alarm": ["update-aura"]
 }

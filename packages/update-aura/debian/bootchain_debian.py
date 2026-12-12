@@ -32,6 +32,11 @@ _DNF = re.compile(r"`sudo dnf remove ((?:'[^']*'(?: |(?=`)))+)`")
 
 
 class DebianUpdate(bootchain.Update):
+    def __init__(self, root=Path('/'), env=None, allow_downgrade=False):
+        super().__init__(root, env, allow_downgrade)
+        if self.env.get('AURORA_STAGE2_ALLOW_DOWNGRADE') == '1':
+            self.allow_downgrade = True
+
     def plan(self):
         try:
             return super().plan()
@@ -49,12 +54,21 @@ class DebianUpdate(bootchain.Update):
 
     def apply(self):
         selected, _source, _own, payload = self.plan()
+        payload = self.sign(payload)
         target = self.target()
         if target.is_symlink():
             raise Refused('Stage 2 target is a symlink')
         previous = target.read_bytes() if target.exists() else None
-        if previous is not None and previous != payload and self.supports_trial():
-            self.stage_trial(selected, payload)
+        if previous is not None and self.supports_trial():
+            if previous != payload:
+                self.stage_trial(selected, payload)
+            else:
+                unloaded = self.stage1_hold(target)
+                self.withdraw_stale_trial(selected, reason=unloaded)
+                if unloaded:
+                    self.keep(selected, target, unloaded)
+        elif previous != payload and (hold := self.stage2_hold(target, payload)):
+            self.keep(selected, target, hold)
         elif previous != payload:
             # Finish and sync the candidate before changing even the backup.
             fd, name = tempfile.mkstemp(prefix=f'.{target.name}.', dir=target.parent)
@@ -73,7 +87,9 @@ class DebianUpdate(bootchain.Update):
                 bootchain.sync_dir(target.parent)
             finally:
                 staged.unlink(missing_ok=True)
-        print(f'Stage 2 verified at {target}; DTBs from kernel {selected}')
+        elif (unloaded := self.stage1_hold(target)):
+            self.keep(selected, target, unloaded)
+        print(f'Stage 2 {"left unchanged" if self.held else "verified"} at {target}; DTBs from kernel {selected}')
 
 
 def main():
@@ -81,13 +97,20 @@ def main():
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--commit', action='store_true')
     parser.add_argument('--guard', action='store_true')
+    parser.add_argument('--retry', action='store_true')
+    parser.add_argument('--wait-probe', action='store_true')
+    parser.add_argument('--allow-downgrade', action='store_true')
     args = parser.parse_args()
     try:
-        update = DebianUpdate()
+        update = DebianUpdate(allow_downgrade=args.allow_downgrade)
         if args.guard:
             update.guard()
+        elif args.wait_probe:
+            update.wait_probe()
         elif args.commit:
             update.commit()
+        elif args.retry:
+            update.retry_trial()
         elif args.check:
             update.plan()
         else:
