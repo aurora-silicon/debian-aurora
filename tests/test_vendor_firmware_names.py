@@ -59,7 +59,7 @@ class VendorFirmwareNamesTests(unittest.TestCase):
     def test_update_aura_packaging_and_trigger(self):
         recipe = json.loads((ROOT / 'packages/update-aura/recipe.json').read_text())
         self.assertEqual(recipe['source'], 'update-aura')
-        self.assertEqual(recipe['version'], '20261023-5')
+        self.assertEqual(recipe['version'], '20261023-6')
         self.assertFalse((ROOT / 'packages/asahi-scripts').exists())
 
         control = (SCRIPTS / 'control').read_text()
@@ -85,6 +85,11 @@ class VendorFirmwareNamesTests(unittest.TestCase):
         rules = (SCRIPTS / 'rules').read_text()
         self.assertIn('PKG := debian/update-aura\n', rules)
         self.assertIn('install -Dm755 debian/update-aura.sh $(PKG)/usr/bin/update-aura', rules)
+        self.assertIn('rm -f $(PKG)/usr/bin/asahi-diagnose $(PKG)/usr/bin/asahi-fwupdate', rules)
+        self.assertIn(
+            '$(PKG)/usr/lib/udev/hwdb.d/65-autosuspend-override-aurora-sdhci.hwdb',
+            rules,
+        )
         self.assertIn('ln -s update-aura $(PKG)/usr/bin/update-m1n1', rules)
         self.assertIn(
             'install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postinst.d/zz-aurora-update-aura',
@@ -105,8 +110,16 @@ class VendorFirmwareNamesTests(unittest.TestCase):
         self.assertIn('exec 9>/run/lock/update-aura.lock', (SCRIPTS / 'update-aura.sh').read_text())
         self.assertIn('exec 8>/run/lock/update-m1n1.lock', (SCRIPTS / 'update-aura.sh').read_text())
         self.assertIn('update-aura (>= 20261023-5)', (FIRMWARE / 'debian/control').read_text())
+        aura_control = (ROOT / 'packages/aura/debian/control').read_text()
+        self.assertIn('update-aura (>= 20261023-5)', aura_control)
+        self.assertNotIn('asahi-scripts', aura_control)
+        boot_control = (ROOT / 'packages/aurora-boot/debian/control').read_text()
+        self.assertIn('update-aura,', boot_control)
+        self.assertNotIn('asahi-scripts', boot_control)
         build_image = (ROOT / 'scripts/build-image').read_text()
         self.assertIn('aura uboot-aurora update-aura ', build_image)
+        self.assertIn('for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora update-aura;', build_image)
+        self.assertIn('for package in alsa-ucm-conf-asahi asahi-audio asahi-scripts sddm;', build_image)
         self.assertIn('chroot "$mountroot" update-aura /boot/efi/m1n1/boot.bin', build_image)
 
     def test_update_aura_prefers_aurora_paths_with_legacy_fallback(self):

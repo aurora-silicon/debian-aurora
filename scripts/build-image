@@ -200,10 +200,10 @@ until chroot "$mountroot" env DEBIAN_FRONTEND=noninteractive apt-get install -y 
   sleep 30
 done
 # Aurora's builds replaced Debian's: the speaker stack, Mesa and the rest.
-for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora; do
+for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora update-aura; do
   chroot "$mountroot" dpkg-query -W "$package"
 done
-for package in alsa-ucm-conf-asahi asahi-audio sddm; do
+for package in alsa-ucm-conf-asahi asahi-audio asahi-scripts sddm; do
   if chroot "$mountroot" dpkg-query -W -f '${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
     echo "$package is installed beside Aurora's stack" >&2; exit 1
   fi
