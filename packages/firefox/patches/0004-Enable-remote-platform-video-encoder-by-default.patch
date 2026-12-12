@@ -1,0 +1,19 @@
+Enable remote platform video encoder in RDD by default
+
+Match fedora-aurora and alarm-aurora so WebRTC and WebCodecs route
+hardware H.264/HEVC encoding through the RDD process where V4L2 M2M
+hardware encoders (apple-ave) are probed.
+
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 8a27d6e..2dfbbf5 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -13004,7 +13004,7 @@
+ # for platform implemented codecs in the RDD or GPU process.
+ - name: media.use-remote-encoder.video.platform
+   type: RelaxedAtomicBool
+-  value: @IS_NIGHTLY_BUILD@
++  value: true
+   mirror: always
+ 
+ # Specifies whether the PEMFactory can create PEMs for remote video encoding
