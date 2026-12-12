@@ -56,14 +56,29 @@ export CONFIG
 export AURORA_DEVICE_TREE_COMPATIBLE=${AURORA_DEVICE_TREE_COMPATIBLE:-/proc/device-tree/compatible}
 export AURORA_MONITOR_FREE_MARKER=${AURORA_MONITOR_FREE_MARKER:-/usr/share/aura/monitor-free}
 : "${AURORA_BOOTCHAIN:=/usr/libexec/aurora/bootchain_debian.py}"
+allow_downgrade=false
+if [[ ${1:-} == --allow-downgrade ]]; then
+    allow_downgrade=true
+    shift
+fi
 mode=${1:-}
 export AURORA_KERNEL_ACTION=refresh AURORA_KERNEL_VERSION=
-if [[ $mode == --commit || $mode == --guard ]]; then
-    export TARGET=${TARGET:-}
-else
-    [[ -z $mode || $mode != --* ]] || { echo "unknown update-aura option" >&2; exit 2; }
-    export TARGET=${TARGET:-$mode}
-fi
+case $mode in
+    --wait-probe)
+        ! $allow_downgrade && [[ $# -le 1 ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        # Wait outside the updater locks and ESP mount so aurora-stage2-guard can intervene.
+        exec python3 "$AURORA_BOOTCHAIN" --wait-probe
+        ;;
+    --commit|--guard|--retry)
+        ! $allow_downgrade || [[ $mode == --retry ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        [[ $# -le 1 ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        export TARGET=${TARGET:-}
+        ;;
+    *)
+        [[ $# -le 1 && ( -z $mode || $mode != --* ) ]] || { echo "unknown update-aura option" >&2; exit 2; }
+        export TARGET=${TARGET:-$mode}
+        ;;
+esac
 
 # One lock covers discovery, mounting, staging and the rename, for the kernel
 # hooks, the dpkg trigger, the boot-time commit and the guard alike.
@@ -81,12 +96,12 @@ cleanup() {
 trap cleanup EXIT
 
 # Preflight before mounting the ESP. The apply pass checks again under the lock.
-if [[ $mode != --commit && $mode != --guard ]]; then
+if [[ $mode != --commit && $mode != --guard && $mode != --retry ]]; then
     python3 "$AURORA_BOOTCHAIN" --check || exit 1
 fi
 # An image build has no device tree and no ESP: the check above validated
 # every board, and the image builder writes Stage 2 itself.
-if [[ -z $TARGET && $mode != --commit && $mode != --guard && ! -e $AURORA_DEVICE_TREE_COMPATIBLE ]]; then
+if [[ -z $TARGET && $mode != --commit && $mode != --guard && $mode != --retry && ! -e $AURORA_DEVICE_TREE_COMPATIBLE ]]; then
     echo "update-aura: no device tree; Stage 2 is left to the image builder" >&2
     exit 0
 fi
@@ -115,5 +130,6 @@ if [[ -n $ESP_ROOT ]]; then
 fi
 export ESP_ROOT ESP_DEVICE ESP_FSTYPE
 args=()
-[[ $mode != --commit && $mode != --guard ]] || args+=("$mode")
+if $allow_downgrade; then args+=(--allow-downgrade); fi
+[[ $mode != --commit && $mode != --guard && $mode != --retry ]] || args+=("$mode")
 python3 "$AURORA_BOOTCHAIN" "${args[@]}"
