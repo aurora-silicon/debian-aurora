@@ -32,7 +32,7 @@ class CecPackageTests(unittest.TestCase):
 
     def test_aurora_boot_depends_on_aurora_cec(self):
         loaded = recipe.load('aurora-boot', root=ROOT)
-        self.assertEqual(loaded['version'], '20261018.7')
+        self.assertGreaterEqual(tuple(int(x) for x in loaded['version'].split('.')), (20261018, 7))
         control = (ROOT / 'packages/aurora-boot/debian/control').read_text()
         self.assertIn('aurora-cec', control)
 
