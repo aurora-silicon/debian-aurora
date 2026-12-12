@@ -1,6 +1,6 @@
 {
   "source": "alsa-ucm-conf-aurora",
-  "version": "10.aurora2-7",
+  "version": "10.aurora2-8",
   "kind": "upstream",
   "upstream": {
     "pin": "alsa-ucm-conf-aurora"
