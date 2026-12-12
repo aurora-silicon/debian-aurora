@@ -1,11 +1,11 @@
 {
   "source": "libva-v4l2-request",
-  "version": "1.3+r11.g961df5d-1",
+  "version": "1.3+r12.g961df5d-1",
   "kind": "upstream",
   "upstream": {
     "pin": "libva-v4l2-request-avd"
   },
-  "changes": "VA-API driver for the Apple Video Decoder (AVD, V4L2 Request API) and Apple Video Encoder (AVE, V4L2 M2M VAEntrypointEncSlice), from Aurora's fork, aurora-silicon/libva-v4l2_request, at bdb86cb (avd-fixes #6, #7, #8, #9, #10: H.264/HEVC VA-API encode, H.264 High 10, P010 10-bit surfaces, Chrome/multi-tile AV1, Interchange AX03/AX12 export, and offline/fuzz-campaign test fixes; drops all four carried patches).\nSelected for the AGX render node under Aurora's driver name (aurora).",
+  "changes": "VA-API driver for the Apple Video Decoder (AVD, V4L2 Request API) and Apple Video Encoder (AVE, V4L2 M2M VAEntrypointEncSlice), from Aurora's fork, aurora-silicon/libva-v4l2_request, at 961df5d (avd-fixes #6, #7, #8, #9, #10: H.264/HEVC VA-API encode, H.264 High 10, P010 10-bit surfaces, Chrome/multi-tile AV1, Interchange AX03/AX12 export, and offline/fuzz-campaign test fixes; drops all four carried patches).\nSelected for the AGX render node under Aurora's driver name (aurora).",
   "alarm": [
     "libva-v4l2-request-avd"
   ]
