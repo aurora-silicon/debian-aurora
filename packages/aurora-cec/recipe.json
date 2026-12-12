@@ -1,6 +1,6 @@
 {
   "source": "aurora-cec",
-  "version": "0.1.13-1",
+  "version": "0.1.13-2",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-cec"

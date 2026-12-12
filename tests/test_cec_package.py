@@ -25,10 +25,7 @@ class CecPackageTests(unittest.TestCase):
         self.assertIn('python3 -m unittest tests.test_cec', rules)
         self.assertIn('dh_installsystemd -paurora-cec --no-start aurora-cec-sleep.service', rules)
         self.assertEqual(preset.strip(), 'enable aurora-cec-sleep.service')
-        series = (pkg / 'patches/series').read_text().splitlines()
-        self.assertIn('0001-cec-mixed-adapters.patch', series)
-        patch = (pkg / 'patches/0001-cec-mixed-adapters.patch').read_text()
-        self.assertIn('test_mixed_apple_then_usb_selects_builtin', patch)
+        self.assertFalse((pkg / 'patches/0001-cec-mixed-adapters.patch').exists())
 
     def test_aurora_boot_depends_on_aurora_cec(self):
         loaded = recipe.load('aurora-boot', root=ROOT)

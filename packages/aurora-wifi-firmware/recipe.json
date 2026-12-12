@@ -1,9 +1,13 @@
 {
   "source": "aurora-wifi-firmware",
-  "version": "0.3-5",
+  "version": "0.3-6",
   "kind": "upstream",
-  "upstream": {"pin": "aurora-wifi-firmware"},
+  "upstream": {
+    "pin": "aurora-wifi-firmware"
+  },
   "changes": "Keep the Wi-Fi and Bluetooth firmware on the installed macOS's, as macOS does: read from the macOS system volume, applied at the next boot. The service is enabled on every Mac, as alarm-aurora's preset enables it.",
-  "alarm": ["aurora-wifi-firmware"],
+  "alarm": [
+    "aurora-wifi-firmware"
+  ],
   "notes": "Built from tools/wifi-firmware of the pinned aurora-installer commit; only that tool and its radio converters are installed."
 }

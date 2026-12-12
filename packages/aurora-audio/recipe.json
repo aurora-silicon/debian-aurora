@@ -1,6 +1,6 @@
 {
   "source": "aurora-audio",
-  "version": "4.1.aurora2-9",
+  "version": "4.1.aurora2-10",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-audio"
