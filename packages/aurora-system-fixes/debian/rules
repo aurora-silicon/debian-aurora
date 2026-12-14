@@ -15,6 +15,9 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'ConditionFirmware=device-tree-compatible(apple,arm-platform)' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/sbin/sysctl -q -w kernel.sched_util_clamp_min_rt_default=0' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/libexec/nm-dispatcher --persist' nm-dispatcher-persist.conf
+	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-32768kB/enabled - - - - madvise' 99-aurora-mthp-2m.conf
+	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled - - - - always' 99-aurora-mthp-2m.conf
+	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none - - - - 256' 99-aurora-mthp-2m.conf
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -42,6 +45,7 @@ override_dh_auto_install:
 	install -Dm644 90-aurora-vaapi $(PKG)/etc/chromium.d/90-aurora-vaapi
 	install -Dm644 mpv.conf $(PKG)/etc/mpv/mpv.conf
 	install -Dm644 nm-dispatcher-persist.conf $(SYSTEMD)/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf
+	install -Dm644 99-aurora-mthp-2m.conf $(PKG)/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf
 
 # alarm-aurora's package neither starts the unit on installation nor stops it
 # on upgrade; it applies from the next boot.

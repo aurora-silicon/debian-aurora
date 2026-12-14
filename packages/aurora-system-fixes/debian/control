@@ -28,4 +28,6 @@ Description: Aurora system drop-ins awaiting named upstream fixes
   - Chromium VA-API encode/decode drop-in (/etc/chromium.d/90-aurora-vaapi)
     and safe hardware decoding default for mpv (/etc/mpv/mpv.conf);
   - wireless-regdb alternative set to regulatory.db-upstream when in auto mode
-    so the upstream-built Aurora kernel verifies regulatory.db signatures.
+    so the upstream-built Aurora kernel verifies regulatory.db signatures;
+  - 2 MiB contpte mTHP tmpfiles drop-in (/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf)
+    for 16 KiB Apple Silicon kernels.

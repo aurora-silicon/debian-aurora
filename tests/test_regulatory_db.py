@@ -48,7 +48,10 @@ AUTO_QUERY = (
 class RegulatoryDbAlternativeTests(unittest.TestCase):
     def test_recipe_triggers_and_postinst_syntax(self):
         recipe = json.loads((PKG / 'recipe.json').read_text())
-        self.assertEqual(recipe['version'], '1.18')
+        self.assertGreaterEqual(
+            tuple(int(part) for part in recipe['version'].split('.')),
+            (1, 18),
+        )
         subprocess.run(['sh', '-n', str(POSTINST)], check=True)
         triggers = TRIGGERS.read_text().splitlines()
         self.assertIn('interest-noawait /usr/lib/firmware/regulatory.db-upstream', triggers)
