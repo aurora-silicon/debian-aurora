@@ -255,7 +255,7 @@ alarm-aurora's aurora-keep-config dependency is not needed on Debian.
 
 ## Device Security
 
-The fwupd 2.1.10-1+aurora1 and gnome-control-center 1:51.1-2+aurora5
+The first fwupd 2.1.10-1+aurora1 and gnome-control-center 1:51.1-2+aurora5
 recipes use Debian testing sources. The source packages were prepared
 and extracted with dpkg-source. All 24 changed fwupd files and six
 Settings files matched the patched upstream sources.
@@ -290,6 +290,24 @@ fwupd packages and four Settings packages. The two Vala files
 matched the amd64 build byte for byte. Under QEMU, 17 arm64 plugin
 tests passed and the two replay screenshots matched the amd64 runs.
 The arm64 tests used extracted packages and a Debian runtime root.
+
+The current recipes build fwupd 2.1.10-1+aurora2 and
+gnome-control-center 1:51.1-2+aurora6. Both source packages were
+extracted with dpkg-source and cross-built with
+`dpkg-buildpackage -b -aarm64 -Pcross,nocheck -uc -us -j5`.
+
+The extracted arm64 packages passed 18 plugin tests and four security
+attribute tests under QEMU. The UEFI boot service variable test also
+passed under QEMU from the build tree.
+
+In seven simulated swap configurations, three results changed.
+A long path to an unencrypted swap device was previously missed,
+even when the system also used zram. All three cases now report
+unencrypted swap. The other four results stayed the same.
+
+In four Settings replays with conflicting platform key results, the
+panel kept both results and omitted the claim that Secure Boot was
+active. Three control screenshots were unchanged.
 
 Native arm64 builds, signed publication and installed desktop
 checks on both Macs are still pending.
