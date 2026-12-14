@@ -268,13 +268,28 @@ upgrade with Aurora's priority of 995. With the new recipe APT selected
 over installed Debian versions 2.1.9-1 and 2.1.10-1. These checks used
 local package metadata to test version selection.
 
-When cross-compiling, fwupd uses the build host's Python modules for
-Flask, Jinja2, pefile and typogrify. Settings uses the host's Blueprint
-compiler and locales. The binary package stanzas are unchanged.
+When cross-compiling, fwupd uses the build machine's Python modules
+and Pango typelibs to generate update images. Meson runs the arm64
+gcab helper under QEMU to create the test fixtures. The native Vala
+generator reads the target GIR for libfwupd-dev. Settings uses the
+build machine's Blueprint compiler and locales with the target GTK
+typelibs. APT resolved the same native build dependencies on amd64
+and arm64 before and after the cross-build changes.
 
-Both attempts to run `scripts/build-package --cross` stopped before
-compilation. The local container lacks mmdebstrap and sbuild and
-disallows unprivileged user namespaces. The Debian binaries and
-installed desktop remain unverified for these revisions. Temporary
-Fedora builds returned 18 distinct checks on each of two arm64 Macs,
-with no overall security rating.
+The local container lacked mmdebstrap for `scripts/build-package`.
+Using dpkg-buildpackage directly, both packages built on amd64.
+All 145 fwupd tests and both Settings tests passed. An isolated
+Debian desktop with those packages passed 17 installed plugin tests.
+Replaying the saved J616s and K114s results displayed the same
+19 checks without an overall rating. Failed service activation
+displayed the unavailable message. These desktop tests used a
+private bus and simulated fwupd responses.
+
+Cross-building with the cross and nocheck profiles produced nine
+fwupd packages and four Settings packages. The two Vala files
+matched the amd64 build byte for byte. Under QEMU, 17 arm64 plugin
+tests passed and the two replay screenshots matched the amd64 runs.
+The arm64 tests used extracted packages and a Debian runtime root.
+
+Native arm64 builds, signed publication and installed desktop
+checks on both Macs are still pending.

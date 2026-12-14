@@ -18,3 +18,17 @@
   meson,
   pkexec,
   python3-dbusmock <!nocheck>,
+--- a/debian/rules
++++ b/debian/rules
+@@ -10,6 +10,11 @@
+ else
+ DISTRIBUTOR_LOGO := /usr/share/icons/vendor/scalable/emblems/emblem-vendor.svg
+ DISTRIBUTOR_LOGO_DARK := /usr/share/icons/vendor/scalable/emblems/emblem-vendor.svg
++endif
++
++# Blueprint reads the typelibs installed by the target development packages.
++ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
++export GI_TYPELIB_PATH = /usr/lib/$(DEB_HOST_MULTIARCH)/girepository-1.0
+ endif
+ 
+ %:
