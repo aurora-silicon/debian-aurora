@@ -1,4 +1,4 @@
-"""Verify Debian Mesa rules resolve asahi_clc under either src/asahi/clc or src/aurora/clc."""
+"""Verify Debian Mesa rules select canonical aurora/asahi driver options and asahi_clc paths."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,23 +13,31 @@ RULES = [
 
 class MesaClcPathTests(unittest.TestCase):
     def test_rules_support_both_asahi_and_aurora_clc_layouts(self):
+        expected_drv = "agx_driver = $(if $(wildcard src/aurora/clc),aurora,asahi)"
         expected_def = "asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)"
         for rules in RULES:
             with self.subTest(rules=rules.relative_to(ROOT).as_posix()):
                 text = rules.read_text()
+                self.assertIn(expected_drv, text)
                 self.assertIn(expected_def, text)
+                self.assertIn("-Dgallium-drivers=$(agx_driver),", text)
+                self.assertIn("-Dtools=$(agx_driver)", text)
+                self.assertNotIn("-Dgallium-drivers=asahi", text)
+                self.assertNotIn("-Dvulkan-drivers=asahi", text)
+                self.assertNotIn("-Dtools=asahi", text)
                 self.assertIn("$(TOOLS)/$(asahi_clc_target)", text)
                 self.assertNotIn("$(TOOLS)/src/asahi/clc/asahi_clc", text)
 
     def test_make_selector_both_layouts(self):
         makefile = (
+            "agx_driver = $(if $(wildcard src/aurora/clc),aurora,asahi)\n"
             "asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)\n"
             "print:\n"
-            "\t@printf '%s' '$(asahi_clc_target)'\n"
+            "\t@printf '%s:%s' '$(agx_driver)' '$(asahi_clc_target)'\n"
         )
         for subdir, expected in [
-            ("src/asahi/clc", "src/asahi/clc/asahi_clc"),
-            ("src/aurora/clc", "src/aurora/clc/asahi_clc"),
+            ("src/asahi/clc", "asahi:src/asahi/clc/asahi_clc"),
+            ("src/aurora/clc", "aurora:src/aurora/clc/asahi_clc"),
         ]:
             with self.subTest(layout=subdir), tempfile.TemporaryDirectory() as tmp:
                 (Path(tmp) / subdir).mkdir(parents=True)

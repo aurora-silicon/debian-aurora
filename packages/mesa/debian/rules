@@ -29,6 +29,11 @@ LIBDIR = usr/lib/$(DEB_HOST_MULTIARCH)
 TOOLS = $(CURDIR)/build-tools
 AURORA = $(CURDIR)/debian/aurora-build
 
+# Mesa moves the AGX sources from src/asahi to src/aurora and prefers the
+# aurora driver/tools option name; asahi_clc keeps its binary name.
+agx_driver = $(if $(wildcard src/aurora/clc),aurora,asahi)
+asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)
+
 # Two trees, as alarm-aurora builds mesa-aurora. build-tools has LLVM: it
 # makes the CL compilers (mesa_clc, vtn_bindgen2, asahi_clc), Rusticl and
 # lavapipe. build has the native GL and Vulkan drivers, which link neither
@@ -37,7 +42,7 @@ confflags_common = \
 	-Ddri-drivers-path=/$(LIBDIR)/dri \
 	-Dvulkan-manifest-per-architecture=false \
 	-Dplatforms=x11,wayland \
-	-Dgallium-drivers=asahi,radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
+	-Dgallium-drivers=$(agx_driver),radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
 	-Damd-options= \
 	-Dgallium-va=enabled \
 	-Degl=enabled \
@@ -55,9 +60,9 @@ confflags_common = \
 	-Db_ndebug=true
 
 confflags_tools = $(confflags_common) \
-	-Dgallium-drivers=asahi,zink,softpipe \
+	-Dgallium-drivers=$(agx_driver),zink,softpipe \
 	-Dgallium-va=disabled \
-	-Dvulkan-drivers=asahi,swrast \
+	-Dvulkan-drivers=$(agx_driver),swrast \
 	-Dvulkan-layers= \
 	-Dllvm=enabled \
 	-Ddraw-use-llvm=true \
@@ -73,9 +78,9 @@ confflags_tools = $(confflags_common) \
 # is built. Native builds are complete.
 ifneq (,$(filter cross,$(DEB_BUILD_PROFILES)))
 CROSS_PROFILE = yes
-vulkan_drivers_main = asahi,amd,intel,intel_hasvk
+vulkan_drivers_main = $(agx_driver),amd,intel,intel_hasvk
 else
-vulkan_drivers_main = asahi,amd,intel,intel_hasvk,nouveau
+vulkan_drivers_main = $(agx_driver),amd,intel,intel_hasvk,nouveau
 endif
 
 # Debian ships Mesa's Vulkan layers in mesa-vulkan-drivers (Arch, and so
@@ -91,9 +96,6 @@ confflags_main = $(confflags_common) \
 	-Dprecomp-compiler=system \
 	-Dbuild-tests=true \
 	--native-file=$(AURORA)/tools.ini
-
-# Mesa moves the AGX sources from src/asahi to src/aurora; the tool keeps its name.
-asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)
 
 tools_compilers = \
 	src/compiler/clc/mesa_clc \
@@ -116,7 +118,7 @@ confflags_compilers = \
 	-Dopengl=false \
 	-Dgles1=disabled \
 	-Dgles2=disabled \
-	-Dtools=asahi \
+	-Dtools=$(agx_driver) \
 	-Dllvm=enabled \
 	-Dmesa-clc=enabled \
 	-Dprecomp-compiler=enabled \
