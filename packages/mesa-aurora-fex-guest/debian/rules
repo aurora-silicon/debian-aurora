@@ -19,6 +19,8 @@ export PATH := /usr/lib/llvm-$(LLVM_VERSION)/bin:$(PATH)
 MESON = env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS meson
 AURORA = $(CURDIR)/debian/aurora-build
 TOOLS = $(CURDIR)/build-tools
+# Mesa moves the AGX sources from src/asahi to src/aurora; the tool keeps its name.
+asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)
 GUEST_LIBDIR = lib/x86_64-linux-gnu
 LAYER = debian/mesa-aurora-fex-guest/usr/share/guestos/aurora-fex-mesa-layer
 
@@ -94,11 +96,11 @@ override_dh_auto_configure:
 	$(MESON) setup build-tools . --buildtype=release --wrap-mode=nodownload \
 		--native-file=$(AURORA)/llvm.ini $(compilers)
 	ninja -C build-tools $(DEB_BUILD_OPTION_PARALLEL:%=-j%) \
-		src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/asahi/clc/asahi_clc
+		src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 $(asahi_clc_target)
 	printf '%s\n' '[binaries]' \
 		"mesa_clc = '$(TOOLS)/src/compiler/clc/mesa_clc'" \
 		"vtn_bindgen2 = '$(TOOLS)/src/compiler/spirv/vtn_bindgen2'" \
-		"asahi_clc = '$(TOOLS)/src/asahi/clc/asahi_clc'" > $(AURORA)/tools.ini
+		"asahi_clc = '$(TOOLS)/$(asahi_clc_target)'" > $(AURORA)/tools.ini
 	$(MESON) setup b64 . --libdir=$(GUEST_LIBDIR) $(common) $(drivers)
 
 override_dh_auto_build:
