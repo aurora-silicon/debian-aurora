@@ -1,0 +1,20 @@
+--- a/debian/control
++++ b/debian/control
+@@ -55,13 +55,13 @@
+ 	mingw-w64-tools [amd64 arm64 armhf i386],
+ 	pkgconf,
+ 	python3-dbus:native,
+-	python3-flask <!nocheck>,
++	python3-flask:native <!nocheck>,
+ 	python3-gi-cairo:native,
+ 	python3-gi:native,
+-	python3-jinja2,
++	python3-jinja2:native,
+ 	python3-packaging,
+-	python3-pefile,
+-	python3-typogrify,
++	python3-pefile:native,
++	python3-typogrify:native,
+ 	python3:native,
+ 	shared-mime-info,
+ 	systemd-dev (>= 249),
