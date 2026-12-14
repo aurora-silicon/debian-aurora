@@ -238,9 +238,9 @@ coprocessor, not host code (linux-aurora depends on it by this name).
 
 ## fex-emu
 
-Aurora's FEX fork at 0c08727ae4c with its submodules, alarm-aurora's three
+Aurora's FEX fork at 83f95809e5b with its submodules, alarm-aurora's three
 patches (all apply unchanged), built with clang and lld, LTO,
-`-DTUNE_CPU=none`, no thunks, OVERRIDE_VERSION `FEX-2610-aurora-g0c08727`,
+`-DTUNE_CPU=none`, no thunks, OVERRIDE_VERSION `FEX-2610-aurora-g83f9580`,
 plus the separate Steam compatibility tool build ("FEX (Aurora)",
 fex-emu-steam, in `/usr/share/steam/compatibilitytools.d/fex-aurora`).
 
@@ -283,6 +283,14 @@ Deviations:
   depends on erofsfuse, squashfuse, fuse3 and util-linux.
 - FEXCore headers and libFEXCore.so stay in fex-emu, as in alarm-aurora.
 - dh_dwz is skipped (clang's DWARF 5).
+- Debian also patches the manual generator to use the changelog timestamp
+  in UTC. Otherwise the build day changes FEX.1.gz at the same version.
+
+For revision 2 of 83f95809e5b, the four patches applied to the pinned
+sources. The generator produced identical compressed manuals in UTC,
+Pacific/Kiritimati and Pacific/Pago_Pago for each of two source timestamps.
+The cross-build stopped before compilation because the host lacked
+mmdebstrap. The full revision 2 package build remains unverified.
 
 Cross attempts: the first stopped at configure (debhelper's `-GUnix
 Makefiles` against the recipe's `-GNinja`; now `--buildsystem=cmake+ninja`),

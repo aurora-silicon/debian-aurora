@@ -1,0 +1,22 @@
+Description: Use the package source date in the FEX manual
+ The build day changes FEX.1.gz and its checksum on rebuilds of the
+ same source. Use the Debian changelog timestamp in UTC when available.
+Forwarded: no
+
+--- a/FEXCore/Scripts/config_generator.py
++++ b/FEXCore/Scripts/config_generator.py
+@@ -2,2 +2,3 @@
+ import json
++import os
+ import sys
+@@ -230,5 +231,9 @@
+ FEX is very much work in progress, so expect things to change.
+ '''
+-    output_man.write(header.format(datetime.datetime.now().strftime("%d-%m-%Y")))
++    if 'SOURCE_DATE_EPOCH' in os.environ:
++        date = datetime.datetime.fromtimestamp(int(os.environ['SOURCE_DATE_EPOCH']), datetime.timezone.utc)
++    else:
++        date = datetime.datetime.now()
++    output_man.write(header.format(date.strftime("%d-%m-%Y")))
+
+ def print_man_tail():
