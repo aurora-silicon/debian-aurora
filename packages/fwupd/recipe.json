@@ -1,12 +1,13 @@
 {
   "source": "fwupd",
-  "version": "2.1.9-1+aurora3",
+  "version": "2.1.10-1+aurora1",
   "kind": "rebuild",
   "debian": {
     "source": "fwupd",
-    "version": "2.1.9-1"
+    "version": "2.1.10-1",
+    "snapshot": "20261213T120000Z"
   },
-  "changes": "Use build-host Python modules when cross-compiling. Validate the swap object before reading RAM-only and unknown swap status. Check the default IOMMU domains and require consistent boot verification evidence. Expose Linux and Apple Silicon security attributes on arm64 without assigning a numeric rating.",
+  "changes": "Rebuild fwupd 2.1.10 so systems already running that Debian version can receive the Apple Silicon checks. Use build-host Python modules when cross-compiling. Validate the swap object before reading RAM-only and unknown swap status. Check the default IOMMU domains and require consistent boot verification evidence. Expose Linux and Apple Silicon security attributes on arm64 without assigning a numeric rating.",
   "alarm": [
     "fwupd"
   ]

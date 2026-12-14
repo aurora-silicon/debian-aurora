@@ -255,10 +255,18 @@ alarm-aurora's aurora-keep-config dependency is not needed on Debian.
 
 ## Device Security
 
-The fwupd 2.1.9-1+aurora3 and gnome-control-center 1:51.1-2+aurora5
+The fwupd 2.1.10-1+aurora1 and gnome-control-center 1:51.1-2+aurora5
 recipes use Debian testing sources. The source packages were prepared
 and extracted with dpkg-source. All 24 changed fwupd files and six
 Settings files matched the patched upstream sources.
+
+The image base stays on the November 20 snapshot. Only the fwupd
+source uses the December 13 snapshot. Debian testing already offers
+2.1.10-1. APT kept that version over 2.1.9-1+aurora3 on a simulated
+upgrade with Aurora's priority of 995. With the new recipe APT selected
+2.1.10-1+aurora1 for both fwupd and libfwupd3 on fresh systems and
+over installed Debian versions 2.1.9-1 and 2.1.10-1. These checks used
+local package metadata to test version selection.
 
 When cross-compiling, fwupd uses the build host's Python modules for
 Flask, Jinja2, pefile and typogrify. Settings uses the host's Blueprint
