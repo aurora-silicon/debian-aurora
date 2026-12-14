@@ -1,6 +1,6 @@
 {
   "source": "aurora-flatpak-gl",
-  "version": "27.0.0~devel.202612141053.1f64fff6dd0-1",
+  "version": "27.0.0~devel.202612142314.b1866b40098-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora"
