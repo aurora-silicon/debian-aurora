@@ -25,6 +25,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'DefaultDeviceTimeoutSec=30s' 90-aurora-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutStopSec=10s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutAbortSec=5s' 90-aurora-user-shutdown-timeouts.conf
+	grep -qx 'ManagerEnvironment=SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=50' 90-aurora-mount-ratelimit.conf
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -44,6 +45,7 @@ override_dh_auto_install:
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
 	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb
 	install -Dm644 90-aurora-reboot-watchdog.conf $(SYSTEMD)/system.conf.d/90-aurora-reboot-watchdog.conf
+	install -Dm644 90-aurora-mount-ratelimit.conf $(SYSTEMD)/system.conf.d/90-aurora-mount-ratelimit.conf
 	install -Dm644 90-aurora-shutdown-timeouts.conf $(SYSTEMD)/system.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 90-aurora-user-shutdown-timeouts.conf $(SYSTEMD)/user.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 aurora-power-defaults.service $(SYSTEMD)/system/aurora-power-defaults.service
