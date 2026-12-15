@@ -22,6 +22,7 @@ import tarfile
 import tempfile
 import textwrap
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAINTAINER = 'Aurora Silicon <noreply@aurorasilicon.org>'
@@ -187,6 +188,28 @@ def compression(path):
     raise RecipeError(f'{path}: not a compressed tar archive')
 
 
+def unpack_zip_component(archive, destination, tarball, component_name):
+    """Safely extract a verified ZIP archive into destination and pack a deterministic orig-<component>.tar.gz."""
+    destination.mkdir(parents=True)
+    with zipfile.ZipFile(archive) as stream:
+        for info in stream.infolist():
+            member_path = Path(info.filename)
+            if member_path.is_absolute() or '..' in member_path.parts:
+                raise RecipeError(f'{archive}: unsafe zip member {info.filename!r}')
+            if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                raise RecipeError(f'{archive}: refusing symlink zip member {info.filename!r}')
+            target = destination / member_path
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with stream.open(info, 'r') as src, open(target, 'wb') as dst:
+                shutil.copyfileobj(src, dst)
+    with tarfile.open(tarball, 'w:gz') as out:
+        out.add(destination, arcname=component_name,
+                filter=lambda info: info.replace(uid=0, gid=0, uname='', gname='', mtime=0, deep=False))
+
+
 def unpack(archive, destination, strip=1):
     """Extract an archive, dropping its leading directory, refusing escaping members."""
     destination.mkdir(parents=True)
@@ -315,9 +338,13 @@ def prepare(name, work, root=ROOT, cache=None, components=()):
                 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*', key):
                     raise RecipeError(f'{name}: extra source {key} is not a valid component name')
                 component = download(extra['source_url'], extra['sha256'], cache / 'sources')
-                target = work / f'{recipe["source"]}_{upstream}.orig-{key}{compression(component)}'
-                shutil.copy2(component, target)
-                unpack(target, tree / key)
+                if component.read_bytes()[:4] == b'PK\x03\x04':
+                    target = work / f'{recipe["source"]}_{upstream}.orig-{key}.tar.gz'
+                    unpack_zip_component(component, tree / key, target, key)
+                else:
+                    target = work / f'{recipe["source"]}_{upstream}.orig-{key}{compression(component)}'
+                    shutil.copy2(component, target)
+                    unpack(target, tree / key)
             for key, component in components:
                 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*', key):
                     raise RecipeError(f'{name}: component {key} is not a valid component name')

@@ -1,12 +1,12 @@
 {
   "source": "aura",
-  "version": "1.0.0~b21-1",
+  "version": "1.0.0~b21-2",
   "kind": "upstream",
   "upstream": {
     "pin": "aura"
   },
   "network": true,
-  "changes": "Aurora's boot loader for Apple Silicon: Stage 1 (raw and Mach-O, plus the owner-key flavour) and the ESP Stage 2 object, built as alarm-aurora builds them. Package updates never enroll Stage 1.",
+  "changes": "Aurora's boot loader for Apple Silicon: vendor the canonical published v1.0.0b21 Stage 1 binaries (raw and Mach-O) with SHA-256 verification so packaged Stage 1 matches the signed release manifest and SEP attestation, while continuing to build the secure-flavour Stage 1, ESP Stage 2, and Stage 1 tools from the pinned source. Package updates never enroll Stage 1.",
   "alarm": [
     "aura"
   ],
