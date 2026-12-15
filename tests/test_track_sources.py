@@ -164,7 +164,7 @@ class DebianRecipeAdapterTests(unittest.TestCase):
 
         # One beta past the pinned recipe, so the test keeps working as the pin moves.
         upstream, _ = module.split_deb_version(self.recipe_version('aura'))
-        nxt = int(re.fullmatch(r'1\.0\.0~b(\d+)', upstream)[1]) + 1
+        nxt = int(re.fullmatch(r'1\.0\.0~b(\d+)(?:\.\d+)?', upstream)[1]) + 1
         archive = self.root / 'aura.tar.gz'
         make_archive(archive, f'aura-{NEW}', {'VERSION': f'1.0.0b{nxt}\n'})
         item = self.prepare_item('aura', archive_path=str(archive))

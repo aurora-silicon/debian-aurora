@@ -5,6 +5,9 @@ include /usr/share/dpkg/pkg-info.mk
 
 COMMIT := $(shell sed -n 's/^commit=//p' debian/aurora-pin)
 STAGE1_COMMIT := 4dbe902be7f3acf7f17b06449001354798955908
+STAGE1_RAW_SHA256 := b10b4107eaca37b9c70f19d5a44bfd387c735b665aef5b9882fc8217b7dbef62
+STAGE1_MACHO_SHA256 := 52059aa20ebf7238b2d898d428cedaec9505c5fd60af17bdfad99ae547cd83c3
+STAGE1_BOOT_MACHO_SHA256 := d30e176158fc5c0ff8a4a4bd38a7585f70ca67a63224d24388e57e8680a5a95d
 JOBS := $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 RUST := 1.99.0
 export RUSTUP_HOME := $(CURDIR)/debian/.rustup
@@ -26,15 +29,15 @@ override_dh_auto_configure:
 	python3 debian/validate-qualification.py --build-only debian/build-qualification.json $(COMMIT)
 
 override_dh_auto_build:
-	# Stage 1 stays on the separately pinned aura-stage1 component; Stage 2 builds from the refreshed pin.
+	# Vendor the canonical published Stage 1 binaries verbatim so packaged digests
+	# match the signed release manifest and SEP attestation (coih); keep building
+	# the secure-flavour Stage 1, ESP Stage 2, and Stage 1 tools from source.
 	set -e; \
+	install -Dm644 aura-stage1-release/aura.bin $(CURDIR)/$(STAGE1)/aura-raw.bin; \
+	install -Dm644 aura-stage1-release/aura.macho $(CURDIR)/$(STAGE1)/aura.macho; \
+	install -Dm644 aura-stage1-release/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-boot.macho; \
 	(cd aura-stage1 && \
 	  export AURA_VERSION_TAG="$$(cat VERSION)-g$$(echo $(STAGE1_COMMIT) | cut -c1-8)" && \
-	  $(MAKE) clean && \
-	  $(AURA_MAKE) && \
-	  install -Dm644 build/aura.bin $(CURDIR)/$(STAGE1)/aura-raw.bin && \
-	  install -Dm644 build/aura.macho $(CURDIR)/$(STAGE1)/aura.macho && \
-	  install -Dm644 build/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-boot.macho && \
 	  $(MAKE) clean && \
 	  python3 $(CURDIR)/debian/nobody-key.py > $(CURDIR)/$(STAGE1)/nobody.pub && \
 	  $(AURA_MAKE) SECBOOT=audit SECBOOT_FLAVOUR=secure SECBOOT_PUBKEY=$(CURDIR)/$(STAGE1)/nobody.pub && \
@@ -57,6 +60,11 @@ override_dh_auto_install:
 	for file in aura-raw.bin aura-boot.macho aura.macho aura-secure-raw.bin aura-secure-boot.macho; do \
 	  install -Dm644 $(STAGE1)/$$file debian/aura/usr/share/aura/stage1/$$file || exit 1; \
 	done
+	# Fail the package build if any packaged Stage 1 binary differs from the published release.
+	printf '%s  %s\n' \
+	  '$(STAGE1_RAW_SHA256)' 'debian/aura/usr/share/aura/stage1/aura-raw.bin' \
+	  '$(STAGE1_MACHO_SHA256)' 'debian/aura/usr/share/aura/stage1/aura.macho' \
+	  '$(STAGE1_BOOT_MACHO_SHA256)' 'debian/aura/usr/share/aura/stage1/aura-boot.macho' | sha256sum -c -
 	for tool in fill_stage1_config.py secboot_sign.py macho_boot_object.py; do \
 	  install -Dm644 aura-stage1/tools/$$tool debian/aura/usr/share/aura/tools/$$tool || exit 1; \
 	done
