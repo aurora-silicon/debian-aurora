@@ -1,6 +1,6 @@
 {
   "source": "aurora-touchid-rearm",
-  "version": "1-4",
+  "version": "1-5",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-touchid-rearm"
