@@ -30,6 +30,7 @@ override_dh_auto_install:
 	install -Dm644 62-aurora-gpu-render-only.rules $(UDEV)/rules.d/62-aurora-gpu-render-only.rules
 	install -Dm755 aurora-wake-for-network $(PKG)/usr/lib/aurora/aurora-wake-for-network
 	install -Dm644 63-aurora-wake-for-network.rules $(UDEV)/rules.d/63-aurora-wake-for-network.rules
+	install -Dm644 63-aurora-wake-usb-hid.rules $(UDEV)/rules.d/63-aurora-wake-usb-hid.rules
 	install -Dm644 64-aurora-trackpad-clicks.rules $(UDEV)/rules.d/64-aurora-trackpad-clicks.rules
 	install -Dm644 60_aurora-apple-keys.gschema.override $(PKG)/usr/share/glib-2.0/schemas/60_aurora-apple-keys.gschema.override
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
