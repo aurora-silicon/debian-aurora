@@ -20,6 +20,11 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-32768kB/enabled - - - - madvise' 99-aurora-mthp-2m.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled - - - - always' 99-aurora-mthp-2m.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none - - - - 256' 99-aurora-mthp-2m.conf
+	grep -qx 'DefaultTimeoutStopSec=15s' 90-aurora-shutdown-timeouts.conf
+	grep -qx 'DefaultTimeoutAbortSec=10s' 90-aurora-shutdown-timeouts.conf
+	grep -qx 'DefaultDeviceTimeoutSec=30s' 90-aurora-shutdown-timeouts.conf
+	grep -qx 'DefaultTimeoutStopSec=10s' 90-aurora-user-shutdown-timeouts.conf
+	grep -qx 'DefaultTimeoutAbortSec=5s' 90-aurora-user-shutdown-timeouts.conf
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -38,6 +43,8 @@ override_dh_auto_install:
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
 	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb
 	install -Dm644 90-aurora-reboot-watchdog.conf $(SYSTEMD)/system.conf.d/90-aurora-reboot-watchdog.conf
+	install -Dm644 90-aurora-shutdown-timeouts.conf $(SYSTEMD)/system.conf.d/90-aurora-shutdown-timeouts.conf
+	install -Dm644 90-aurora-user-shutdown-timeouts.conf $(SYSTEMD)/user.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 aurora-power-defaults.service $(SYSTEMD)/system/aurora-power-defaults.service
 	install -d $(SYSTEMD)/system/sysinit.target.wants
 	ln -s ../aurora-power-defaults.service $(SYSTEMD)/system/sysinit.target.wants/aurora-power-defaults.service
