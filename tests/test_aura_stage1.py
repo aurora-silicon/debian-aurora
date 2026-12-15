@@ -51,6 +51,9 @@ class AuraStage1Tests(unittest.TestCase):
                 names = set(tf.getnames())
             self.assertIn('aura-stage1-release/aura.bin', names)
             self.assertIn('aura-stage1-release/aura-boot.macho', names)
+            tarball2 = root / 'aura_1.0.0~b21.orig-aura-stage1-release-second.tar.gz'
+            recipe.unpack_zip_component(good_zip, root / 'tree2/aura-stage1-release', tarball2, 'aura-stage1-release')
+            self.assertEqual(tarball.read_bytes(), tarball2.read_bytes())
 
             bad_zip = root / 'escape.zip'
             with zipfile.ZipFile(bad_zip, 'w') as zf:

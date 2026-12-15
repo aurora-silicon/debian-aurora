@@ -22,6 +22,7 @@ import tarfile
 import tempfile
 import textwrap
 import urllib.request
+import gzip
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -205,7 +206,9 @@ def unpack_zip_component(archive, destination, tarball, component_name):
             target.parent.mkdir(parents=True, exist_ok=True)
             with stream.open(info, 'r') as src, open(target, 'wb') as dst:
                 shutil.copyfileobj(src, dst)
-    with tarfile.open(tarball, 'w:gz') as out:
+    with open(tarball, 'wb') as output, \
+            gzip.GzipFile(filename='', mode='wb', fileobj=output, mtime=0) as gz, \
+            tarfile.open(fileobj=gz, mode='w') as out:
         out.add(destination, arcname=component_name,
                 filter=lambda info: info.replace(uid=0, gid=0, uname='', gname='', mtime=0, deep=False))
 
