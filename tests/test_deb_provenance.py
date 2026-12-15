@@ -44,6 +44,8 @@ class NamespaceGateTests(unittest.TestCase):
         self.assertIn(provenance.NAMESPACE_LABEL, build['runs-on'])
         self.assertIn(provenance.NAMESPACE_AMD64_LABEL, build['runs-on'])
         self.assertNotIn('aurora-gcp-arm64', build['runs-on'])
+        for hosted_pkg in ('aurora-sep-luks', 'firefox', 'libva-v4l2-request', 'speakerguardd-v2'):
+            self.assertIn(f'"{hosted_pkg}"', build['runs-on'])
         self.assertIn("needs.gate.outputs.namespace-allowed == 'true'", build['runs-on'])
         self.assertEqual(gate['outputs']['namespace-allowed'], '${{ steps.route.outputs.namespace-allowed }}')
         step = next(step for step in gate['steps'] if step.get('id') == 'route')

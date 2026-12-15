@@ -70,8 +70,13 @@ jobs:
       contents: read
       id-token: write
       attestations: write
+    # Keep packages whose tests or LTO link require hosted ubuntu-24.04-arm
+    # (AF_ALG kernel support, arm64 TSan, ACPI boot without speakerless DT,
+    # and >16 GiB RAM for Firefox gkrust LTO) off Namespace 8x16 microVMs so
+    # full test coverage runs unmodified while other packages use Namespace.
     runs-on: >-
       ${{ needs.gate.outputs.namespace-allowed == 'true' &&
+          !contains(fromJSON('["aurora-sep-luks","firefox","libva-v4l2-request","speakerguardd-v2"]'), matrix.package.name) &&
           (matrix.package.runner == 'ubuntu-24.04' && 'namespace-profile-linux-amd64-build' ||
            'namespace-profile-linux-arm64-8x16') ||
           (matrix.package.runner == 'ubuntu-24.04' && 'ubuntu-24.04' || 'ubuntu-24.04-arm') }}
