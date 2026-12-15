@@ -1,6 +1,6 @@
 {
   "source": "aurora-neo-platform-config",
-  "version": "0.1.0-4",
+  "version": "0.1.0-5",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-neo-platform-config"

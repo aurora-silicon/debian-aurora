@@ -1,6 +1,6 @@
 {
   "source": "aurora-kbd-light",
-  "version": "0.1.0-4",
+  "version": "0.1.0-5",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-kbd-light"
