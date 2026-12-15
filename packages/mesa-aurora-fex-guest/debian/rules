@@ -128,10 +128,17 @@ override_dh_auto_install:
 		grep -E 'NEEDED.*(libLLVM|libSPIRV-Tools|libsensors|libunwind)'; then \
 		echo 'guest driver needs a release-specific runtime' >&2; exit 1; \
 	fi
+	# On x86_64 with GCC 16, snprintf() of the 45-byte Borealis driverInfo
+	# literal is lowered into overlapping 16-byte .rodata.cst16 vector loads,
+	# splitting "(git-<sha>)" across chunks in libvulkan_aurora.so. Verify
+	# the generated git_sha1.h and libgallium's format string for the pinned
+	# commit, and verify the Borealis driverInfo suffix in libvulkan.
+	grep -F "(git-$(shell printf %.10s $(MESA_COMMIT)))" b64/src/git_sha1.h
+	strings $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so | \
+		grep -F "(git-$(shell printf %.10s $(MESA_COMMIT)))"
 	vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
 	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
-	strings $$vk | \
-		grep -F "(git-$(shell printf %.10s $(MESA_COMMIT))), Borealis"
+	strings $$vk | grep -F "), Borealis"
 
 override_dh_auto_clean:
 	rm -rf build-tools b64 $(AURORA)
