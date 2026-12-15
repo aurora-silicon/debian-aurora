@@ -11,6 +11,7 @@ import subprocess
 from recipe import SOURCE, sha256
 
 NAMESPACE_LABEL = 'namespace-profile-linux-arm64-8x16'
+NAMESPACE_AMD64_LABEL = 'namespace-profile-linux-amd64-build'
 RECEIPT_TITLE = 'Debian package provenance'
 LEVELS = ('level0', 'level1', 'level2', 'level3')
 
@@ -37,9 +38,11 @@ def effective_job(jobs, run, level, package, runner, allow_namespace):
             environment = None
             if job['runner_group_name'] == 'GitHub Actions' and runner in labels:
                 environment = 'github-hosted'
-            elif (allow_namespace and runner == 'ubuntu-24.04-arm' and package == 'linux-aurora'
+            elif (allow_namespace
                   and job['runner_group_name'] == 'Default' and job.get('runner_group_id') == 1
-                  and labels == [NAMESPACE_LABEL] and (job.get('runner_name') or '').startswith('nsc-runner-')):
+                  and (job.get('runner_name') or '').startswith('nsc-runner-')
+                  and ((runner == 'ubuntu-24.04-arm' and labels == [NAMESPACE_LABEL])
+                       or (runner == 'ubuntu-24.04' and labels == [NAMESPACE_AMD64_LABEL]))):
                 environment = 'self-hosted'
             if environment is not None:
                 # On a partial rerun GitHub copies untouched successful matrix
