@@ -61,7 +61,8 @@ class PayloadNames(unittest.TestCase):
         write('.aurora-mesa-commit', COMMIT + '\n')
         for name in ('libvulkan_lvp.so', 'libEGL_mesa.so.0', 'libGLX_mesa.so.0', 'libLLVM.so.22.1',
                      'dri/aurora_dri.so', 'dri/asahi_dri.so', 'dri/zink_dri.so', 'dri/swrast_dri.so',
-                     'dri/v4l2_request_drv_video.so', 'dri/aurora_drv_video.so', 'dri/asahi_drv_video.so'):
+                     'dri/v4l2_request_drv_video.so', 'dri/aurora_drv_video.so',
+                     'dri/aurora-agx_drv_video.so', 'dri/asahi_drv_video.so'):
             write('lib/' + name, AARCH64)
         (root / 'lib/mesa').mkdir()
         for name in ('libgbm.so.1', 'libgallium-27.so'):
