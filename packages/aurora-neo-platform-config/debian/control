@@ -11,9 +11,8 @@ Package: aurora-neo-platform-config
 Architecture: all
 Multi-Arch: foreign
 Depends: ${misc:Depends}
-Description: MacBook Neo NetworkManager and trackpad configuration (Aurora)
+Description: MacBook Neo NetworkManager configuration (Aurora)
  Configuration for the MacBook Neo (J700), scoped to its hardware so that it
  does nothing on other Macs: a NetworkManager snippet that matches only the
  mt7932-fullmac Wi-Fi driver (no scan MAC randomisation, the permanent MAC
- address, and leaving AWDL interfaces unmanaged for their controller) and
- libinput quirks for the J700 trackpad.
+ address, and leaving AWDL interfaces unmanaged for their controller).

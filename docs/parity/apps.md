@@ -10,7 +10,7 @@ Debian testing (forky) at snapshot `20261120T000000Z`.
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.17 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.20 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.7-1 | built (emulated, with its test) |
@@ -165,7 +165,7 @@ to save emulation time; the native CI build runs the test suites.
   which Debian's triggers do; the Adwaita gtkrc defaults; removing
   gtk-update-icon-cache). No recipe.
 
-### aurora-system-fixes (native, 1.17)
+### aurora-system-fixes (native, 1.20)
 
 Based on alarm-aurora's 1-15 (a native version has no revision), plus
 Debian-specific platform drop-ins (`60-aurora-gpu-switcheroo.hwdb` in 1.16,
@@ -183,7 +183,7 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | aurora-wake-for-network | /usr/lib/aurora/ | kept (ethtool and iw are in /usr/sbin, which its PATH has) |
 | 63-aurora-wake-for-network.rules | /usr/lib/udev/rules.d/ | kept |
 | 64-aurora-trackpad-clicks.rules | /usr/lib/udev/rules.d/ | kept |
-| 60-aurora-trackpad-palms.quirks | /usr/share/libinput/ | kept (Debian's libinput 1.31 reads it there) |
+| 60-aurora-trackpad-palms.quirks | removed in 1.20 | libinput handles palms without board overrides |
 | 60_aurora-apple-keys.gschema.override | /usr/share/glib-2.0/schemas/ | kept; glib's trigger compiles it. `dh_installgsettings` is skipped so the package does not pull in a GSettings backend (alarm-aurora has none either) |
 | 90-aurora-reboot-watchdog.conf | /usr/lib/systemd/system.conf.d/ | kept |
 | aurora-power-defaults.service | /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | kept; `/usr/bin/sysctl` changed to `/usr/sbin/sysctl` (Debian's procps). Not started on installation and not stopped on upgrade (`dh_installsystemd --no-start --no-stop-on-upgrade`), as with pacman |

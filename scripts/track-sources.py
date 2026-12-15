@@ -136,22 +136,26 @@ def update_kernel(root, item):
 
     rules_path = directory / 'debian/rules'
     rules = rules_path.read_text()
-    rules, count = re.subn(rf'^(ABINUM\s*:=\s*){re.escape(old_rev)}\s*$', rf'\g<1>{new_rev}',
-                           rules, flags=re.M)
-    if count != 1:
-        raise ValueError(f'kernel-aurora: expected one ABINUM := {old_rev} in debian/rules')
-    rules_path.write_text(rules)
+    abi_match = re.search(r'^ABINUM\s*:=\s*(\d+)\s*$', rules, flags=re.M)
+    if not abi_match:
+        raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
+    old_abi = abi_match.group(1)
 
     control_path = directory / 'debian/control'
     control = control_path.read_text()
-    old_release = f'{old_upstream}-{old_rev}-aurora'
-    new_release = f'{new_upstream}-{new_rev}-aurora'
+    old_release = f'{old_upstream}-{old_abi}-aurora'
     if control.count(old_release) < 4:
         raise ValueError(f'kernel-aurora: expected {old_release} in debian/control')
-    control = control.replace(old_release, new_release)
-    if old_upstream != new_upstream:
+
+    if new_upstream != old_upstream:
+        rules, count = re.subn(r'^(ABINUM\s*:=\s*)\d+\s*$', r'\g<1>1', rules, flags=re.M)
+        if count != 1:
+            raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
+        rules_path.write_text(rules)
+        new_release = f'{new_upstream}-1-aurora'
+        control = control.replace(old_release, new_release)
         control = control.replace(f'Linux {old_upstream}', f'Linux {new_upstream}')
-    control_path.write_text(control)
+        control_path.write_text(control)
     return previous, new_version, notes
 
 

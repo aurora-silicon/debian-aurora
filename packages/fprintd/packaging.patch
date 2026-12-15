@@ -37,7 +37,7 @@ diff -Nru a/debian/control b/debian/control
  Multi-Arch: foreign
 -Depends: dbus, polkitd, ${misc:Depends}, ${shlibs:Depends}
 +Depends: dbus, polkitd, libfprint-aurora (>= 1:1.94.100-1+aurora1~), ${misc:Depends}, ${shlibs:Depends}
-+Provides: fprintd-aurora (= ${binary:Version})
++Provides: fprintd-aurora (= ${binary:Version}), fprintd-aurora-no-enroll-gc (= 1)
  Description: D-Bus daemon for fingerprint reader access
   fprintd is a D-Bus daemon that offers libfprint functionality over the
   D-Bus interprocess communication bus. By adding this daemon layer above
@@ -87,7 +87,7 @@ diff -Nru a/debian/rules b/debian/rules
  
  %:
  	dh $@
-@@ -22,3 +23,19 @@
+@@ -22,3 +23,20 @@
  override_dh_auto_configure:
  	dh_auto_configure -- $(CONFIG_ARGS)
  
@@ -96,6 +96,7 @@ diff -Nru a/debian/rules b/debian/rules
 +override_dh_auto_test:
 +ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 +	python3 tests/aurora/test_account_gate.py src/device.c
++	python3 tests/aurora/test_enroll_capacity.py src/device.c --enroll-utils utils/enroll.c
 +	rm -rf $(CHECKS) && mkdir -p $(CHECKS)
 +	cp tests/aurora/test_password_switch.py tests/aurora/mock-fprintd.py $(CHECKS)/
 +	ln -s $(BUILDDIR)/pam/pam_fprintd.so $(CHECKS)/pam_fprintd-switch.so

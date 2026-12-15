@@ -8,22 +8,23 @@ ones was a cross build (`build-package --cross`) on amd64.
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-2+aurora1 | recipe; cross build failed in Debian's packaging (below) |
+| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-2+aurora2 | recipe (source prepared + Qt6 AmbientPolicyTest 8/8 passed; native arm64 CI build pending) |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-1+aurora1 | built (cross) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
-| gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora1 | built (cross) |
+| gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
 | plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-1+aurora1 | built (cross) |
 | plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
 | power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+aurora2 | recipe (emulated build pending) |
-| upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.5-1+aurora1 | built (cross) |
+| upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.5-1+aurora2 | built (cross) |
 
 ## kwin
 
 alarm-aurora's Night Light ambient white point patch
-(`0001-nightlight-ambient-white-point.patch`, identical to fedora-aurora's)
-applies to 6.7.4 unchanged, with a 3-line offset in `src/workspace.h`. 6.7.4
+(`0001-nightlight-ambient-white-point.patch`, identical to fedora-aurora's,
+with `AmbientWhitePoint` default `true` and `in_colortemp_input` colour-sensor
+guard) applies to 6.7.4 unchanged. 6.7.4
 already has the `LightSensor` that the patch extends (`Workspace::m_lightSensor`,
 `intoFuture` D-Bus calls). Debian configures with `BUILD_TESTING=OFF`, so the
 patch's autotests are not built.
@@ -118,13 +119,26 @@ only concerns touchscreens, so it is not carried here.
 
 ## gnome-settings-daemon
 
-alarm-aurora's colour plugin ambient white point patch (also fedora-aurora's),
-without its last hunk, which only creates an empty `subprojects/.wraplock` (a
-Meson by-product). The rest applies to 51.0 unchanged. Debian's 51.0 already
-names the compile-schemas target `compiled_schemas`, which fedora-aurora's
-50.1 copy has to add. The `ambient-white-point-enabled` key is off by default.
-alarm-aurora's dependency on aurora-keep-config is not carried: dpkg keeps
-edited conffiles itself.
+Carries alarm-aurora's (and fedora-aurora's) three ambient patches on Debian's
+51.0:
+
+1. `0001-color-ambient-white-point.patch` (without its trailing empty
+   `subprojects/.wraplock` hunk): enables `ambient-white-point-enabled` by
+   default, guards `ClaimLight` on sysfs `in_colortemp_input` so lux-only
+   sensors (such as J700 CT817) do not report ambient white point available,
+   and shares one `GTestDBus` across `ambient-service-test`.
+2. `0002-power-Normalize-ambient-brightness-to-neutral-50-percent.patch`:
+   normalizes the ambient brightness baseline to 50% (factor 2.0) and resets
+   the accumulator on re-normalization so constant room light holds the user's
+   chosen brightness steady.
+3. `0003-power-Use-logarithmic-lux-curve-for-ambient-brightness.patch`: maps
+   lux readings (`LightLevelUnit="lux"`) through the piecewise-logarithmic
+   curve (0/10/100/500/2000 lx -> 27/41/65/84/100%) while preserving the
+   linear fallback for non-lux sensors.
+
+Debian's 51.0 already names the compile-schemas target `compiled_schemas`,
+which fedora-aurora's 50.1 copy has to add. alarm-aurora's dependency on
+aurora-keep-config is not carried: dpkg keeps edited conffiles itself.
 
 ## plymouth
 
@@ -243,6 +257,14 @@ migration unit with upowerd on package configure; its
 Not carried: alarm-aurora's `check()` that greps the registered macsmc tests;
 Debian does not run upower's tests at build time (they need the system bus).
 alarm-aurora's aurora-keep-config dependency is not needed on Debian.
+
+`1.91.5-1+aurora2` disables `idevice` (`-Didevice=disabled`, dropping
+`libimobiledevice-dev` from `Build-Depends`) so `upower` no longer links
+`libplist-2.0-4` (removed from live Debian testing by the `libplist` 2.8
+transition to `libplist-2.0-12`, which is absent from the pinned
+`20261120T000000Z` image snapshot). The same arm64 binary installs cleanly on
+both the pinned image snapshot and live testing; iPhone/iPad battery reporting
+can be restored when `images/base.json` moves past the `libplist` transition.
 
 ## Build notes
 

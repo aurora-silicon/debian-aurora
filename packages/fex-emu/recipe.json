@@ -1,12 +1,12 @@
 {
   "source": "fex-emu",
-  "version": "2610+git202612121133.83f95809e5b-1",
+  "version": "2610+git202612142217.5c4878c2822-1",
   "kind": "upstream",
   "upstream": {
     "git": "fex-emu",
     "submodules": true
   },
-  "changes": "FEX from Aurora's fork (aurora-silicon/fex 83f95809e5b) with alarm-aurora's three patches, its RootFS and graphics-provider integration and the \"FEX (Aurora)\" Steam compatibility tool (fex-emu-steam).\nFEXConfig is split into fex-emu-config, so fex-emu does not pull in Qt.\nThe provider's bind at /run/fex-emu/rootfs is read-only, nosuid and nodev.\nStarted with credentials its caller did not have (AT_SECURE), FEX reads only the system's configuration, including /run/fex-emu/Config.json, and the system's directories.\nbinfmt_misc registers FEX without the credentials flag (C): an x86 program with the set-user-ID or set-group-ID bit runs with its caller's credentials.\nThe graphics provider is usable with its x86-64 Vulkan driver named libvulkan_aurora.so or libvulkan_asahi.so.",
+  "changes": "Use the Debian source date for the FEX manual so rebuilding on a different day preserves its contents.\nFEX from Aurora's fork (aurora-silicon/fex 5c4878c2822) with alarm-aurora's three patches, its RootFS and graphics-provider integration and the \"FEX (Aurora)\" Steam compatibility tool (fex-emu-steam).\nFEXConfig is split into fex-emu-config, so fex-emu does not pull in Qt.\nThe provider's bind at /run/fex-emu/rootfs is read-only, nosuid and nodev.\nStarted with credentials its caller did not have (AT_SECURE), FEX reads only the system's configuration, including /run/fex-emu/Config.json, and the system's directories.\nbinfmt_misc registers FEX without the credentials flag (C): an x86 program with the set-user-ID or set-group-ID bit runs with its caller's credentials.\nThe graphics provider is usable with its x86-64 Vulkan driver named libvulkan_aurora.so or libvulkan_asahi.so.",
   "alarm": [
     "fex-emu",
     "fex-emu-steam"

@@ -1,6 +1,6 @@
 {
   "source": "aura",
-  "version": "1.0.0~b20-4",
+  "version": "1.0.0~b21-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aura"

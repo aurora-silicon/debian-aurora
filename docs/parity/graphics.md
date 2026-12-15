@@ -65,10 +65,10 @@ Deviations from Debian's packaging, and why:
   libva-v4l2-request). mesa-libgallium no longer provides `va-driver` or
   enhances libva2; it keeps the mesa-va-drivers/mesa-vdpau-drivers provides
   and transitional packages for upgrades.
-- Vulkan layers: anti-lag, device-select, overlay and screenshot are built
+- Vulkan layers: device-select, overlay and screenshot are built
   into mesa-vulkan-drivers, where Debian ships them (alarm-aurora builds none
-  and depends on Arch's vulkan-mesa-implicit-layers instead). intel-nullhw
-  is dropped: it needs an Intel driver.
+  and depends on Arch's vulkan-mesa-implicit-layers instead; Mesa 27.0 removed
+  anti-lag). intel-nullhw is dropped: it needs an Intel driver.
 - `libudev-dev` added: alarm-aurora's Vulkan driver links libudev (systemd-
   libs is always present on Arch) for VK_KHR_display hotplug; Debian's build
   has none.

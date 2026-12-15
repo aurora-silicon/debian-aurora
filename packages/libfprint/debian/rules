@@ -37,7 +37,9 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 		debian/aurora-uapi/linux/apple-sep.h
 	python3 debian/aurora-checks/test_lockout_reason.py libfprint/drivers/aurora/aurora.c
 endif
-	dh_auto_test -- -C $(BUILDDIR) --timeout-multiplier 5
+	# Serialize umockdev USB pcap replay tests so parallel CPU contention does not
+	# trip egis_etu905 cancel-timing races on arm64 runners.
+	dh_auto_test --no-parallel -- -C $(BUILDDIR) --num-processes 1 --timeout-multiplier 5
 
 execute_after_dh_auto_install:
 	# fprintd's sandbox names the devices it may open: let it open the Touch ID

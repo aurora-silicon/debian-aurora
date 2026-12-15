@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+
+# Debian's wireless-regdb defaults /etc/alternatives/regulatory.db to
+# regulatory.db-debian (signed with Debian's key), whereas linux-image-aurora
+# is built from upstream source and verifies regulatory.db with the upstream
+# kernel keyring. Select regulatory.db-upstream when the alternative is still
+# in auto mode, preserving any manual administrator choice (see
+# /usr/share/doc/wireless-regdb/README.Debian).
+if [ "$1" = configure ] || [ "$1" = triggered ]; then
+    if [ -z "${DPKG_ROOT:-}" ] && command -v update-alternatives >/dev/null 2>&1; then
+        regdb_query=$(update-alternatives --query regulatory.db 2>/dev/null || true)
+        if printf '%s\n' "$regdb_query" | grep -qx 'Status: auto' \
+            && printf '%s\n' "$regdb_query" | grep -qx 'Alternative: /lib/firmware/regulatory.db-upstream'; then
+            update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream
+        fi
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

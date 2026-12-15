@@ -14,7 +14,8 @@ Refuses the snapshot unless:
   VALID_FOR still;
 - with --floor, its packages were signed no earlier than those of the Release
   file at --floor (by default the channel's live one), so a deployment never
-  rolls a channel back. A floor that is not there (HTTP 404, or no such file)
+  rolls a channel back. A .deb already served at the same package name,
+  architecture and version must keep its SHA256. A missing floor
   sets no bound;
 - with --hold as well, it is the snapshot the floor names, and there is one.
 
@@ -32,14 +33,17 @@ Prints the channel, distribution, snapshot date and validity as JSON.
 """
 import argparse
 import datetime
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import edge
@@ -62,7 +66,7 @@ def live_floor(channel):
 
 
 def read_floor(floor, channel):
-    """The signed InRelease at floor (a URL or a file), or None when there is none."""
+    """The InRelease or package index at floor (a URL or a file), or None when there is none."""
     if '://' not in floor:
         path = Path(floor)
         return path.read_bytes() if path.exists() else None
@@ -79,24 +83,95 @@ def read_floor(floor, channel):
         except urllib.error.URLError as error:
             failure = error
         time.sleep(10 * (attempt + 1))
-    raise SystemExit(f'cannot read the {channel} channel\'s live Release file {floor}: {failure}')
+    kind = 'Packages' if floor.endswith('/Packages') else 'Release'
+    raise SystemExit(f"cannot read the {channel} channel's live {kind} file {floor}: {failure}")
 
 
-def floor_date(signed, keyring, channel):
+def served_snapshot(floor, keyring, channel):
+    """Return the snapshot date, signed Release text and index location, or None."""
+    signed = read_floor(floor, channel)
+    if signed is None:
+        return None
     with tempfile.TemporaryDirectory() as temporary:
         path = Path(temporary) / 'InRelease'
         path.write_bytes(signed)
         output = Path(temporary) / 'Release'
         signer.gpgv(keyring, '--output', output, path)
-        fields = signer.parse_release(output.read_text())
+        release = output.read_text()
+    fields = signer.parse_release(release)
     signer.check_identity(fields, channel)
-    return signer.snapshot_date(fields)
+    return (*signer.snapshot_date(fields), release, floor)
 
 
-def served_snapshot(floor, keyring, channel):
-    """The (text, date) of the snapshot the Release file at floor was signed for, or None."""
-    signed = read_floor(floor, channel)
-    return None if signed is None else floor_date(signed, keyring, channel)
+def package_hashes(release, fetch):
+    """Read only package indexes authenticated by this snapshot's Release."""
+    sums = release.partition('\nSHA256:\n')[2]
+    found = {}
+    indexes = set()
+    for line in sums.splitlines():
+        if not line.startswith(' '):
+            break
+        parts = line.split()
+        if len(parts) != 3 or not parts[1].isdigit():
+            raise SystemExit('invalid SHA256 entry in Release')
+        digest, size, name = parts
+        if not re.fullmatch(r'main/binary-(arm64|all)/Packages', name):
+            continue
+        if name in indexes:
+            raise SystemExit(f'duplicate index {name} in Release')
+        indexes.add(name)
+        data = fetch(name)
+        if data is None or len(data) != int(size) or hashlib.sha256(data).hexdigest() != digest:
+            raise SystemExit(f'{name} missing or does not match signed Release')
+        for stanza in data.decode().strip().split('\n\n'):
+            if not stanza:
+                continue
+            fields = {}
+            for field in stanza.splitlines():
+                key, _, value = field.partition(':')
+                if key in ('Package', 'Architecture', 'Version', 'SHA256'):
+                    if key in fields:
+                        raise SystemExit(f'{name} repeats {key} in a package record')
+                    fields[key] = value.strip()
+            if len(fields) != 4 or not all(fields.values()) or not re.fullmatch('[0-9a-f]{64}', fields['SHA256']):
+                raise SystemExit(f'incomplete package identity or SHA256 in {name}')
+            identity = fields['Package'], fields['Architecture']
+            # apt-ftparchive can include Architecture: all in both indexes.
+            versions = found.setdefault(identity, {})
+            if versions.setdefault(fields['Version'], fields['SHA256']) != fields['SHA256']:
+                raise SystemExit(f'conflicting builds of {identity} at {fields["Version"]}')
+    if not indexes:
+        raise SystemExit('Release does not list a signed Packages index')
+    return found
+
+
+def check_rebuilds(dists, release, served, channel):
+    """APT skips an installed version even if its package bytes have changed."""
+    _, _, previous, floor = served
+
+    def fetch(name):
+        if '://' in floor:
+            return read_floor(urllib.parse.urljoin(floor, name), channel)
+        return read_floor(str(Path(floor).parent / name), channel)
+
+    before = package_hashes(previous, fetch)
+    after = package_hashes(release, lambda name: read_floor(str(dists / name), channel))
+    conflicts = []
+    for package, arch in sorted(before.keys() & after.keys()):
+        for version, digest in before[package, arch].items():
+            for candidate, new_digest in after[package, arch].items():
+                if digest == new_digest:
+                    continue
+                if candidate != version:
+                    # Debian also considers versions such as 1.0 and 1.0-0 equal.
+                    result = subprocess.run(['dpkg', '--compare-versions', candidate, 'eq', version])
+                    if result.returncode == 1:
+                        continue
+                    result.check_returncode()
+                conflicts.append(f'{package}:{arch} {version} -> {candidate} ({digest} -> {new_digest})')
+    if conflicts:
+        raise SystemExit('Different .deb at the same version on ' + channel
+                         + '. Increase the package revision or reuse the served file.\n' + '\n'.join(conflicts))
 
 
 def check(repository, channel, keyring, fresh=False, floor=None, now=None, served=None, hold=False,
@@ -137,6 +212,8 @@ def check(repository, channel, keyring, fresh=False, floor=None, now=None, serve
     if hold and (served is None or snapshot != served[1]):
         raise SystemExit(f'the {channel} snapshot signed {signed_at} is not the one the channel serves '
                          f'({served[0] if served else "none"})')
+    if served is not None:
+        check_rebuilds(dists, release, served, channel)
     return {'channel': channel, 'distribution': dist, 'snapshot-date': signed_at,
             'valid-until': fields.get('Valid-Until'), 'served-snapshot-date': served[0] if served else None}
 

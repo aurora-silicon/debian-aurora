@@ -76,13 +76,14 @@ def tearDownModule():
         shutil.rmtree(KEYS['home'], ignore_errors=True)
 
 
-def make_snapshot(path, channel='testing', when=NOW, key=None, legacy=False, package='aurora-test', edit=None):
+def make_snapshot(path, channel='testing', when=NOW, key=None, legacy=False, package='aurora-test', edit=None,
+                  digest='0' * 64, version='1', arch='arm64'):
     """A snapshot of channel at path signed at when; legacy leaves out the fields sign-repository.py now adds,
     and edit changes the Release text before it is signed."""
     dists = path / 'dists' / signer.distribution(channel)
-    packages = (f'Package: {package}\nVersion: 1\nArchitecture: arm64\nMaintainer: Aurora Silicon '
-                f'<noreply@aurorasilicon.org>\nFilename: pool/main/{package}_1_arm64.deb\nSize: 1\n'
-                f'SHA256: {"0" * 64}\nDescription: {path.name}\n').encode()
+    packages = (f'Package: {package}\nVersion: {version}\nArchitecture: {arch}\nMaintainer: Aurora Silicon '
+                f'<noreply@aurorasilicon.org>\nFilename: pool/main/{package}_{version}_{arch}.deb\nSize: 1\n'
+                f'SHA256: {digest}\nDescription: {path.name}\n').encode()
     (dists / 'main/binary-arm64').mkdir(parents=True)
     (dists / 'main/binary-arm64/Packages').write_bytes(packages)
     text = release_text(channel, packages)
@@ -279,6 +280,38 @@ class SignedSnapshots(unittest.TestCase):
         legacy = self.snapshot(name='legacy', when=NOW - datetime.timedelta(days=1), legacy=True)
         self.refused('a channel does not roll back', self.check, older, floor=str(legacy / 'dists/aurora/InRelease'))
 
+    def test_floor_rejects_rebuild_at_same_version(self):
+        floor = self.snapshot(name='served') / 'dists/aurora/InRelease'
+        candidate = make_snapshot(self.work / 'candidate', digest='1' * 64)
+        self.refused('Different .deb at the same version', self.check, candidate, floor=str(floor))
+        self.check(make_snapshot(self.work / 'other', digest='1' * 64, arch='all'), floor=str(floor))
+
+    @unittest.skipUnless(shutil.which('dpkg'), 'needs dpkg version comparison')
+    def test_floor_uses_debian_version_equality(self):
+        floor = self.snapshot(name='served') / 'dists/aurora/InRelease'
+        candidate = make_snapshot(self.work / 'same', digest='1' * 64, version='1-0')
+        self.refused('Different .deb at the same version', self.check, candidate, floor=str(floor))
+        self.check(make_snapshot(self.work / 'new', digest='1' * 64, version='1-1'), floor=str(floor))
+
+    def test_floor_requires_the_signed_packages_index(self):
+        floor = self.snapshot(name='served') / 'dists/aurora/InRelease'
+        candidate = self.snapshot()
+        index = floor.parent / 'main/binary-arm64/Packages'
+        index.write_bytes(index.read_bytes().replace(b'0' * 64, b'1' * 64))
+        self.refused('does not match signed Release', self.check, candidate, floor=str(floor))
+        index.unlink()
+        self.refused('missing', self.check, candidate, floor=str(floor))
+
+    def test_https_floor_reads_the_same_channels_index(self):
+        dists = self.snapshot(name='served') / 'dists/aurora'
+        floor = checker.live_floor('testing')
+        index = 'main/binary-arm64/Packages'
+        responses = [io.BytesIO((dists / path).read_bytes()) for path in ('InRelease', index)]
+        candidate = make_snapshot(self.work / 'same', digest='1' * 64)
+        with mock.patch.object(urllib.request, 'urlopen', side_effect=responses) as fetch:
+            self.refused('Different .deb at the same version', self.check, candidate, floor=floor)
+        self.assertEqual(fetch.call_args.args[0], floor.removesuffix('InRelease') + index)
+
     def test_floor_must_be_this_channels(self):
         stable = self.snapshot('stable', name='stable')
         self.refused('not', self.check, self.snapshot(), floor=str(stable / 'dists/aurora-stable/InRelease'))
@@ -390,6 +423,13 @@ class StageChannels(unittest.TestCase):
             ('testing-20261126.1', True, stager.ASSET), ('testing-20261124.3', False, 'other.tar'),
             ('stable-20261126.1', False, stager.ASSET), ('testing-latest', False, stager.ASSET))]
         self.assertEqual(stager.releases_of(releases, 'testing'), ['testing-20261125.10', 'testing-20261125.9'])
+
+    def test_staging_reports_changed_deb_and_keeps_served_release(self):
+        self.release('testing-20261126.1', when=NOW - datetime.timedelta(hours=2))
+        self.release('testing-20261126.2', digest='1' * 64)
+        summary = self.stage(floors={'testing': self.served('testing-20261126.1')})
+        self.assertEqual(summary['tags'], {'testing': 'testing-20261126.1'})
+        self.assertIn('Different .deb at the same version', summary['failed'][0])
 
     def test_a_bad_release_falls_back_without_stopping_other_channels(self):
         self.release('testing-20261126.1', when=NOW - datetime.timedelta(hours=2))

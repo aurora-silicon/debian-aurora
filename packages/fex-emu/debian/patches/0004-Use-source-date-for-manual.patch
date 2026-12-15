@@ -1,0 +1,26 @@
+Description: Use the source date in the manual header
+ Generating the manual with the local date changes the contents of the
+ same Debian package on consecutive builds. Use SOURCE_DATE_EPOCH in UTC
+ when set and keep the existing behavior for other builds.
+Forwarded: no
+--- a/FEXCore/Scripts/config_generator.py
++++ b/FEXCore/Scripts/config_generator.py
+@@ -1,5 +1,6 @@
+ import datetime
+ import json
++import os
+ import sys
+
+ def print_header():
+@@ -229,7 +230,10 @@
+ FEX presents a Linux 5.0 interface to the guest, and supports both AArch64 and x86-64 as hosts.
+ FEX is very much work in progress, so expect things to change.
+ '''
+-    output_man.write(header.format(datetime.datetime.now().strftime("%d-%m-%Y")))
++    epoch = os.environ.get("SOURCE_DATE_EPOCH")
++    date = (datetime.datetime.fromtimestamp(int(epoch), datetime.timezone.utc)
++            if epoch is not None else datetime.datetime.now())
++    output_man.write(header.format(date.strftime("%d-%m-%Y")))
+
+ def print_man_tail():
+     tail ='''.Sh FILES

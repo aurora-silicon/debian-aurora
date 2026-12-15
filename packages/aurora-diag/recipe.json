@@ -1,6 +1,6 @@
 {
   "source": "aurora-diag",
-  "version": "0.6.0-2",
+  "version": "0.6.0-3",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-diag"

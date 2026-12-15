@@ -1,6 +1,6 @@
 {
   "source": "aurora-fido",
-  "version": "0.2.0-5",
+  "version": "0.2.0-6",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-fido"

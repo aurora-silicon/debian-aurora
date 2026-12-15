@@ -21,12 +21,16 @@ work=${3:-$PWD/gl-aurora-$branch}
 commit=${AURORA_MESA_COMMIT:?exact Mesa commit is required}
 archive=${AURORA_MESA_ARCHIVE:?Mesa archive is required}
 sha256=$(sha256sum "$archive" | cut -d' ' -f1)
+libva_commit=${AURORA_LIBVA_COMMIT:-961df5dfeb9ebd7756106eb42edd12ebd584a5a2}
+libva_sha256=${AURORA_LIBVA_SHA256:-dc3ac255e02cb3d618708550f787571559d558e212c4fa3855bae9f088c3195d}
 [[ $branch == 25.08 || $branch == 26.08 ]]
 [[ $commit =~ ^[0-9a-f]{40}$ && $sha256 =~ ^[0-9a-f]{64}$ && $archive == /* ]]
+[[ $libva_commit =~ ^[0-9a-f]{40}$ && $libva_sha256 =~ ^[0-9a-f]{64}$ ]]
 mkdir -p "$work"
 manifest=$work/org.freedesktop.Platform.GL.aurora.yml
 sed -e "s/@BRANCH@/$branch/g" -e "s/@COMMIT@/$commit/g" -e "s/@SHA256@/$sha256/g" \
   -e "s|@ARCHIVE@|$archive|g" \
+  -e "s/@LIBVA_COMMIT@/$libva_commit/g" -e "s/@LIBVA_SHA256@/$libva_sha256/g" \
   "$here/org.freedesktop.Platform.GL.aurora.yml.in" > "$manifest"
 flatpak-builder --arch=aarch64 --disable-rofiles-fuse --force-clean \
   ${AURORA_BUILD_JOBS:+--jobs=$AURORA_BUILD_JOBS} \

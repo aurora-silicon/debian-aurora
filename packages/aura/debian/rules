@@ -4,7 +4,7 @@
 include /usr/share/dpkg/pkg-info.mk
 
 COMMIT := $(shell sed -n 's/^commit=//p' debian/aurora-pin)
-STAGE1_COMMIT := faaeed17ca249a81b1a377b64afef770c19c7b6b
+STAGE1_COMMIT := 4dbe902be7f3acf7f17b06449001354798955908
 JOBS := $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 RUST := 1.99.0
 export RUSTUP_HOME := $(CURDIR)/debian/.rustup
@@ -38,7 +38,8 @@ override_dh_auto_build:
 	  $(MAKE) clean && \
 	  python3 $(CURDIR)/debian/nobody-key.py > $(CURDIR)/$(STAGE1)/nobody.pub && \
 	  $(AURA_MAKE) SECBOOT=audit SECBOOT_FLAVOUR=secure SECBOOT_PUBKEY=$(CURDIR)/$(STAGE1)/nobody.pub && \
-	  install -Dm644 build/aura.bin $(CURDIR)/$(STAGE1)/aura-secure-raw.bin); \
+	  install -Dm644 build/aura.bin $(CURDIR)/$(STAGE1)/aura-secure-raw.bin && \
+	  install -Dm644 build/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-secure-boot.macho); \
 	export AURA_VERSION_TAG="$$(cat VERSION)-g$$(echo $(COMMIT) | cut -c1-8)"; \
 	$(MAKE) clean; \
 	$(AURA_MAKE) ESP_STAGE2=1
@@ -53,7 +54,7 @@ override_dh_auto_install:
 	ln -s ../aurora-boot/aura.bin debian/aura/usr/lib/m1n1-neo/m1n1.bin
 	# Without the monitor, update-aura stops writing boot.bin on Mach-O Macs.
 	if [ -f debian/monitor-free ]; then install -Dm644 /dev/null debian/aura/usr/share/aura/monitor-free; fi
-	for file in aura-raw.bin aura-boot.macho aura.macho aura-secure-raw.bin; do \
+	for file in aura-raw.bin aura-boot.macho aura.macho aura-secure-raw.bin aura-secure-boot.macho; do \
 	  install -Dm644 $(STAGE1)/$$file debian/aura/usr/share/aura/stage1/$$file || exit 1; \
 	done
 	for tool in fill_stage1_config.py secboot_sign.py macho_boot_object.py; do \

@@ -1,6 +1,6 @@
 {
   "source": "aurora-wifi-firmware",
-  "version": "0.3-7",
+  "version": "0.3-8",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-wifi-firmware"

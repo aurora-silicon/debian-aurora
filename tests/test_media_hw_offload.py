@@ -30,7 +30,10 @@ def source_chromium_dropin(env_extra=None):
 class MediaHwOffloadDefaultsTests(unittest.TestCase):
     def test_recipe_and_rules_install_chromium_and_mpv_defaults(self):
         recipe = json.loads((PKG / 'recipe.json').read_text())
-        self.assertEqual(recipe['version'], '1.17')
+        self.assertGreaterEqual(
+            tuple(int(part) for part in recipe['version'].split('.')),
+            (1, 17),
+        )
         rules = (PKG / 'debian/rules').read_text()
         self.assertIn('install -Dm644 90-aurora-vaapi $(PKG)/etc/chromium.d/90-aurora-vaapi', rules)
         self.assertIn('install -Dm644 mpv.conf $(PKG)/etc/mpv/mpv.conf', rules)

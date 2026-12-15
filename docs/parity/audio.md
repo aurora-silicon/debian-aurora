@@ -7,8 +7,8 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | --- | --- | --- | --- | --- |
 | aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-1 | built (cross) |
 | speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-1 | built (cross) |
-| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-1 | built (cross) |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-10 | source package checked, arm64 pending |
+| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-13 | source and staged install checked, native package pending |
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
@@ -105,15 +105,14 @@ Opt-in period (before aurora-audio 4.1.aurora2-5):
   alarm-aurora's required-line checks and adds fedora-aurora's check of the
   supervisor's `ExecStartPre=… speakerguardd-gate interface`.
 
-Enablement, mirroring alarm-aurora (which ships the wants links in the
-package) through debhelper:
+Current service enablement through debhelper
 
 | Unit | Enabled | Started by maintainer scripts |
 | --- | --- | --- |
 | speakerguardd-v2.service, speakerguardd-v2-mic.service, speakerguardd-v2-seat.path, speakerguardd-v2-sleep.service | yes | never (`--no-start`) |
 | speakerguardd-v2-provision/-selfcheck/-switchtest/-seat.service | no (pulled by the supervisor's Requires=) | never |
 | user: speakerguardd-v2-graph.service, speakerguardd-v2-session.service | yes (global, WantedBy=pipewire.service) | never (compat 13 does not restart user units) |
-| aurora-speaker-upgrade.service | no: v2 is opt in (alarm-aurora's preset enables it) | never |
+| aurora-speaker-upgrade.service | yes | never (`--no-start`) |
 | speakerguardd.service | no (udev starts it for the J700 card) | a running daemon is restarted on upgrade, as fedora-aurora does |
 | speakersafetyd.service | no (Debian's packaging, udev starts it) | as Debian: a running daemon is restarted on upgrade |
 
@@ -121,9 +120,8 @@ The presets say the same, so a full `systemctl preset` (aurora-boot ends
 the presets with `disable *`) keeps them: speakerguardd-v2 ships
 90-speakerguardd-v2.preset (system and user) enabling the v2 units above,
 which their gate keeps from running until the Mac is switched.
-aurora-speaker-upgrade ships no preset (alarm-aurora's
-90-aurora-speaker-upgrade.preset enables it), so `disable *` covers it, and
-the image build checks that it is not enabled.
+`aurora-boot` enables `aurora-speaker-upgrade.service` in
+`85-aurora-enable.preset`. The image build requires its boot link.
 
 ## speakersafetyd: 3.0.0 rebuilt, no epoch
 
@@ -208,6 +206,13 @@ uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
+Revision 10 uses [4091f399](https://github.com/aurora-silicon/speakerguardd/commit/4091f39967aeee35115cf9789942ddb4c08acec9).
+The source package was built and unpacked offline. The system and user
+units were generated from the packaged source. On amd64, 944 Rust tests
+passed with one ignored in an offline release build with LTO disabled.
+The Debian container ran 455 session tests with one skip and no failures.
+An arm64 package build and a hardware check are pending.
+
 The four shipped crates built with `cargo --locked` and Debian's toolchain,
 the session helpers, gate.json, parity.json, the reference graphs, the sgv2
 LV2 bundle in `/usr/lib/lv2/sgv2.lv2` (Debian's LV2 directory, one of the
@@ -221,21 +226,21 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-`make -C packaging/upgrade install`, unit installed disabled and never
-started from the maintainer scripts, as upstream ships it (alarm-aurora:
-preset plus `systemctl preset` in post_install). The package adds the
-deprecation notice (`/usr/libexec/aurora-speaker-upgrade/legacy-notice`, run
+Revision 13 uses the separate `aurora-speaker-upgrade` source pin at
+4091f399. The files in `packaging/upgrade` match e64f21f4. The package
+installs the unit for the next boot with `dh_installsystemd --no-start`.
+The image builder checks for the link in `multi-user.target.wants`.
+
+The package adds the deprecation notice (`/usr/libexec/aurora-speaker-upgrade/legacy-notice`, run
 from `/etc/update-motd.d/60-aurora-speaker-protection` and, with
 `--desktop`, from `/etc/xdg/autostart/aurora-speaker-legacy-notice.desktop`;
 the desktop notification goes through `busctl --user` to
 org.freedesktop.Notifications, so it needs nothing beyond systemd) and a
-README.Debian with the opt-in steps. No path rewrite: upgrade.py's LIBEXEC
-tuple starts with `/usr/libexec/speakerguardd-v2`, where speakerguardd-v2
-installs; the build checks that. The tool loads liblzfse through ctypes
-(`liblzfse.so.1` or find_library); Debian's liblzfse1 provides exactly that
-soname. alarm-aurora's preset and its upgrade-from-0.1-0.17 preset step are
-not shipped (v2 is opt in; there are no older Debian builds). The unit
-tests (46) pass on the pinned source; they run in native builds only.
+README.Debian with the manual checks. The build verifies that the helper
+looks in `/usr/libexec/speakerguardd-v2` first. Debian's liblzfse1 provides
+`liblzfse.so.1`, which the tool loads through ctypes. The host check
+staged the installation under a temporary root and ran 150 upstream tests
+with one skip. A native package build and reboot still need verification.
 
 ### speakersafetyd (rebuild, emulated)
 
@@ -326,7 +331,7 @@ these packages and alsa-ucm-conf-aurora:
 
 ## Decisions
 
-- Speaker protection (2026-11-21): carry the existing handling. The legacy
+- Speaker protection (2026-11-21, superseded by aurora-audio 4.1.aurora2-5). The legacy
   daemons stay installed and keep the speakers of the Macs they support:
   speakersafetyd with its models (Debian's, plus j616.conf and j575c.conf in
   speakersafetyd-aurora-profiles) and speakerguardd 0.1 with

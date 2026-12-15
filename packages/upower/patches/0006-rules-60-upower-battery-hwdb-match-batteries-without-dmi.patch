@@ -1,0 +1,184 @@
+From 244bfd4356ebe3435fcf94bc92d0bc4cc91a3aec Mon Sep 17 00:00:00 2001
+From: Erik Bourget <erik@ebourget.net>
+Date: Mon, 14 Dec 2026 09:11:21 -0500
+Subject: [PATCH] rules: 60-upower-battery.hwdb: match batteries on systems
+ without DMI
+
+60-upower-battery.rules looks up battery charge-limit defaults using
+battery:$kernel:$attr{model_name}:$attr{[dmi/id]modalias}. On
+devicetree platforms that do not expose /sys/class/dmi/id/modalias, the
+trailing modalias expands to the empty string, producing keys of the
+form battery:<kernel>:<model_name>:.
+
+Because the default fallback entry in 60-upower-battery.hwdb required a
+literal :dmi: prefix (battery:*:*:dmi:*), CHARGE_LIMIT was never
+imported on non-DMI systems even when the battery driver exposed
+charge_control_start_threshold or charge_control_end_threshold, leaving
+ChargeThresholdSupported false.
+
+Broaden the fallback pattern to battery:*:*:* so systems without DMI get
+the same 75,80 default as DMI systems while keeping local overrides in
+61-battery-local.hwdb working for both DMI and non-DMI match strings,
+and add a meson test exercising systemd-hwdb lookups against
+60-upower-battery.hwdb.
+
+Signed-off-by: Erik Bourget <erik@ebourget.net>
+---
+ rules/60-upower-battery.hwdb |   7 ++-
+ rules/meson.build            |  13 +++++
+ rules/test-battery-hwdb.py   | 101 +++++++++++++++++++++++++++++++++++
+ 3 files changed, 119 insertions(+), 2 deletions(-)
+ create mode 100644 rules/test-battery-hwdb.py
+
+diff --git a/rules/60-upower-battery.hwdb b/rules/60-upower-battery.hwdb
+index 9e05042..ba614ad 100644
+--- a/rules/60-upower-battery.hwdb
++++ b/rules/60-upower-battery.hwdb
+@@ -4,7 +4,10 @@
+ #   60-upower-battery.rules
+ #
+ # Match string format:
+-# battery:<kernel>:<model_name>:dmi:<dmi pattern>
++# battery:<kernel>:<model_name>:<dmi modalias>
++# On systems without DMI (/sys/class/dmi/id/modalias absent, e.g. devicetree
++# platforms), the trailing modalias is empty:
++# battery:<kernel>:<model_name>:
+ #
+ # The kernel is the name of battery in /sys/class/power_supply for
+ # differentiating between multiple batteries.
+@@ -31,5 +34,5 @@
+ # CHARGE_LIMIT=60,80 (charge_control_start_threshold is 60 and charge_control_end_threshold is 80.)
+ # CHARGE_LIMIT=_,80 (charge_control_start_threshold will be skipped and charge_control_end_threshold is 80.)
+ 
+-battery:*:*:dmi:*
++battery:*:*:*
+  CHARGE_LIMIT=75,80
+diff --git a/rules/meson.build b/rules/meson.build
+index 741de78..671c7a7 100644
+--- a/rules/meson.build
++++ b/rules/meson.build
+@@ -19,4 +19,17 @@ if os_backend == 'linux'
+         hwdb,
+         install_dir: udevhwdbdir,
+     )
++
++    systemd_hwdb = find_program('systemd-hwdb', required: false)
++    if systemd_hwdb.found()
++        python3 = find_program('python3')
++        test('battery-hwdb',
++            python3,
++            args: [
++                files('test-battery-hwdb.py'),
++                systemd_hwdb.full_path(),
++                files('60-upower-battery.hwdb'),
++            ],
++        )
++    endif
+ endif
+diff --git a/rules/test-battery-hwdb.py b/rules/test-battery-hwdb.py
+new file mode 100644
+index 0000000..6c61dc0
+--- /dev/null
++++ b/rules/test-battery-hwdb.py
+@@ -0,0 +1,101 @@
++#!/usr/bin/env python3
++"""Verify 60-upower-battery.hwdb matches both DMI and non-DMI batteries."""
++
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++
++
++def query_hwdb(systemd_hwdb: str, root: str, modalias: str) -> str:
++    res = subprocess.run(
++        [systemd_hwdb, f"--root={root}", "query", modalias],
++        check=True,
++        capture_output=True,
++        text=True,
++    )
++    return res.stdout.strip()
++
++
++def update_hwdb(systemd_hwdb: str, root: str) -> None:
++    subprocess.run(
++        [systemd_hwdb, f"--root={root}", "update"],
++        check=True,
++        capture_output=True,
++        text=True,
++    )
++
++
++def expect_query(
++    systemd_hwdb: str, root: str, modalias: str, expected: str, label: str
++) -> None:
++    got = query_hwdb(systemd_hwdb, root, modalias)
++    if got != expected:
++        raise AssertionError(
++            f"{label} ({modalias}): expected {expected!r}, got {got!r}"
++        )
++
++
++def main() -> int:
++    if len(sys.argv) != 3:
++        print(
++            f"Usage: {sys.argv[0]} <systemd-hwdb> <path-to-60-upower-battery.hwdb>",
++            file=sys.stderr,
++        )
++        return 2
++
++    systemd_hwdb, hwdb_src = sys.argv[1], sys.argv[2]
++    with tempfile.TemporaryDirectory(prefix="upower-hwdb-test-") as root:
++        hwdb_dir = os.path.join(root, "etc", "udev", "hwdb.d")
++        os.makedirs(hwdb_dir, exist_ok=True)
++        shutil.copyfile(hwdb_src, os.path.join(hwdb_dir, "60-upower-battery.hwdb"))
++        update_hwdb(systemd_hwdb, root)
++
++        expected = "CHARGE_LIMIT=75,80"
++        for modalias in (
++            "battery:macsmc-battery:bq40z651:",
++            "battery:macsmc-battery::",
++            "battery:BAT0:L20C4PC0:dmi:bvnLENOVO:pnThinkPad:",
++            "battery:macsmc-battery:bq20z451:dmi:bvnAuroraSilicon:",
++        ):
++            expect_query(systemd_hwdb, root, modalias, expected, "default")
++
++        # Local overrides in 61-battery-local.hwdb must still take precedence
++        # for both non-DMI and DMI-qualified entries.
++        override_path = os.path.join(hwdb_dir, "61-battery-local.hwdb")
++        with open(override_path, "w", encoding="utf-8") as fp:
++            fp.write(
++                "battery:macsmc-battery:*\n"
++                " CHARGE_LIMIT=_,90\n\n"
++                "battery:*:*:dmi:*bvnLENOVO*\n"
++                " CHARGE_LIMIT=60,85\n"
++            )
++        update_hwdb(systemd_hwdb, root)
++
++        for modalias in (
++            "battery:macsmc-battery:bq40z651:",
++            "battery:macsmc-battery:bq20z451:dmi:bvnAuroraSilicon:",
++        ):
++            expect_query(systemd_hwdb, root, modalias, "CHARGE_LIMIT=_,90", "override")
++
++        expect_query(
++            systemd_hwdb,
++            root,
++            "battery:BAT0:L20C4PC0:dmi:bvnLENOVO:pnThinkPad:",
++            "CHARGE_LIMIT=60,85",
++            "DMI override",
++        )
++        expect_query(
++            systemd_hwdb,
++            root,
++            "battery:BAT0:OTHER:dmi:bvnDELL:pnXPS:",
++            expected,
++            "non-overridden BAT0",
++        )
++
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

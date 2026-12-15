@@ -19,6 +19,10 @@ export PATH := /usr/lib/llvm-$(LLVM_VERSION)/bin:$(PATH)
 MESON = env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS meson
 AURORA = $(CURDIR)/debian/aurora-build
 TOOLS = $(CURDIR)/build-tools
+# Mesa moves the AGX sources from src/asahi to src/aurora and prefers the
+# aurora driver/tools option name; asahi_clc keeps its binary name.
+agx_driver = $(if $(wildcard src/aurora/clc),aurora,asahi)
+asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)
 GUEST_LIBDIR = lib/x86_64-linux-gnu
 LAYER = debian/mesa-aurora-fex-guest/usr/share/guestos/aurora-fex-mesa-layer
 
@@ -28,8 +32,8 @@ common = \
 	-Db_ndebug=true \
 	--wrap-mode=nodownload \
 	-Dplatforms=x11,wayland \
-	-Dgallium-drivers=asahi,radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
-	-Dvulkan-drivers=asahi,amd,intel,intel_hasvk \
+	-Dgallium-drivers=$(agx_driver),radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
+	-Dvulkan-drivers=$(agx_driver),amd,intel,intel_hasvk \
 	-Damd-options= \
 	-Ddraw-use-llvm=false \
 	-Dvulkan-layers= \
@@ -58,7 +62,7 @@ compilers = \
 	-Dopengl=false \
 	-Dgles1=disabled \
 	-Dgles2=disabled \
-	-Dtools=asahi \
+	-Dtools=$(agx_driver) \
 	-Dllvm=enabled \
 	-Dmesa-clc=enabled \
 	-Dprecomp-compiler=enabled \
@@ -94,11 +98,11 @@ override_dh_auto_configure:
 	$(MESON) setup build-tools . --buildtype=release --wrap-mode=nodownload \
 		--native-file=$(AURORA)/llvm.ini $(compilers)
 	ninja -C build-tools $(DEB_BUILD_OPTION_PARALLEL:%=-j%) \
-		src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/asahi/clc/asahi_clc
+		src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 $(asahi_clc_target)
 	printf '%s\n' '[binaries]' \
 		"mesa_clc = '$(TOOLS)/src/compiler/clc/mesa_clc'" \
 		"vtn_bindgen2 = '$(TOOLS)/src/compiler/spirv/vtn_bindgen2'" \
-		"asahi_clc = '$(TOOLS)/src/asahi/clc/asahi_clc'" > $(AURORA)/tools.ini
+		"asahi_clc = '$(TOOLS)/$(asahi_clc_target)'" > $(AURORA)/tools.ini
 	$(MESON) setup b64 . --libdir=$(GUEST_LIBDIR) $(common) $(drivers)
 
 override_dh_auto_build:
@@ -124,10 +128,17 @@ override_dh_auto_install:
 		grep -E 'NEEDED.*(libLLVM|libSPIRV-Tools|libsensors|libunwind)'; then \
 		echo 'guest driver needs a release-specific runtime' >&2; exit 1; \
 	fi
+	# On x86_64 with GCC 16, snprintf() of the 45-byte Borealis driverInfo
+	# literal is lowered into overlapping 16-byte .rodata.cst16 vector loads,
+	# splitting "(git-<sha>)" across chunks in libvulkan_aurora.so. Verify
+	# the generated git_sha1.h and libgallium's format string for the pinned
+	# commit, and verify the Borealis driverInfo suffix in libvulkan.
+	grep -F "(git-$(shell printf %.10s $(MESA_COMMIT)))" b64/src/git_sha1.h
+	strings $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so | \
+		grep -F "(git-$(shell printf %.10s $(MESA_COMMIT)))"
 	vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
 	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
-	strings $$vk | \
-		grep -F "(git-$(shell printf %.10s $(MESA_COMMIT))), Borealis"
+	strings $$vk | grep -F "), Borealis"
 
 override_dh_auto_clean:
 	rm -rf build-tools b64 $(AURORA)
