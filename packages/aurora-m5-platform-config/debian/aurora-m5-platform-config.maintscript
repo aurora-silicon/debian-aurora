@@ -1,0 +1,1 @@
+rm_conffile /etc/aurora-m5-sleep.conf 1.3~ aurora-m5-platform-config
