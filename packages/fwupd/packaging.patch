@@ -1,0 +1,68 @@
+--- a/debian/control
++++ b/debian/control
+@@ -20,7 +20,7 @@
+ 	gir1.2-gio-2.0-dev,
+ 	gir1.2-glib-2.0,
+ 	gir1.2-gobject-2.0-dev,
+-	gir1.2-pango-1.0,
++	gir1.2-pango-1.0:native,
+ 	gnu-efi [amd64 arm64 armhf i386],
+ 	gnutls-bin,
+ 	gobject-introspection (>= 1.80),
+@@ -55,14 +55,15 @@
+ 	mingw-w64-tools [amd64 arm64 armhf i386],
+ 	pkgconf,
+ 	python3-dbus:native,
+-	python3-flask <!nocheck>,
++	python3-flask:native <!nocheck>,
+ 	python3-gi-cairo:native,
+ 	python3-gi:native,
+-	python3-jinja2,
++	python3-jinja2:native,
+ 	python3-packaging,
+-	python3-pefile,
+-	python3-typogrify,
++	python3-pefile:native,
++	python3-typogrify:native,
+ 	python3:native,
++	qemu-user <cross>,
+ 	shared-mime-info,
+ 	systemd-dev (>= 249),
+ 	udev,
+--- a/debian/rules
++++ b/debian/rules
+@@ -21,8 +21,9 @@
+ 	CONFARGS += -Dsupported_build=enabled
+ endif
+ 
++# Build the test binaries for fwupd-tests even when we cannot run them.
+ ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+-	CONFARGS += -Dtests=false
++CONFARGS += --cross-file=$(CURDIR)/debian/build/qemu.ini
+ endif
+ 
+ ifneq ($(QUBES_OPTION),)
+@@ -52,7 +53,23 @@
+ 	rm -fr debian/build
+ 
+ override_dh_auto_configure:
++ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
++	# Meson uses the target gcab helper to create the installed test fixtures.
++	mkdir -p debian/build
++	printf "%s\n" "[binaries]" "exe_wrapper = 'qemu-$(DEB_HOST_GNU_CPU)'" > debian/build/qemu.ini
++endif
+ 	dh_auto_configure -- $(CONFARGS)
++
++# Meson skips Vala bindings when cross-compiling. The native vapigen
++# can use the target GIR without running target code.
++ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
++execute_after_dh_auto_install:
++	install -d debian/tmp/usr/share/vala/vapi
++	vapigen --quiet --library=fwupd --directory=debian/tmp/usr/share/vala/vapi \
++		--pkg=gio-2.0 --girdir=/usr/lib/$(DEB_HOST_MULTIARCH)/gir-1.0 \
++		--metadatadir=libfwupd debian/tmp/usr/share/gir-1.0/Fwupd-2.0.gir
++	echo gio-2.0 > debian/tmp/usr/share/vala/vapi/fwupd.deps
++endif
+ 
+ override_dh_install:
+ 	find debian/tmp/usr -type f -name "*a" -print | xargs rm -f

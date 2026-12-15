@@ -277,12 +277,59 @@ can be restored when `images/base.json` moves past the `libplist` transition.
 
 ## Device Security
 
-The fwupd 2.1.9-1+aurora2 and gnome-control-center 1:51.1-2+aurora4
-recipes use Debian testing sources. Both source packages were prepared
+The first fwupd 2.1.10-1+aurora1 and gnome-control-center 1:51.1-2+aurora5
+recipes use Debian testing sources. The source packages were prepared
 and extracted with dpkg-source. All 24 changed fwupd files and six
-Settings files matched the corresponding patched upstream sources.
+Settings files matched the patched upstream sources.
 
-The local Debian build container lacks mmdebstrap and disallows the
-user namespaces required by sbuild. Debian binary builds and an
-installed Debian session remain unverified. Temporary Fedora builds
-with these checks returned 18 distinct IDs on J616s and K114s.
+The image base stays on the November 20 snapshot. Only the fwupd
+source uses the December 13 snapshot. Debian testing already offers
+2.1.10-1. APT kept that version over 2.1.9-1+aurora3 on a simulated
+upgrade with Aurora's priority of 995. With the new recipe APT selected
+2.1.10-1+aurora1 for both fwupd and libfwupd3 on fresh systems and
+over installed Debian versions 2.1.9-1 and 2.1.10-1. These checks used
+local package metadata to test version selection.
+
+When cross-compiling, fwupd uses the build machine's Python modules
+and Pango typelibs to generate update images. Meson runs the arm64
+gcab helper under QEMU to create the test fixtures. The native Vala
+generator reads the target GIR for libfwupd-dev. Settings uses the
+build machine's Blueprint compiler and locales with the target GTK
+typelibs. APT resolved the same native build dependencies on amd64
+and arm64 before and after the cross-build changes.
+
+The local container lacked mmdebstrap for `scripts/build-package`.
+Using dpkg-buildpackage directly, both packages built on amd64.
+All 145 fwupd tests and both Settings tests passed. An isolated
+Debian desktop with those packages passed 17 installed plugin tests.
+Replaying the saved J616s and K114s results displayed the same
+19 checks without an overall rating. Failed service activation
+displayed the unavailable message. These desktop tests used a
+private bus and simulated fwupd responses.
+
+Cross-building with the cross and nocheck profiles produced nine
+fwupd packages and four Settings packages. The two Vala files
+matched the amd64 build byte for byte. Under QEMU, 17 arm64 plugin
+tests passed and the two replay screenshots matched the amd64 runs.
+The arm64 tests used extracted packages and a Debian runtime root.
+
+The current recipes build fwupd 2.1.10-1+aurora2 and
+gnome-control-center 1:51.1-2+aurora6. Both source packages were
+extracted with dpkg-source and cross-built with
+`dpkg-buildpackage -b -aarm64 -Pcross,nocheck -uc -us -j5`.
+
+The extracted arm64 packages passed 18 plugin tests and four security
+attribute tests under QEMU. The UEFI boot service variable test also
+passed under QEMU from the build tree.
+
+In seven simulated swap configurations, three results changed.
+A long path to an unencrypted swap device was previously missed,
+even when the system also used zram. All three cases now report
+unencrypted swap. The other four results stayed the same.
+
+In four Settings replays with conflicting platform key results, the
+panel kept both results and omitted the claim that Secure Boot was
+active. Three control screenshots were unchanged.
+
+Native arm64 builds, signed publication and installed desktop
+checks on both Macs are still pending.
