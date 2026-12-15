@@ -1,9 +1,9 @@
 {
   "source": "gnome-settings-daemon",
-  "version": "51.0-2+aurora1",
+  "version": "51.0-2+aurora2",
   "kind": "rebuild",
   "debian": {"source": "gnome-settings-daemon", "version": "51.0-2"},
-  "changes": "Colour plugin: an opt-in ambient white point (the ambient-white-point-enabled key, off by default) that follows the ambient light sensor's colour temperature through Mutter's Night Light, the same patch as alarm-aurora's gnome-settings-daemon-aurora and fedora-aurora's gnome-settings-daemon.",
+  "changes": "Colour plugin: ambient white point (ambient-white-point-enabled, on by default where a colour-capable light sensor is present) following the ambient light sensor's colour temperature through Mutter's Night Light, guarding ClaimLight on sysfs in_colortemp_input and sharing one GTestDBus in ambient-service-test. Power plugin: normalize ambient brightness baseline to neutral 50% and use the piecewise-logarithmic lux curve (0/10/100/500/2000 lux -> 27/41/65/84/100%), matching alarm-aurora and fedora-aurora.",
   "alarm": ["gnome-settings-daemon-aurora"],
-  "notes": "alarm-aurora's patch without its last hunk, which only creates an empty subprojects/.wraplock (a Meson by-product). It applies unchanged to 51.0, which already names the compile-schemas target compiled_schemas (fedora-aurora's 50.1 patch adds that). alarm-aurora's dependency on aurora-keep-config is not carried: dpkg keeps edited conffiles itself."
+  "notes": "alarm-aurora's 0001 patch without its last hunk, which only creates an empty subprojects/.wraplock (a Meson by-product), plus alarm-aurora's 0002 and 0003 power patches. They apply unchanged to 51.0, which already names the compile-schemas target compiled_schemas (fedora-aurora's 50.1 patch adds that). alarm-aurora's dependency on aurora-keep-config is not carried: dpkg keeps edited conffiles itself."
 }
