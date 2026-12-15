@@ -41,9 +41,8 @@ class NamespaceGateTests(unittest.TestCase):
         gate, build = (workflow['jobs'][name] for name in ('gate', 'build'))
         self.assertEqual(gate['runs-on'], 'ubuntu-24.04')
         self.assertEqual(build['needs'], 'gate')
-        self.assertIn("matrix.package.name == 'linux-aurora'", build['runs-on'])
-        self.assertNotIn('contains(', build['runs-on'])
         self.assertIn(provenance.NAMESPACE_LABEL, build['runs-on'])
+        self.assertIn(provenance.NAMESPACE_AMD64_LABEL, build['runs-on'])
         self.assertNotIn('aurora-gcp-arm64', build['runs-on'])
         self.assertIn("needs.gate.outputs.namespace-allowed == 'true'", build['runs-on'])
         self.assertEqual(gate['outputs']['namespace-allowed'], '${{ steps.route.outputs.namespace-allowed }}')
@@ -182,14 +181,21 @@ class ArtifactSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'did not identify an available'):
             self.resolve()
 
-    def test_managed_profile_is_restricted_to_the_planned_kernel(self):
+    def test_managed_profile_accepts_matching_arch_packages_and_rejects_mismatch(self):
         job = self.jobs[-1]
         job.update(runner_group_name='Default', runner_group_id=1, runner_name='nsc-runner-example',
                    labels=[provenance.NAMESPACE_LABEL])
         self.assertEqual(self.resolve(before=4)[-1]['runner_environment'], 'self-hosted')
-        for delta in ({'runner_group_id': 2}, {'labels': ['self-hosted']}, {'runner_name': 'other'}):
+        # Any arm64 package may use namespace-profile-linux-arm64-8x16; amd64 packages require namespace-profile-linux-amd64-build.
+        arm_pkg = dict(job, name='level0 / build (mesa-aurora)')
+        self.assertEqual(provenance.effective_job([arm_pkg], RUN, 'level0', 'mesa-aurora', 'ubuntu-24.04-arm', True)[1], 'self-hosted')
+        amd_pkg = dict(job, name='level0 / build (fex-guest)', labels=[provenance.NAMESPACE_AMD64_LABEL])
+        self.assertEqual(provenance.effective_job([amd_pkg], RUN, 'level0', 'fex-guest', 'ubuntu-24.04', True)[1], 'self-hosted')
+        for delta in ({'runner_group_id': 2}, {'labels': ['self-hosted']}, {'labels': [provenance.NAMESPACE_AMD64_LABEL]}, {'runner_name': 'other'}):
             with self.assertRaisesRegex(ValueError, 'eligible runner'):
                 provenance.effective_job([job | delta], RUN, 'level1', 'linux-aurora', 'ubuntu-24.04-arm', True)
+        with self.assertRaisesRegex(ValueError, 'eligible runner'):
+            provenance.effective_job([amd_pkg | {'labels': [provenance.NAMESPACE_LABEL]}], RUN, 'level0', 'fex-guest', 'ubuntu-24.04', True)
         self.plan['allow-namespace'] = 'false'
         with self.assertRaisesRegex(ValueError, 'eligible runner'):
             self.resolve(before=4)
