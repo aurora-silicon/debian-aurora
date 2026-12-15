@@ -19,7 +19,9 @@ export PATH := /usr/lib/llvm-$(LLVM_VERSION)/bin:$(PATH)
 MESON = env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS meson
 AURORA = $(CURDIR)/debian/aurora-build
 TOOLS = $(CURDIR)/build-tools
-# Mesa moves the AGX sources from src/asahi to src/aurora; the tool keeps its name.
+# Mesa moves the AGX sources from src/asahi to src/aurora and prefers the
+# aurora driver/tools option name; asahi_clc keeps its binary name.
+agx_driver = $(if $(wildcard src/aurora/clc),aurora,asahi)
 asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)
 GUEST_LIBDIR = lib/x86_64-linux-gnu
 LAYER = debian/mesa-aurora-fex-guest/usr/share/guestos/aurora-fex-mesa-layer
@@ -30,8 +32,8 @@ common = \
 	-Db_ndebug=true \
 	--wrap-mode=nodownload \
 	-Dplatforms=x11,wayland \
-	-Dgallium-drivers=asahi,radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
-	-Dvulkan-drivers=asahi,amd,intel,intel_hasvk \
+	-Dgallium-drivers=$(agx_driver),radeonsi,r600,r300,iris,crocus,nouveau,zink,softpipe \
+	-Dvulkan-drivers=$(agx_driver),amd,intel,intel_hasvk \
 	-Damd-options= \
 	-Ddraw-use-llvm=false \
 	-Dvulkan-layers= \
@@ -60,7 +62,7 @@ compilers = \
 	-Dopengl=false \
 	-Dgles1=disabled \
 	-Dgles2=disabled \
-	-Dtools=asahi \
+	-Dtools=$(agx_driver) \
 	-Dllvm=enabled \
 	-Dmesa-clc=enabled \
 	-Dprecomp-compiler=enabled \
