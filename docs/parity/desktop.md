@@ -8,7 +8,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-2+aurora1 | recipe; cross build failed in Debian's packaging (below) |
+| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-2+aurora2 | recipe (source prepared + Qt6 AmbientPolicyTest 8/8 passed; native arm64 CI build pending) |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-1+aurora1 | built (cross) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
@@ -22,8 +22,9 @@ ones was a cross build (`build-package --cross`) on amd64.
 ## kwin
 
 alarm-aurora's Night Light ambient white point patch
-(`0001-nightlight-ambient-white-point.patch`, identical to fedora-aurora's)
-applies to 6.7.4 unchanged, with a 3-line offset in `src/workspace.h`. 6.7.4
+(`0001-nightlight-ambient-white-point.patch`, identical to fedora-aurora's,
+with `AmbientWhitePoint` default `true` and `in_colortemp_input` colour-sensor
+guard) applies to 6.7.4 unchanged. 6.7.4
 already has the `LightSensor` that the patch extends (`Workspace::m_lightSensor`,
 `intoFuture` D-Bus calls). Debian configures with `BUILD_TESTING=OFF`, so the
 patch's autotests are not built.
