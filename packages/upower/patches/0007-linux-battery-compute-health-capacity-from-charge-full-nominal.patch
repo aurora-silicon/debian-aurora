@@ -1,0 +1,259 @@
+From 1f174f0388f3144f9c0f082e0db97389f82f3d2f Mon Sep 17 00:00:00 2001
+From: Erik Bourget <erik@ebourget.net>
+Date: Mon, 14 Dec 2026 09:47:30 -0500
+Subject: [PATCH] linux: battery: compute health Capacity from
+ charge_full_nominal when present
+
+When a power_supply battery exposes both charge_full_nominal and
+charge_full_design, use charge_full_nominal / charge_full_design
+(clamped to 100%) for the D-Bus Capacity (battery health) property while
+keeping EnergyFull and EnergyFullDesign backed by energy_full /
+charge_full.
+
+On batteries whose charge_full reports the gas gauge's load- and
+temperature-compensated full-charge capacity (paired with charge_now),
+charge_full dips temporarily under heavy load while charge_full_nominal
+tracks the uncompensated nominal capacity. Computing Capacity from
+charge_full_nominal gives stable battery health without breaking
+charge_now/charge_full consistency, and falls back to the existing
+energy_full / charge_full design ratio whenever charge_full_nominal is
+absent or non-positive.
+
+Also reset cached energy_full, energy_full_reported, energy_design, and
+nominal_charge_* fields when a battery is unplugged so replugging a
+battery with identical capacities re-publishes Capacity and EnergyFull.
+
+Add integration test coverage in src/linux/integration-test.py.
+
+Signed-off-by: Erik Bourget <erik@ebourget.net>
+---
+ src/linux/integration-test.py        | 101 +++++++++++++++++++++++++++
+ src/linux/up-device-supply-battery.c |  11 +++
+ src/up-device-battery.c              |  28 +++++++-
+ src/up-device-battery.h              |   6 ++
+ 4 files changed, 143 insertions(+), 3 deletions(-)
+
+diff --git a/src/linux/integration-test.py b/src/linux/integration-test.py
+index c6a6785..8f43edb 100755
+--- a/src/linux/integration-test.py
++++ b/src/linux/integration-test.py
+@@ -3038,6 +3038,107 @@ def test_macsmc_kernel_time_fully_charged(self):
+         self.assertEqual(self.get_dbus_dev_property(device, "TimeToEmpty"), 0)
+         self.assertEqual(self.get_dbus_dev_property(device, "TimeToFull"), 0)
+ 
++    def test_battery_nominal_charge_capacity(self):
++        """charge_full_nominal drives Capacity while EnergyFull stays on dynamic FCC."""
++        path = "/sys/class/power_supply/macsmc-battery"
++        self.testbed.add_device(
++            "power_supply",
++            "macsmc-battery",
++            None,
++            [
++                "type",
++                "Battery",
++                "present",
++                "1",
++                "model_name",
++                "synthetic",
++                "status",
++                "Discharging",
++                "charge_full_design",
++                "8579000",
++                "charge_full",
++                "8143000",
++                "charge_full_nominal",
++                "8387000",
++                "charge_now",
++                "8143000",
++                "energy_full_design",
++                "97800600",
++                "energy_full",
++                "92830200",
++                "energy_now",
++                "92830200",
++                "voltage_now",
++                "12900000",
++                "power_now",
++                "5000000",
++                "current_now",
++                "-400000",
++                "capacity",
++                "100",
++            ],
++            [],
++        )
++        self.start_daemon()
++        devices = self.proxy.EnumerateDevices()
++        self.assertEqual(len(devices), 1)
++        device = devices[0]
++
++        expected_health = 8387000 / 8579000 * 100.0
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "EnergyFull"), 92.8302, places=3
++        )
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "EnergyFullDesign"), 97.8006, places=3
++        )
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "Capacity"), expected_health, places=2
++        )
++
++        # Dynamic charge_full dip must update EnergyFull without dragging Capacity down.
++        self.testbed.set_attribute(path, "charge_full", "7413000")
++        self.testbed.set_attribute(path, "energy_full", "84508200")
++        self.testbed.set_attribute(path, "energy_now", "84508200")
++        self.testbed.uevent(path, "change")
++        time.sleep(0.1)
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "EnergyFull"), 84.5082, places=3
++        )
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "Capacity"), expected_health, places=2
++        )
++
++        # energy_now > energy_full quirk adjusts EnergyFull without overwriting Capacity.
++        self.testbed.set_attribute(path, "energy_now", "90000000")
++        self.testbed.uevent(path, "change")
++        time.sleep(0.1)
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "EnergyFull"), 90.0, places=3
++        )
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "Capacity"), expected_health, places=2
++        )
++
++        # Nominal above design clamps Capacity to 100%.
++        self.testbed.set_attribute(path, "charge_full_nominal", "9000000")
++        self.testbed.uevent(path, "change")
++        time.sleep(0.1)
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "Capacity"), 100.0, places=2
++        )
++
++        # Invalid/zero nominal falls back to energy_full / energy_full_design.
++        self.testbed.set_attribute(path, "charge_full_nominal", "0")
++        self.testbed.set_attribute(path, "energy_full", "84508200")
++        self.testbed.set_attribute(path, "energy_now", "84508200")
++        self.testbed.uevent(path, "change")
++        time.sleep(0.1)
++        self.assertAlmostEqual(
++            self.get_dbus_dev_property(device, "Capacity"),
++            84508200 / 97800600 * 100.0,
++            places=2,
++        )
++
+     def test_battery_zero_power_draw(self):
+         """Battery with zero power draw, e.g. in a dual-battery system"""
+ 
+diff --git a/src/linux/up-device-supply-battery.c b/src/linux/up-device-supply-battery.c
+index bfe6456..084db35 100644
+--- a/src/linux/up-device-supply-battery.c
++++ b/src/linux/up-device-supply-battery.c
+@@ -459,6 +459,17 @@ up_device_supply_battery_refresh (UpDevice *device,
+ 		info.energy.design = 0.0;
+ 	}
+ 
++	if (g_udev_device_has_sysfs_attr (native, "charge_full_nominal") &&
++	    g_udev_device_has_sysfs_attr (native, "charge_full_design")) {
++		gdouble nominal_full = g_udev_device_get_sysfs_attr_as_double_uncached (native, "charge_full_nominal") / 1000000.0;
++		gdouble charge_design = g_udev_device_get_sysfs_attr_as_double_uncached (native, "charge_full_design") / 1000000.0;
++
++		if (nominal_full > 0.0 && charge_design > 0.0) {
++			info.nominal_charge.full = nominal_full;
++			info.nominal_charge.design = charge_design;
++		}
++	}
++
+ 	technology = get_sysfs_attr_uncached (native, "technology");
+ 	info.technology = up_convert_device_technology (technology);
+ 
+diff --git a/src/up-device-battery.c b/src/up-device-battery.c
+index 56beff4..9c2e78d 100644
+--- a/src/up-device-battery.c
++++ b/src/up-device-battery.c
+@@ -44,6 +44,8 @@ typedef struct {
+ 	gdouble energy_full;
+ 	gdouble energy_full_reported;
+ 	gdouble energy_design;
++	gdouble nominal_charge_full;
++	gdouble nominal_charge_design;
+ 	gint charge_cycles;
+ 
+ 	gboolean trust_power_measurement;
+@@ -236,6 +238,16 @@ up_device_battery_calc_capacity (gdouble energy_full, gdouble energy_design)
+ 	return 0.0;
+ }
+ 
++static gdouble
++up_device_battery_current_capacity (UpDeviceBatteryPrivate *priv)
++{
++	if (priv->nominal_charge_full > 0.0 && priv->nominal_charge_design > 0.0)
++		return up_device_battery_calc_capacity (priv->nominal_charge_full,
++							priv->nominal_charge_design);
++	return up_device_battery_calc_capacity (priv->energy_full,
++						priv->energy_design);
++}
++
+ void
+ up_device_battery_report (UpDeviceBattery *self,
+ 			  UpBatteryValues *values,
+@@ -320,7 +332,7 @@ up_device_battery_report (UpDeviceBattery *self,
+ 			priv->energy_full = values->energy.cur;
+ 			g_object_set (self,
+ 				      /* How healthy the battery is (clamp to 100% if it can hold more charge than expected) */
+-				      "capacity", up_device_battery_calc_capacity (priv->energy_full, priv->energy_design),
++				      "capacity", up_device_battery_current_capacity (priv),
+ 				      "energy-full", priv->energy_full,
+ 				      NULL);
+ 		}
+@@ -587,14 +599,19 @@ up_device_battery_update_info (UpDeviceBattery *self, UpBatteryInfo *info)
+ 		/* Force -1 for unknown value (where 0 is also an unknown value) */
+ 		charge_cycles = info->charge_cycles > 0 ? info->charge_cycles : -1;
+ 
+-		if (energy_full != priv->energy_full_reported || energy_design != priv->energy_design) {
++		if (energy_full != priv->energy_full_reported ||
++		    energy_design != priv->energy_design ||
++		    info->nominal_charge.full != priv->nominal_charge_full ||
++		    info->nominal_charge.design != priv->nominal_charge_design) {
+ 			priv->energy_full = energy_full;
+ 			priv->energy_full_reported = energy_full;
+ 			priv->energy_design = energy_design;
++			priv->nominal_charge_full = info->nominal_charge.full;
++			priv->nominal_charge_design = info->nominal_charge.design;
+ 
+ 			g_object_set (self,
+ 			              /* How healthy the battery is (clamp to 100% if it can hold more charge than expected) */
+-			              "capacity", up_device_battery_calc_capacity (priv->energy_full, priv->energy_design),
++			              "capacity", up_device_battery_current_capacity (priv),
+ 			              "energy-full", priv->energy_full,
+ 			              "energy-full-design", priv->energy_design,
+ 			              NULL);
+@@ -613,6 +630,11 @@ up_device_battery_update_info (UpDeviceBattery *self, UpBatteryInfo *info)
+ 		priv->trust_power_measurement = FALSE;
+ 		priv->hw_data_len = 0;
+ 		priv->units = UP_BATTERY_UNIT_UNDEFINED;
++		priv->energy_full = 0.0;
++		priv->energy_full_reported = 0.0;
++		priv->energy_design = 0.0;
++		priv->nominal_charge_full = 0.0;
++		priv->nominal_charge_design = 0.0;
+ 
+ 		g_object_set (self,
+ 		              "is-present", FALSE,
+diff --git a/src/up-device-battery.h b/src/up-device-battery.h
+index b1f78fd..aba71f7 100644
+--- a/src/up-device-battery.h
++++ b/src/up-device-battery.h
+@@ -89,6 +89,12 @@ typedef struct {
+ 		} charge;
+ 	};
+ 
++	/* Optional uncompensated nominal capacity (Ah) for battery health */
++	struct {
++		gdouble full;
++		gdouble design;
++	} nominal_charge;
++
+ 	UpDeviceTechnology technology;
+ 	gdouble voltage_design;
+ 	gint charge_cycles;

@@ -1,6 +1,6 @@
 {
   "source": "aurora-camera-denoise",
-  "version": "0.1.0-8",
+  "version": "0.1.0-9",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-camera-denoise"

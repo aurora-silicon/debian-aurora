@@ -1,6 +1,6 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612130058.911fe1fc5b4-1",
+  "version": "1:0+git202612132157.5f0eff14ef8-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
