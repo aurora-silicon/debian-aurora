@@ -79,6 +79,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | aurora-diag | aurora-diag | upstream | built |
 | aurora-kbd-light | aurora-kbd-light | upstream | built |
 | aurora-camera-denoise | aurora-camera-denoise | upstream | built |
+| libinput, libinput-tools | libinput | rebuild | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | upstream | built |
 | aurora-m5-platform-config | aurora-m5-platform-config | native | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | upstream | built |

@@ -41,7 +41,7 @@ def load(name, root=ROOT):
         raise RecipeError(f'{name}: no recipe')
     recipe = json.loads((directory / 'recipe.json').read_text())
     unknown = set(recipe) - {'source', 'version', 'kind', 'upstream', 'debian', 'network', 'changes', 'alarm',
-                             'cross', 'build_on', 'notes'}
+                             'cross', 'build_on', 'notes', 'patch_bundle'}
     if unknown:
         raise RecipeError(f'{name}: unknown recipe keys {sorted(unknown)}')
     if recipe.get('kind') not in KINDS:
@@ -70,6 +70,15 @@ def load(name, root=ROOT):
             raise RecipeError(f'{name}: a rebuild keeps the Debian source name, so its binaries replace Debian\'s')
         if not recipe['version'].startswith(debian['version'] + '+aurora'):
             raise RecipeError(f'{name}: a rebuild version is the Debian version plus +auroraN')
+    if 'patch_bundle' in recipe:
+        bundle = recipe['patch_bundle']
+        if (recipe['kind'] != 'rebuild' or not isinstance(bundle, dict)
+                or set(bundle) != {'url', 'sha256', 'directory'}
+                or not all(isinstance(v, str) for v in bundle.values())
+                or not bundle['url'].startswith('https://')
+                or not re.fullmatch(r'[0-9a-f]{64}', bundle['sha256'])
+                or not re.fullmatch(r'[a-z0-9-]+(?:/[a-z0-9-]+)*', bundle['directory'])):
+            raise RecipeError(f'{name}: invalid rebuild patch bundle')
     if not isinstance(recipe.get('changes'), str) or not recipe['changes'].strip():
         raise RecipeError(f'{name}: say what this build changes in "changes"')
     if recipe.get('build_on', 'arm64') not in ('arm64', 'amd64'):
@@ -190,6 +199,16 @@ def unpack(archive, destination, strip=1):
             member.name = str(Path(*parts))
             members.append(member)
         stream.extractall(destination, members=members, filter='tar')
+
+
+def bundle_patches(bundle, work, cache):
+    """Select the numbered patches from a verified archive for the quilt series."""
+    archive = download(bundle['url'], bundle['sha256'], cache / 'sources')
+    unpack(archive, work / 'bundle')
+    patches = sorted((work / 'bundle' / bundle['directory']).glob('[0-9]*.patch'))
+    if not patches or any(not p.is_file() or p.is_symlink() for p in patches):
+        raise RecipeError('missing or invalid shared patches')
+    return patches
 
 
 def changelog_entry(recipe, epoch):
@@ -324,6 +343,10 @@ def prepare(name, work, root=ROOT, cache=None, components=()):
             subprocess.run(['patch', '-p1', '--no-backup-if-mismatch', '-i', str(packaging)], cwd=tree, check=True,
                            stdout=sys.stderr)
         patches = sorted((directory / 'patches').glob('*.patch')) if (directory / 'patches').is_dir() else []
+        if 'patch_bundle' in recipe:
+            patches = bundle_patches(recipe['patch_bundle'], work, cache) + patches
+            if len({p.name for p in patches}) != len(patches):
+                raise RecipeError(f'{name}: duplicate patch name')
         if patches:
             series = tree / 'debian/patches/series'
             series.parent.mkdir(parents=True, exist_ok=True)
@@ -331,7 +354,9 @@ def prepare(name, work, root=ROOT, cache=None, components=()):
             names = []
             for patch in patches:
                 target = 'aurora-' + patch.name
-                shutil.copy2(patch, tree / 'debian/patches' / target)
+                if (series.parent / target).exists():
+                    raise RecipeError(f'{name}: patch {target} already exists in Debian source')
+                shutil.copy2(patch, series.parent / target)
                 names.append(target)
             series.write_text(existing + ('' if not existing or existing.endswith('\n') else '\n')
                               + '\n'.join(names) + '\n')

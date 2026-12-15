@@ -13,3 +13,5 @@ endif
 
 override_dh_auto_install:
 	$(MAKE) install DESTDIR=$(CURDIR)/debian/aurora-neo-platform-config PREFIX=/usr
+	# The current upstream pin also installs an obsolete J700 palm override.
+	rm -f debian/aurora-neo-platform-config/usr/share/libinput/60-aurora-neo-j700.quirks

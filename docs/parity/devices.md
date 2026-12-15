@@ -18,7 +18,8 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.5.0-1 | built |
 | aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-1 | built |
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise | upstream | 0.1.0-1 | built |
-| aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-1 | built |
+| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
+| aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.2-1 | built |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
 
@@ -252,10 +253,16 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
   - README.md and docs/ are installed.
 - **Open question.** The upstream Neural Engine programs (`/usr/share/aurora-camera-denoise/ane/h16g-960x540/*.bin`, `model.hwx`) are shipped, as alarm ships them. Someone should confirm they are Aurora-built and contain nothing Apple-derived.
 
-### aurora-neo-platform-config (upstream, 0.1.0-1, all)
+### libinput (rebuild, 1.32.0-1+aurora1)
 
-- The NetworkManager conf.d snippet and the libinput quirks file.
-- No deviations.
+Use the Debian source snapshot with 1.32.0 so the seven numbered patches
+from alarm-aurora apply unchanged. The image and build root keep the
+normal testing snapshot. The series covers typing, palm rejection, resting
+contacts and gesture recognition when a finger is replaced.
+
+### aurora-neo-platform-config (upstream, 0.1.0-4, all)
+
+- Keep the NetworkManager settings. Drop the J700 palm override from older source pins.
 
 ### aurora-wifi-firmware (upstream, 0.2-1, all)
 
