@@ -15,6 +15,8 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'ConditionFirmware=device-tree-compatible(apple,arm-platform)' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/sbin/sysctl -q -w kernel.sched_util_clamp_min_rt_default=0' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/libexec/nm-dispatcher --persist' nm-dispatcher-persist.conf
+	grep -qx 'Wants=proc-sys-fs-binfmt_misc.mount' binfmt-eager-mount.conf
+	grep -qx 'After=multi-user.target' rsyslog-ordering.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-32768kB/enabled - - - - madvise' 99-aurora-mthp-2m.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled - - - - always' 99-aurora-mthp-2m.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none - - - - 256' 99-aurora-mthp-2m.conf
@@ -36,6 +38,7 @@ override_dh_auto_install:
 	install -Dm755 aurora-wake-for-network $(PKG)/usr/lib/aurora/aurora-wake-for-network
 	install -Dm644 63-aurora-wake-for-network.rules $(UDEV)/rules.d/63-aurora-wake-for-network.rules
 	install -Dm644 64-aurora-trackpad-clicks.rules $(UDEV)/rules.d/64-aurora-trackpad-clicks.rules
+	install -Dm644 66-aurora-ddc-i2c.rules $(UDEV)/rules.d/66-aurora-ddc-i2c.rules
 	install -Dm644 60_aurora-apple-keys.gschema.override $(PKG)/usr/share/glib-2.0/schemas/60_aurora-apple-keys.gschema.override
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
 	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb
@@ -52,6 +55,8 @@ override_dh_auto_install:
 	install -Dm644 mpv.conf $(PKG)/etc/mpv/mpv.conf
 	install -Dm644 nm-dispatcher-persist.conf $(SYSTEMD)/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf
 	install -Dm644 99-aurora-mthp-2m.conf $(PKG)/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf
+	install -Dm644 binfmt-eager-mount.conf $(SYSTEMD)/system/systemd-binfmt.service.d/50-aurora-eager-mount.conf
+	install -Dm644 rsyslog-ordering.conf $(SYSTEMD)/system/rsyslog.service.d/50-aurora-ordering.conf
 
 # alarm-aurora's package neither starts the unit on installation nor stops it
 # on upgrade; it applies from the next boot.

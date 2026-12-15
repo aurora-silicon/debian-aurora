@@ -87,7 +87,7 @@ endif
 # alarm-aurora, in separate packages); the Intel one needs an Intel driver.
 confflags_main = $(confflags_common) \
 	-Dvulkan-drivers=$(vulkan_drivers_main) \
-	-Dvulkan-layers=anti-lag,device-select,overlay,screenshot \
+	-Dvulkan-layers=device-select,overlay,screenshot \
 	-Dgallium-rusticl=false \
 	-Dllvm=disabled \
 	-Ddraw-use-llvm=false \
