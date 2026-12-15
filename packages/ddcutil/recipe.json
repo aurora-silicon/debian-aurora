@@ -1,0 +1,13 @@
+{
+  "source": "ddcutil",
+  "version": "3.0.2-2+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "ddcutil",
+    "version": "3.0.2-2"
+  },
+  "changes": "Ignore Apple Silicon internal PA Semi SMBus adapters (i2c-apple) in ignorable_i2c_device_sysfs_name() so libddcutil / KDE PowerDevil no longer stalls 3.1s retrying root-only SMBus nodes and aborting DDC initialization on external displays (the same patch as alarm-aurora and fedora-aurora).",
+  "alarm": [
+    "ddcutil"
+  ]
+}

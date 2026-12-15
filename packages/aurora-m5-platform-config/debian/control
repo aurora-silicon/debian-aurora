@@ -10,10 +10,9 @@ Rules-Requires-Root: no
 Package: aurora-m5-platform-config
 Architecture: all
 Multi-Arch: foreign
-Depends: systemd, coreutils, grep, sed, util-linux, bsdutils, ${misc:Depends}
-Description: MacBook Pro (M5 Pro) deep sleep configuration (Aurora)
- Deep sleep on the MacBook Pro (M5 Pro, J714s): suspend is deep sleep only,
- the lid suspends on battery, on AC and docked, and a system-sleep hook arms a
- safety PMU RTC alarm before a suspend that has none, as the T6050 sleep
- driver requires. The package is installed on every Mac and does nothing on
- any Mac other than the J714s.
+Depends: systemd, coreutils, grep, ${misc:Depends}
+Description: Lid policy for kernel-selected deep sleep (Aurora)
+ Installs a default logind lid-suspend drop-in (01-aurora-m5-lid.conf) when the
+ running kernel has selected deep sleep in /sys/power/mem_sleep. The policy is
+ installed on every Mac and completes without writing a drop-in on s2idle
+ kernels; administrator or other package drop-ins take precedence over it.

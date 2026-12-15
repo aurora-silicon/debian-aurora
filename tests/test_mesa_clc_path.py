@@ -45,6 +45,17 @@ class MesaClcPathTests(unittest.TestCase):
                 out = subprocess.check_output(["make", "-s", "print"], cwd=tmp, text=True)
                 self.assertEqual(out, expected)
 
+    def test_mesa_27_vulkan_layers_and_fex_guest_commit_check(self):
+        mesa_rules = (ROOT / "packages/mesa/debian/rules").read_text()
+        self.assertNotIn("anti-lag", mesa_rules)
+        self.assertIn("-Dvulkan-layers=device-select,overlay,screenshot", mesa_rules)
+
+        fex_rules = (ROOT / "packages/mesa-aurora-fex-guest/debian/rules").read_text()
+        self.assertIn('grep -F "(git-$(shell printf %.10s $(MESA_COMMIT)))" b64/src/git_sha1.h', fex_rules)
+        self.assertIn("libgallium-*.so", fex_rules)
+        self.assertIn('strings $$vk | grep -F "), Borealis"', fex_rules)
+        self.assertNotIn('grep -F "(git-$(shell printf %.10s $(MESA_COMMIT))), Borealis"', fex_rules)
+
 
 if __name__ == "__main__":
     unittest.main()
