@@ -1,6 +1,7 @@
 #!/usr/bin/make -f
 # As alarm-aurora's uboot-aurora recipe: apple_m1_defconfig, out of tree.
 include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
 
 JOBS := $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),1)
 ifneq ($(DEB_BUILD_GNU_TYPE),$(DEB_HOST_GNU_TYPE))
@@ -9,13 +10,24 @@ endif
 # OpenSSL's headers keep stubs for the removed ENGINE API that the host image
 # tools still call, behind OPENSSL_ENGINE_STUBS. Patching the checkout
 # instead would mark the version -dirty.
-UMAKE = $(MAKE) O=build-aurora CROSS_COMPILE=$(CROSS_COMPILE) PYTHON3=/usr/bin/python3 \
+# update-aura orders U-Boot images by source, never by build time: the version
+# carries the source commit's UTC commit time and the commit (.scmversion), and
+# the build runs at that time. Both come from the orig tarball, GitHub's archive
+# of the pinned commit: its pax comment is the commit, every member's mtime the
+# commit time.
+ORIG := ../$(DEB_SOURCE)_$(DEB_VERSION_UPSTREAM).orig.tar.gz
+SOURCE_KEY := $(shell python3 -c 'import sys, tarfile; archive = tarfile.open(sys.argv[1]); member = archive.next(); print(member.mtime, archive.pax_headers["comment"])' $(ORIG))
+SOURCE_EPOCH := $(word 1,$(SOURCE_KEY))
+SOURCE_COMMIT := $(word 2,$(SOURCE_KEY))
+UMAKE = SOURCE_DATE_EPOCH=$(SOURCE_EPOCH) $(MAKE) O=build-aurora CROSS_COMPILE=$(CROSS_COMPILE) PYTHON3=/usr/bin/python3 \
 	HOSTCFLAGS=-DOPENSSL_ENGINE_STUBS
 
 %:
 	dh $@
 
 override_dh_auto_configure:
+	test -n "$(SOURCE_EPOCH)" && echo "$(SOURCE_COMMIT)" | grep -Eqx '[0-9a-f]{40}'
+	printf -- '-aurora-src.%s-g%.12s\n' "$$(date -u -d @$(SOURCE_EPOCH) +%Y%m%d%H%M%S)" $(SOURCE_COMMIT) > .scmversion
 	$(UMAKE) apple_m1_defconfig
 
 override_dh_auto_build:
@@ -35,4 +47,4 @@ override_dh_strip override_dh_dwz override_dh_shlibdeps:
 
 override_dh_clean:
 	dh_clean
-	rm -rf build-aurora
+	rm -rf build-aurora .scmversion
