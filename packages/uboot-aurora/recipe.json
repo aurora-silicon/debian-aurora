@@ -5,7 +5,7 @@
   "upstream": {
     "pin": "uboot-aurora"
   },
-  "changes": "Aurora's common Apple Silicon U-Boot with the MacBook Neo MTP handoff, built as alarm-aurora builds it (apple_m1_defconfig); update-m1n1 combines it with aura and the kernel's device trees.",
+  "changes": "Put the source key (the pinned commit's UTC commit time and the commit, from the orig tarball) in U-Boot's version and build at the commit time, so update-aura orders U-Boot images by source, not build time. Aurora's common Apple Silicon U-Boot with the MacBook Neo MTP handoff, built as alarm-aurora builds it (apple_m1_defconfig); update-aura combines it with aura and the kernel's device trees.",
   "alarm": [
     "uboot-aurora"
   ]

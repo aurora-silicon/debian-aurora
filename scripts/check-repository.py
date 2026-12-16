@@ -4,6 +4,7 @@
     check-repository.py --repository DIR --channel testing --keyring FILE [--fresh] [--floor [URL|FILE]] [--hold]
     check-repository.py --repository DIR --image stable --keyring FILE
     check-repository.py --deploying JSON --keyring FILE
+    check-repository.py --served DIR --keyring FILE [--wait SECONDS]
 
 Refuses the snapshot unless:
 - InRelease and Release.gpg verify with the keyring and sign the same Release;
@@ -28,6 +29,14 @@ JSON mapping each channel the new site serves to its snapshot date. Every
 channel the site serves must be no older than the one live now, and every
 channel it leaves out must still not be served (its live Release file answers
 404); a live Release file that cannot be read refuses the deployment too.
+
+--served is deploy-pages.yml's check after a deployment. DIR holds each
+channel's signed metadata as the site now serves it (DIR/<channel>/dists/<dist>/
+InRelease). It waits until the public URL of every channel answers with exactly
+that InRelease, both through any cache (what apt fetches) and past it, and
+every package index that InRelease lists matches. A deployment is live only
+then: a cache can keep serving the previous snapshot for a while after the
+Pages deployment reports success (Debian M6 U-Boot, 2026-12-16).
 
 Prints the channel, distribution, snapshot date and validity as JSON.
 """
@@ -247,6 +256,88 @@ def check_deployment(snapshots, keyring, floors=None):
     return checked
 
 
+def public_get(url, bust=False):
+    """GET url from the public site, or None on 404. bust asks past any cache."""
+    if not url.startswith('https://'):
+        raise SystemExit(f'refusing a URL that is not https: {url}')
+    headers = {}
+    if bust:
+        url += ('&' if '?' in url else '?') + f'served-check={time.time_ns()}'
+        headers = {'Cache-Control': 'no-cache', 'Pragma': 'no-cache'}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+def served_now(channel, signed, keyring, fetch):
+    """None when channel's public URL serves exactly signed (an InRelease) and its indexes; else why not."""
+    base = f'{signer.PAGES}/{channel}/dists/{signer.distribution(channel)}/'
+    for bust in (False, True):
+        try:
+            answer = fetch(base + 'InRelease', bust)
+        except (urllib.error.URLError, OSError) as error:
+            return f'cannot read {base}InRelease: {error}'
+        if answer != signed:
+            digest = hashlib.sha256(answer).hexdigest()[:16] if answer is not None else 'nothing'
+            return (f'{base}InRelease {"past the cache " if bust else ""}serves {digest}, '
+                    f'not {hashlib.sha256(signed).hexdigest()[:16]}')
+    with tempfile.TemporaryDirectory() as temporary:
+        path = Path(temporary) / 'InRelease'
+        path.write_bytes(signed)
+        output = Path(temporary) / 'Release'
+        signer.gpgv(keyring, '--output', output, path)
+        release = output.read_text()
+
+    def index(name):
+        try:
+            return fetch(base + name, False)
+        except (urllib.error.URLError, OSError):
+            return None
+    try:
+        package_hashes(release, index)
+    except SystemExit as error:
+        return f'{base}: {error}'
+    return None
+
+
+def check_served(site, keyring, wait=2700, interval=30, fetch=public_get, sleep=time.sleep, clock=time.monotonic):
+    """Wait until the public site serves every channel's InRelease under site, and its indexes."""
+    pending = {}
+    for channel in signer.CHANNELS:
+        found = sorted((site / channel / 'dists').glob('*/InRelease'))
+        if len(found) > 1:
+            raise SystemExit(f'{site / channel} has more than one distribution')
+        if found:
+            if found[0].parent.name != signer.distribution(channel):
+                raise SystemExit(f'{found[0]} is not the {channel} channel\'s distribution')
+            pending[channel] = found[0].read_bytes()
+    if not pending:
+        raise SystemExit(f'{site} holds no channel metadata')
+    deadline = clock() + wait
+    served = {}
+    while True:
+        reasons = {}
+        for channel, signed in pending.items():
+            if channel in served:
+                continue
+            reason = served_now(channel, signed, keyring, fetch)
+            if reason is None:
+                served[channel] = hashlib.sha256(signed).hexdigest()
+                print(f'{channel}: the public site serves InRelease {served[channel][:16]} and its indexes',
+                      file=sys.stderr)
+            else:
+                reasons[channel] = reason
+        if not reasons:
+            return served
+        if clock() >= deadline:
+            raise SystemExit('the public site does not serve this deployment yet:\n' + '\n'.join(reasons.values()))
+        sleep(interval)
+
+
 def snapshot_channel(repository):
     """The channel whose distribution is repository's only one."""
     found = sorted(path.name for path in (repository / 'dists').iterdir()) if (repository / 'dists').is_dir() else []
@@ -270,6 +361,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--repository', type=Path)
+    source.add_argument('--served', metavar='DIR', type=Path,
+                        help="each channel's signed metadata the site was just deployed with")
     source.add_argument('--deploying', metavar='JSON', type=json.loads,
                         help='the snapshot date of each channel a new site serves, as a JSON object')
     purpose = parser.add_mutually_exclusive_group()
@@ -282,7 +375,11 @@ def main():
                              "channel's live one)")
     parser.add_argument('--hold', action='store_true', help='require the snapshot --floor names')
     parser.add_argument('--edge-tag', help='require the signed Edge receipt to name this snapshot')
+    parser.add_argument('--wait', type=int, default=2700, help='with --served, how long to wait, in seconds')
     args = parser.parse_args()
+    if args.served is not None and (args.channel or args.image or args.fresh or args.floor or args.hold
+                                    or args.edge_tag):
+        parser.error('--served takes only --keyring and --wait')
     if args.image and (args.fresh or args.floor or args.hold):
         parser.error('--image takes no --fresh, --floor or --hold')
     if args.hold and not args.floor:
@@ -294,7 +391,9 @@ def main():
     if args.repository and not (args.channel or args.image):
         parser.error('--repository needs --channel or --image')
     try:
-        if args.deploying is not None:
+        if args.served is not None:
+            result = check_served(args.served, args.keyring, args.wait)
+        elif args.deploying is not None:
             result = check_deployment(args.deploying, args.keyring)
         elif args.image:
             result = check_image_source(args.repository, args.image, args.keyring, args.edge_tag)
