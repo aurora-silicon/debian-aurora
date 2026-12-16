@@ -1,6 +1,6 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-8",
+  "version": "0.1.13-9",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
