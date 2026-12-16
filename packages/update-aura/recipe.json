@@ -4,6 +4,6 @@
   "kind": "upstream",
   "upstream": {"url": "https://github.com/asahi-alarm/asahi-scripts/archive/refs/tags/20261023.tar.gz",
                "sha256": "64c7e8d50f7ad37d58a64d1f1bc7c8848d7507093f40172e6dbce75c72b26ce4"},
-  "changes": "Sync vendored bootchain.py and test_bootchain.py verbatim from fedora-aurora f0d6cf3601bb (fedora-aurora#862 and #857 backported to the #698 base): order U-Boot images by the source key in their version, not by build time, and hold a changed U-Boot of unknown source, or one over a live U-Boot of unknown source built after the candidate's source, unless --allow-downgrade is given.",
+  "changes": "Sync vendored bootchain.py and test_bootchain.py verbatim from fedora-aurora 0784b72de829 (fedora-aurora#862 and #857 backported to the #698 base): order U-Boot images by the source key in their version, not by build time, and hold a changed U-Boot of unknown source, or one over a live U-Boot of unknown source built after the candidate's source, unless --allow-downgrade is given.",
   "alarm": ["update-aura"]
 }
