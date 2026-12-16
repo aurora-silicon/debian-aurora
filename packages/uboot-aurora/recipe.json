@@ -1,6 +1,6 @@
 {
   "source": "uboot-aurora",
-  "version": "2026.07.aurora14-2",
+  "version": "2026.07.aurora14-3",
   "kind": "upstream",
   "upstream": {
     "pin": "uboot-aurora"
