@@ -2,8 +2,8 @@
 
 | alarm-aurora | Debian source → binaries | Kind | Version |
 | --- | --- | --- | --- |
-| linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-10 |
-| aura | aura | upstream (aura pin) | 1.0.0~b20-1 |
+| linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
+| aura | aura | upstream (aura pin) | 1.0.0~b21.2-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora13-1 |
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-5 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
@@ -13,7 +13,7 @@
 
 ## Deviations from alarm-aurora, and why
 
-- **Kernel packaging.** Debian's conventions instead of Arch's single in-place package: versioned `linux-image-<release>`/`linux-headers-<release>` with `linux-image-aurora`/`linux-headers-aurora` meta packages, so an upgrade installs the new kernel beside the running one (the Stage 2 updater's DT ABI guard is built for several kernels, as on Fedora). The release is `7.3.0-10-aurora` (`ABINUM` in debian/rules, bumped with each pin; debian/control names it, and the build checks they agree) instead of Arch's `-ARCH` suffix, which only Arch's DTB discovery needed. Image in `/boot/vmlinuz-<release>` (where update-grub looks), device trees in `/usr/lib/modules/<release>/dtb/apple` with `dtb-abi` (the layout the shared updater reads by default). The base configuration comes from the matching ALARM kernel. Debian resolves it with clang-23, Rust 1.99.0 and the kernel's private bindgen, then checks CTXR, Rust and the required desktop options. Maintainer scripts run `/etc/kernel/{preinst,postinst,prerm,postrm}.d`, which drive dracut, update-grub, update-aura and aurora-secboot. Headers carry host tools, so they build only natively (`<!cross>`).
+- **Kernel packaging.** Debian's conventions instead of Arch's single in-place package: versioned `linux-image-<release>`/`linux-headers-<release>` with `linux-image-aurora`/`linux-headers-aurora` meta packages, so an upgrade installs the new kernel beside the running one (the Stage 2 updater's DT ABI guard is built for several kernels, as on Fedora). The release is `7.3.0-10-aurora` (`ABINUM` in debian/rules and the package names in debian/control must agree) instead of Arch's `-ARCH` suffix, which only Arch's DTB discovery needed. Image in `/boot/vmlinuz-<release>` (where update-grub looks), device trees in `/usr/lib/modules/<release>/dtb/apple` with `dtb-abi` (the layout the shared updater reads by default). The base configuration comes from the matching ALARM kernel. Debian resolves it with clang-23, Rust 1.99.0 and the kernel's private bindgen, then checks CTXR, Rust and the required desktop options. Maintainer scripts run `/etc/kernel/{preinst,postinst,prerm,postrm}.d`, which drive dracut, update-grub, update-aura and aurora-secboot. Headers carry host tools, so they build only natively (`<!cross>`).
 - **Stage 2 updater.** alarm-aurora's `bootchain.py` and shared tests, unchanged; `bootchain_debian.py` replaces `bootchain_arch.py` and only drops the `/boot/dtb` link and names `apt remove`. fedora-aurora's bootchain.py has moved on (Stage 2 signing in `apply()`, a T6050 device-tree node fix); the Arch-style `apply()` override is written against alarm-aurora's copy, so Debian follows alarm-aurora's and moves with it. Triggered by `/etc/kernel/postinst.d` and `postrm.d` (`zz-aurora-update-aura`, like Fedora's kernel-install plugin) and by a dpkg trigger on `/usr/lib/aurora-boot` (with legacy `/usr/lib/asahi-boot`, for aura and U-Boot updates). A refusal keeps Stage 2 and does not fail the apt transaction, as alarm-aurora's pacman hook does not. Like Fedora's wrapper, update-aura leaves Stage 2 to the image builder when there is no device tree.
 - **Initrd.** dracut, so the initrd follows fedora-aurora's modules (update-aura's `91kernel-modules-aurora` and `99aurora-firmware`, `98aurora-peripherals`, `91aurora-usb4`, `91aurora-early-kms`, aurora-platform's `97aurora-root`), with alarm-aurora's module lists where they are newer (the T6040 USB2 and DPTX PHYs in early KMS, and a `91aurora-display` module for alarm-aurora's display-chain hook). Packages that change initrd contents activate Debian dracut's `update-initramfs` trigger.
 - **GRUB.** `grub-efi-arm64-bin` and `grub2-common` only: the full `grub-efi-arm64` package reinstalls GRUB on every update, which would replace aurora-platform's hardened core image. The console drop-in recognises Debian's default 5 s menu (no `GRUB_TIMEOUT_STYLE`).
@@ -22,6 +22,14 @@
 - **aurora-platform patch.** The Debian support in aurora-platform (`finalize-image`'s `debian-*` branch, the `initrd.img-*` keymap check) is on its `feat/debian` branch; until the pin includes it, the package carries the runtime part as a patch and `build-image` takes the finalizer from `AURORA_PLATFORM_SOURCE`.
 - **aurora-secboot.** Debian's kernel packages run `/etc/kernel` hooks rather than kernel-install plugins, so the package adds a postinst.d/postrm.d hook calling the same `aurora-secboot hook`. A later initrd rebuild through `update-initramfs` alone does not rebuild the UKI; that needs a dracut hook and is open.
 - **aura / kernel version constraints.** alarm-aurora's `Conflicts: aurora-fido<0.2.0-2` is dropped: no older Debian aurora-fido exists. `aurora-audio` and `avd-fw` are unversioned until their Debian versions settle.
+
+## Linux 7.3.0-17
+
+On Debian testing amd64, the source package for `e5ad5200035c` built and unpacked with `dpkg-source`. The arm64 cross-build stopped before compilation because the container could not create the build root’s mount namespace. On an x86-64 host, arm64 `olddefconfig` and `debian/validate-config.py` passed with LLVM 23, Rust 1.99.0 and host bindgen. The kernel release remains `7.3.0-10-aurora`.
+
+## Aura Stage 2 v1.0.0b21.2
+
+On Debian testing amd64, the source package built and unpacked with Stage 2 at `f05476d78a58`. All three packaged Stage 1 files matched the published v1.0.0b21 hashes. The arm64 cross-build stopped before compilation because the container could not create the build root’s mount namespace.
 
 ## Open
 
