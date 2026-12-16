@@ -3,7 +3,7 @@
 | alarm-aurora | Debian source → binaries | Kind | Version |
 | --- | --- | --- | --- |
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-10 |
-| aura | aura | upstream (aura pin) | 1.0.0~b20-1 |
+| aura | aura | upstream (aura pin) | 1.0.0~b21.2-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora13-1 |
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-5 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
@@ -22,6 +22,10 @@
 - **aurora-platform patch.** The Debian support in aurora-platform (`finalize-image`'s `debian-*` branch, the `initrd.img-*` keymap check) is on its `feat/debian` branch; until the pin includes it, the package carries the runtime part as a patch and `build-image` takes the finalizer from `AURORA_PLATFORM_SOURCE`.
 - **aurora-secboot.** Debian's kernel packages run `/etc/kernel` hooks rather than kernel-install plugins, so the package adds a postinst.d/postrm.d hook calling the same `aurora-secboot hook`. A later initrd rebuild through `update-initramfs` alone does not rebuild the UKI; that needs a dracut hook and is open.
 - **aura / kernel version constraints.** alarm-aurora's `Conflicts: aurora-fido<0.2.0-2` is dropped: no older Debian aurora-fido exists. `aurora-audio` and `avd-fw` are unversioned until their Debian versions settle.
+
+## Aura Stage 2 v1.0.0b21.2
+
+On Debian testing amd64, the source package built and unpacked with Stage 2 at `f05476d78a58`. All three packaged Stage 1 files matched the published v1.0.0b21 hashes. The arm64 cross-build stopped before compilation because the container could not create the build root’s mount namespace.
 
 ## Open
 
