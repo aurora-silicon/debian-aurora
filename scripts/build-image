@@ -447,6 +447,15 @@ bash "$finalizer/images/finalize-image" "$image" "$profile" "$root/out/$profile-
 if grep -q -- ' -> busybox$' "$root/out/$profile-installer/initramfs-inventory.txt"; then
   echo "the initrd contains busybox applets" >&2; exit 1
 fi
+# The display chain and the external DCPs' PHYs and PD controllers
+# (91aurora-early-kms): dracut leaves out a module it cannot find without a
+# word, and a Mac that boots this initrd slowly then has no display at all.
+for module in appledrm mux-apple-display-crossbar i2c-pasemi-platform tps6598x sn201202x \
+  phy-apple-atc phy-apple-t6040-usb2 atc-t6050-dp phy-apple-dptx; do
+  if ! grep -Eq -- "/${module}\.ko(\.(gz|xz|zst))?\$" "$root/out/$profile-installer/initramfs-inventory.txt"; then
+    echo "the initrd lacks $module.ko" >&2; exit 1
+  fi
+done
 # A Stage 1 with the CTXR window chainloads these, on Mach-O Macs.
 if $monitor_free; then
   python3 "$root/scripts/prepare-ctxr-stage2.py" "$root/out/$profile-installer/esp/m1n1"

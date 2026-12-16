@@ -21,10 +21,11 @@ aurora_early_kms() {
         [ -r "$dev/modalias" ] || continue
         read -r alias < "$dev/modalias" || continue
         case "$alias" in
-            *Capple,display-subsystem*|*Capple,dcp*) ;;
-            # The external DCPs' Type-C PHYs and the I2C controllers of
-            # their retimers and PD controllers (see module-setup.sh).
-            *Capple,*atcphy*|*Capple,*-i2cC*|*Capple,i2c) ;;
+            *Capple,*display-subsystem|*Capple,*display-subsystemC*|*Capple,*dcp|*Capple,*dcpC*|*Capple,*dcpext|*Capple,*dcpextC*) ;;
+            # The external DCPs' Type-C/DP PHYs, display crossbars, I2C/SPMI
+            # PD controllers, and USB4/Thunderbolt dock controllers (see
+            # module-setup.sh). fedora-aurora's and alarm-aurora's patterns.
+            *Capple,*atcphy*|*Capple,*-dp-phy|*Capple,*-dp-phyC*|*Capple,*-combo-phy|*Capple,*-combo-phyC*|*Capple,*-dptx-phy|*Capple,*-dptx-phyC*|*Capple,*-display-crossbar|*Capple,*-display-crossbarC*|*Capple,*-i2cC*|*Capple,i2c|*Capple,*spmi|*Capple,*spmiC*|*Capple,*-usb4-acio|*Capple,*-usb4-acioC*|*Capple,*-usb4-nhi|*Capple,*-usb4-nhiC*) ;;
             *) continue ;;
         esac
         set -- "$@" "$(readlink -f "$dev")"
@@ -35,6 +36,7 @@ aurora_early_kms() {
     [ $# -gt 0 ] || return 0
 
     udevadm trigger --action=add "$@"
+    udevadm trigger --action=add --subsystem-match=spmi --subsystem-match=i2c --subsystem-match=typec --subsystem-match=thunderbolt
     udevadm trigger --action=add --subsystem-match=drm
 }
 
