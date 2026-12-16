@@ -319,6 +319,19 @@ jobs:
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: refreshed-metadata
+          path: refreshed
+      # Pages reports success before every cache serves the new site: on
+      # 2026-12-16 the public URL served the previous snapshot well after the
+      # deployment. The run says live only once the public URL, through the
+      # cache and past it, serves the InRelease just signed and its indexes.
+      - name: Wait until the public site serves this deployment
+        run: |
+          set -euo pipefail
+          keyring=$(bash scripts/archive-keyring "$RUNNER_TEMP")
+          python3 scripts/check-repository.py --served refreshed --keyring "$keyring" --wait 2700
 
   # A channel whose given tag or newer releases failed was served from an
   # older release, or not at all. That fails the run, after the deployment.

@@ -227,6 +227,57 @@ class SignedSnapshots(unittest.TestCase):
         self.refused('a channel does not roll back', deploy, {'testing': now, 'stable': before})
         self.refused('unknown channels', deploy, {'testing': now, 'stable': now, 'aurora': now})
 
+    def served_site(self, fresh, stale, flips_after, stale_index_polls=0):
+        """A fake public site: stale's files until flips_after InRelease reads, then fresh's.
+
+        stale_index_polls more polls after the flip still answer the old Packages (a cache
+        that refreshed InRelease first)."""
+        base = f'{signer.PAGES}/testing/dists/aurora/'
+        reads = {'InRelease': 0, 'polls': 0}
+
+        def fetch(url, bust=False):
+            self.assertTrue(url.startswith(base), url)
+            name = url[len(base):]
+            if name == 'InRelease':
+                reads['InRelease'] += 1
+                source = fresh if reads['InRelease'] > flips_after else stale
+            else:
+                reads['polls'] += 1
+                source = stale if reads['polls'] <= stale_index_polls else fresh
+            path = source / 'dists/aurora' / name
+            return path.read_bytes() if path.exists() else None
+        return fetch
+
+    def wait_served(self, fetch, wait=300):
+        site = self.work / 'deployed'
+        shutil.copytree(self.work / 'fresh', site / 'testing', dirs_exist_ok=True)
+        clock = {'now': 0.0}
+
+        def sleep(seconds):
+            clock['now'] += seconds
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = checker.check_served(site, self.keyring, wait=wait, interval=30, fetch=fetch,
+                                          sleep=sleep, clock=lambda: clock['now'])
+        return result, clock['now']
+
+    def test_a_deployment_is_live_only_when_the_public_site_serves_it(self):
+        stale = make_snapshot(self.work / 'stale', when=NOW - datetime.timedelta(days=1), package='old')
+        fresh = make_snapshot(self.work / 'fresh', package='new')
+        # The cache answers the previous snapshot for four reads, then the new one.
+        result, waited = self.wait_served(self.served_site(fresh, stale, flips_after=4))
+        signed = (fresh / 'dists/aurora/InRelease').read_bytes()
+        self.assertEqual(result, {'testing': hashlib.sha256(signed).hexdigest()})
+        self.assertGreater(waited, 0)
+        # An InRelease that is new while the cached Packages is not yet is not live either.
+        result, waited = self.wait_served(self.served_site(fresh, stale, flips_after=0, stale_index_polls=2))
+        self.assertEqual(waited, 60)
+
+    def test_a_deployment_the_public_site_never_serves_fails(self):
+        stale = make_snapshot(self.work / 'stale', when=NOW - datetime.timedelta(days=1), package='old')
+        fresh = make_snapshot(self.work / 'fresh', package='new')
+        self.refused('does not serve this deployment yet', self.wait_served,
+                     self.served_site(fresh, stale, flips_after=10 ** 6), 120)
+
     def test_a_deployment_stops_when_a_left_out_channel_cannot_be_read(self):
         floors = {channel: str(self.work / 'nothing-served') for channel in signer.CHANNELS}
         floors['edge'] = 'https://aurorasilicon.org/debian-aurora/edge/dists/aurora-edge/InRelease'
