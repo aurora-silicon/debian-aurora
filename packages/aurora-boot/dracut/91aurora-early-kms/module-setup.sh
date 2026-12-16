@@ -16,15 +16,18 @@ depends() {
 
 # appledrm registers its DRM device only once every DCP has bound, the
 # external ones included, and an external DCP binds only after its Type-C
-# PHY, which needs the retimer or PD controller on an I2C bus. T6041's Type-C
-# PHY (the external DCPs' dp-phy suppliers) and the HDMI LPDPTX PHY belong
-# here too: when the initramfs takes longer than the deferred probe timeout
-# (the first boot's in-place encryption, a passphrase typed late), every DCP
-# would otherwise give up and the boot would have no display at all.
+# PHY, which needs the retimer or PD controller on an I2C or SPMI bus (the M3
+# and later Macs' SN201202x PD controllers sit on SPMI). T6041's and T6050's
+# Type-C / DP PHYs (the external DCPs' dp-phy suppliers) and the HDMI LPDPTX
+# PHY belong here too: when the initramfs takes longer than the deferred
+# probe timeout (the first boot's in-place encryption, a passphrase typed
+# late), every DCP would otherwise give up and the boot would have no display
+# at all. instmods skips a module it cannot find without a word, so
+# build-image fails an initrd that lacks any of them.
 installkernel() {
     hostonly='' instmods appledrm mux-apple-display-crossbar \
-        i2c-pasemi-platform phy-apple-atc phy-ti-cd2e22 tps6598x \
-        phy-apple-t6040-usb2 phy-apple-dptx
+        i2c-pasemi-platform phy-apple-atc phy-ti-cd2e22 tps6598x sn201202x \
+        phy-apple-t6040-usb2 atc-t6050-dp phy-apple-dptx
 }
 
 install() {
