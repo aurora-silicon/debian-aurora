@@ -3,7 +3,7 @@
 | alarm-aurora | Debian source → binaries | Kind | Version |
 | --- | --- | --- | --- |
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
-| aura | aura | upstream (aura pin) | 1.0.0~b21.2-1 |
+| aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora13-1 |
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-5 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
@@ -30,6 +30,10 @@ On Debian testing amd64, the source package for `e5ad5200035c` built and unpacke
 ## Aura Stage 2 v1.0.0b21.2
 
 On Debian testing amd64, the source package built and unpacked with Stage 2 at `f05476d78a58`. All three packaged Stage 1 files matched the published v1.0.0b21 hashes. The arm64 cross-build stopped before compilation because the container could not create the build root’s mount namespace.
+
+## Aura Stage 2 v1.0.0b21.3 candidate
+
+On Debian testing amd64, `dpkg-source` built and unpacked the source package. `scripts/build-package --cross` stopped at missing `mmdebstrap`, and the container also denied a separate mount namespace check. A direct `dpkg-buildpackage -aarm64 -B -us -uc -j6` cross-build produced `aura_1.0.0~b21.3-1_arm64.deb`. The unpacked package contains Stage 2 `1.0.0b21-g0efe389f`. All three ordinary Stage 1 files match the published v1.0.0b21 checksums. Native package and hardware qualification remain open.
 
 ## Open
 
