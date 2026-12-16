@@ -12,6 +12,7 @@ Rules-Requires-Root: no
 Package: uboot-aurora
 Architecture: arm64
 Depends: aurora-stage2-trial, ${misc:Depends}
+Breaks: linux-image-7.3.0-10-aurora (<< 7.3.0-17)
 Description: U-Boot for Apple Silicon Macs (Aurora)
  Aurora Silicon's common Apple Silicon U-Boot, including the MacBook Neo MTP
  handoff. update-m1n1 combines it with aura and the kernel's device trees into
