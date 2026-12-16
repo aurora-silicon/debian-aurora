@@ -56,10 +56,20 @@ class VendorFirmwareNamesTests(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertEqual(res.stdout.strip(), good)
 
+    def test_uboot_carries_the_source_key_update_aura_orders_by(self):
+        # update-aura's uboot_source() reads -aurora-src.<UTC commit time>-g<commit> from the banner.
+        rules = (ROOT / 'packages/uboot-aurora/debian/rules').read_text()
+        self.assertIn('ORIG := ../$(DEB_SOURCE)_$(DEB_VERSION_UPSTREAM).orig.tar.gz\n', rules)
+        self.assertIn('archive.pax_headers["comment"]', rules)
+        self.assertIn('UMAKE = SOURCE_DATE_EPOCH=$(SOURCE_EPOCH) $(MAKE) O=build-aurora', rules)
+        configure = rules.split('override_dh_auto_configure:\n', 1)[1].split('\n\n', 1)[0]
+        self.assertIn("grep -Eqx '[0-9a-f]{40}'", configure)
+        self.assertLess(configure.index('> .scmversion'), configure.index('apple_m1_defconfig'))
+
     def test_update_aura_packaging_and_trigger(self):
         recipe = json.loads((ROOT / 'packages/update-aura/recipe.json').read_text())
         self.assertEqual(recipe['source'], 'update-aura')
-        self.assertEqual(recipe['version'], '20261023-7')
+        self.assertEqual(recipe['version'], '20261023-8')
         self.assertFalse((ROOT / 'packages/asahi-scripts').exists())
 
         control = (SCRIPTS / 'control').read_text()
