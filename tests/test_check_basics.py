@@ -219,6 +219,21 @@ class CheckBasicsTests(unittest.TestCase):
                           'Acquire::Check-Valid-Until "false";\nAcquire::Retries "5";\n'),
                           "/etc/apt/apt.conf.d/99mmdebstrap turns off apt's Valid-Until check")
 
+    def test_build_time_apt_artifacts_and_policy_rc_fail(self):
+        for path, text in (
+            ('etc/apt/sources.list.d/aurora-build.sources', 'Types: deb\nURIs: http://127.0.0.1:47833\n'),
+            ('etc/apt/keyrings/aurora-build.gpg', b'key'),
+            ('etc/apt/apt.conf.d/99mmdebstrap', 'Acquire::Retries "5";\n'),
+            ('usr/sbin/policy-rc.d', '#!/bin/sh\nexit 101\n'),
+        ):
+            with self.subTest(path=path):
+                self.fresh()
+                self.assert_fails('minimal', lambda root, p=path, t=text: write(root / p, t),
+                                  f'build-time file /{path} was left in the image')
+        self.fresh()
+        self.assert_fails('minimal', lambda root: write(root / 'var/cache/apt/archives/foo_1.0_arm64.deb', b'deb'),
+                          'cached .deb packages were left in /var/cache/apt/archives')
+
     def test_missing_aurora_pin_fails(self):
         self.assert_fails('minimal', lambda root: (root / 'etc/apt/preferences.d/aurora.pref').unlink(),
                           'no apt pin prefers Aurora Silicon packages')
@@ -446,7 +461,12 @@ class CheckBasicsTests(unittest.TestCase):
         self.assert_fails('minimal', lambda root: write(self.base / 'esp/EFI/BOOT/grub.cfg', PREAMBLE),
                           'by UUID on the startup disk')
 
-    @unittest.skipUnless(shutil.which('mkfs.ext4') and shutil.which('debugfs'), 'requires e2fsprogs')
+    def test_empty_grub_cfg_fails(self):
+        self.assert_fails('minimal', lambda root: write(self.base / 'boot/grub/grub.cfg', ''),
+                          '/boot/grub/grub.cfg is empty')
+
+    @unittest.skipUnless(shutil.which('mkfs.ext4') and shutil.which('debugfs') and shutil.which('e2fsck'),
+                         'requires e2fsprogs')
     def test_boot_filesystem_image_is_read_with_debugfs(self):
         # build-image passes the installer's boot.img, not a directory.
         arguments = self.boot()
@@ -462,6 +482,21 @@ class CheckBasicsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, expected, result.stdout)
                 if expected:
                     self.assertIn('/boot/grub/grub.cfg is missing', result.stdout)
+
+    @unittest.skipUnless(shutil.which('mkfs.ext4') and shutil.which('e2fsck'), 'requires e2fsprogs')
+    def test_corrupted_boot_filesystem_image_fails(self):
+        arguments = self.boot()
+        image = self.base / 'boot.img'
+        subprocess.run(['mkfs.ext4', '-q', '-F', '-d', str(self.base / 'boot'), str(image), '8M'], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        data = bytearray(image.read_bytes())
+        # Corrupt the superblock magic so e2fsck -fn fails cleanly.
+        data[1024 + 56:1024 + 58] = b'\x00\x00'
+        image.write_bytes(data)
+        result = self.check('--profile', 'minimal', *arguments[:2], '--boot-image', str(image),
+                            '--boot-uuid', BOOT)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn('failed e2fsck', result.stdout)
 
     # Touch ID: PAM
 

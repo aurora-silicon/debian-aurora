@@ -481,10 +481,12 @@ def boot_reader(args):
         return lambda name: (base / name).read_bytes() if (base / name).is_file() else None
 
     def read(name):
-        # debugfs exits 0 either way; a missing file is reported on stderr.
+        # debugfs exits 0 even on lookup/filesystem errors; stderr has a version banner plus errors.
         result = subprocess.run(['debugfs', '-R', f'cat /{name}', args.boot_image],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if result.returncode != 0 or b'not found' in result.stderr.lower():
+        errors = [line for line in result.stderr.decode(errors='replace').splitlines()
+                  if line.strip() and not line.startswith('debugfs ')]
+        if result.returncode != 0 or errors:
             return None
         return result.stdout
     return read
@@ -499,6 +501,12 @@ def check_boot(args):
     # aurora-platform's harden-grub.py, arch flavour: Debian's GRUB has
     # Arch's layout (/boot/grub, EFI/BOOT/BOOTAA64.EFI).
     esp, uuid = Path(args.esp), args.boot_uuid.lower()
+    if args.boot_image:
+        fsck = subprocess.run(['e2fsck', '-fn', args.boot_image],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if fsck.returncode != 0:
+            summary = next((line.strip() for line in fsck.stdout.splitlines() if line.strip()), f'exit {fsck.returncode}')
+            return f'boot filesystem image failed e2fsck: {summary}'
     read = boot_reader(args)
     core = esp / 'EFI/BOOT/BOOTAA64.EFI'
     if not core.is_file():
@@ -522,6 +530,8 @@ def check_boot(args):
     main = read('grub/grub.cfg')
     if main is None:
         return '/boot/grub/grub.cfg is missing'
+    if not main.strip():
+        return '/boot/grub/grub.cfg is empty'
     if unhinted_searches(main.decode(errors='replace')):
         return f'/boot/grub/grub.cfg has a lookup without a hint: {unhinted_searches(main.decode())[0]}'
     return None
@@ -640,6 +650,16 @@ def check_apt(root):
     for name in files:
         if VALID_UNTIL_OFF.search(root.text(name) or ''):
             return f'{name} turns off apt\'s Valid-Until check'
+    for leftover in ('/etc/apt/sources.list.d/aurora-build.sources',
+                     '/etc/apt/keyrings/aurora-build.gpg',
+                     '/etc/apt/apt.conf.d/99mmdebstrap',
+                     '/usr/sbin/policy-rc.d'):
+        path = root.path(leftover)
+        if path.is_symlink() or path.exists():
+            return f'build-time file {leftover} was left in the image'
+    archives = root.path('/var/cache/apt/archives')
+    if archives.is_dir() and any(archives.glob('*.deb')):
+        return 'cached .deb packages were left in /var/cache/apt/archives'
     return None
 
 
