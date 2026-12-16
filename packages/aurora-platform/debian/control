@@ -31,7 +31,7 @@ Description: GameMode defaults for Apple Silicon
 
 Package: aurora-secboot
 Architecture: all
-Depends: python3, systemd, systemd-ukify, sbsigntool, openssl, ${misc:Depends}
+Depends: python3, systemd, systemd-ukify, systemd-boot-efi, sbsigntool, openssl, ${misc:Depends}
 Description: Signed unified kernel images for the Aurora secure boot path
  Builds, and signs with the owner's key when one exists, a unified kernel image
  for each installed kernel. It does nothing until /etc/aurora/secboot.conf
