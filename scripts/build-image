@@ -57,21 +57,29 @@ size=6G
 [[ $profile == debian-minimal ]] || size=16G
 truncate -s "$size" "$image"
 printf 'label: gpt\nsector-size: 4096\n\nstart=2048,size=131072,type=U\nsize=262144,type=BC13C2FF-59E6-4262-A352-B275FD6F7172\ntype=B921B045-1DF0-41C3-AF44-4C6F280D3FAE\n' | sfdisk --sector-size 4096 "$image"
-loop='' server='' mountroot=$(mktemp -d)
+loop='' server='' mountbase=$(mktemp -d)
+mountroot=$mountbase/root
+verifyroot=$mountbase/verify
 cleanup() {
   local status=$? clean=1
   trap - EXIT
   [[ -z $server ]] || kill "$server" 2>/dev/null || true
-  for path in dev proc sys run boot/efi boot ''; do
-    if mountpoint -q "$mountroot${path:+/$path}"; then umount -R "$mountroot${path:+/$path}" || clean=0; fi
+  for path in "$mountroot/dev" "$mountroot/proc" "$mountroot/sys" "$mountroot/run" \
+    "$mountroot/boot/efi" "$mountroot/boot" "$mountroot" "$verifyroot" "$mountbase"; do
+    if mountpoint -q "$path"; then umount -R "$path" || clean=0; fi
   done
   if (( clean )); then
-    [[ -z $loop ]] || losetup -d "$loop"
-    rmdir "$mountroot"
-  else echo "Image mounts remain at $mountroot" >&2; status=1; fi
+    [[ -z $loop ]] || losetup -d "$loop" 2>/dev/null || true
+    rm -rf "$mountbase"
+  else echo "Image mounts remain at $mountbase" >&2; status=1; fi
   exit "$status"
 }
 trap cleanup EXIT
+# Keep image mounts private so they never propagate into host slave mount
+# namespaces (which would keep superblocks alive across umount and lose writes).
+mount --bind "$mountbase" "$mountbase"
+mount --make-private "$mountbase"
+mkdir -p "$mountroot" "$verifyroot"
 
 # A local repository is served on loopback, so apt reaches it at the same URL
 # outside the image (bootstrap) and inside it (package installation).
@@ -192,11 +200,16 @@ if [[ $channel == edge ]]; then
   mount -o remount,bind,ro "$mountroot/run/aurora-edge-packages"
   packages+=("${edge_packages[@]}")
 fi
+# Prevent package maintainer scripts from starting daemons inside the chroot
+# (which could keep mounts open or leak host-visible state).
+printf '#!/bin/sh\nexit 101\n' > "$mountroot/usr/sbin/policy-rc.d"
+chmod 0755 "$mountroot/usr/sbin/policy-rc.d"
 attempt=1
 until chroot "$mountroot" env DEBIAN_FRONTEND=noninteractive apt-get install -y "$recommends" "${packages[@]}"; do
   (( attempt++ < 3 ))
   sleep 30
 done
+rm -f "$mountroot/usr/sbin/policy-rc.d"
 # Aurora's builds replaced Debian's: the speaker stack, Mesa and the rest.
 for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora update-aura; do
   chroot "$mountroot" dpkg-query -W "$package"
@@ -394,10 +407,22 @@ python3 "$root/scripts/check-basics.py" --profile "$desktop" --root "$mountroot"
 if [[ $channel == edge ]]; then
   python3 "$root/scripts/edge.py" proof "$mountroot" "$profile" "$edge_repository" "$output/edge-image-proof.json"
 fi
+btrfs filesystem sync "$mountroot"
+sync
 for path in dev proc sys run boot/efi boot ''; do
   if mountpoint -q "$mountroot${path:+/$path}"; then umount -R "$mountroot${path:+/$path}"; fi
 done
-losetup -d "$loop"; loop=''
+losetup -d "$loop"
+udevadm settle
+for _ in $(seq 50); do
+  [[ -z $(losetup -j "$image") ]] && break
+  sleep 0.1
+done
+if [[ -n $(losetup -j "$image") ]]; then
+  echo "Loop device for $image failed to detach: $(losetup -j "$image")" >&2
+  exit 1
+fi
+loop=''
 
 # The shared finalizer, from the pinned aurora-platform source (or a local
 # checkout while its Debian support is not in the pin: AURORA_PLATFORM_SOURCE).
@@ -427,9 +452,13 @@ if $monitor_free; then
   python3 "$root/scripts/prepare-ctxr-stage2.py" "$root/out/$profile-installer/esp/m1n1"
 fi
 # GRUB finds /boot by UUID on the startup disk only, in the files the
-# installer writes.
+# installer writes; also verify the sealed root filesystem image itself.
 python3 "$root/scripts/check-basics.py" --profile "$desktop" --esp "$root/out/$profile-installer/esp" \
   --boot-image "$root/out/$profile-installer/boot.img" --boot-uuid "$boot_uuid"
+btrfs check --readonly "$root/out/$profile-installer/root.img"
+mount -o ro,loop,subvol=root "$root/out/$profile-installer/root.img" "$verifyroot"
+python3 "$root/scripts/check-basics.py" --profile "$desktop" --root "$verifyroot"
+umount "$verifyroot"
 if [[ $channel == edge ]]; then
   cp "$output/edge-image-proof.json" "$root/out/$profile-installer/edge-image-proof.json"
 fi
