@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-9",
+  "version": "0.1.13-10",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Aurora's shared first boot (root encryption and owner setup), power budget, GameMode defaults and secure-boot tooling, with Debian initrd/finalizer support from aurora-platform#37 and Debian's kernel hooks.\nRevision 5 advances the aurora-platform pin to b8d92906483a (bringing in aurora-platform#39 boot ordering for power services alongside alarm-aurora) and enables aurora-power-modes.service in both 90-aurora-power-budget.preset and dh_installsystemd.",
+  "changes": "Aurora's shared first boot (root encryption and owner setup), power budget, GameMode defaults and secure-boot tooling, with Debian initrd/finalizer support from aurora-platform#37 and Debian's kernel hooks.\nRevision 5 advances the aurora-platform pin to b8d92906483a (bringing in aurora-platform#39 boot ordering for power services alongside alarm-aurora) and enables aurora-power-modes.service in both 90-aurora-power-budget.preset and dh_installsystemd.\nRevision 10 carries aurora-platform#107 as debian/patches: aurora-initrd-root no longer hangs the initrd silently when Stage 1 does not hand over the EFI system partition; an installed root boots and a fresh image stops with a console message. Drop the patch at the next pin past its merge.",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
