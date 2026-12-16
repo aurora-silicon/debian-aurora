@@ -29,6 +29,8 @@ override_dh_auto_configure:
 	python3 debian/validate-qualification.py --build-only debian/build-qualification.json $(COMMIT)
 
 override_dh_auto_build:
+	# The source archive lacks git distances and VERSION stays at the base beta.
+	# Keep the packaged point release in the ESP Stage 2 label for upgrade ordering.
 	# Vendor the canonical published Stage 1 binaries verbatim so packaged digests
 	# match the signed release manifest and SEP attestation (coih); keep building
 	# the secure-flavour Stage 1, ESP Stage 2, and Stage 1 tools from source.
@@ -43,7 +45,7 @@ override_dh_auto_build:
 	  $(AURA_MAKE) SECBOOT=audit SECBOOT_FLAVOUR=secure SECBOOT_PUBKEY=$(CURDIR)/$(STAGE1)/nobody.pub && \
 	  install -Dm644 build/aura.bin $(CURDIR)/$(STAGE1)/aura-secure-raw.bin && \
 	  install -Dm644 build/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-secure-boot.macho); \
-	export AURA_VERSION_TAG="$$(cat VERSION)-g$$(echo $(COMMIT) | cut -c1-8)"; \
+	export AURA_VERSION_TAG="$(subst ~,,$(DEB_VERSION_UPSTREAM))-g$$(echo $(COMMIT) | cut -c1-8)"; \
 	$(MAKE) clean; \
 	$(AURA_MAKE) ESP_STAGE2=1
 
