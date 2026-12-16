@@ -2,6 +2,7 @@
 import datetime
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -100,6 +101,25 @@ class ReuseTests(unittest.TestCase):
                                  ('a' * 64, 'pool/main/linux-image_7.3.0-17_arm64.deb')})
         with self.assertRaisesRegex(SystemExit, 'does not match the signed Release'):
             reuse.served_packages(release, {'main/binary-arm64/Packages': index + b'x'}.get)
+
+    def test_every_sources_json_key_a_recipe_reads_is_its_pin(self):
+        packages = self.packages / 'tree' / 'packages'
+        for directory, upstream in (('linux-aurora', {'pin': 'kernel-aurora'}), ('fex-emu', {'git': 'fex-emu'}),
+                                    ('lsp-plugins', {'url': 'https://example.org/a.tar.gz', 'sha256': 'a' * 64}),
+                                    ('aurora-logos', None)):
+            (packages / directory).mkdir(parents=True)
+            recipe = {'source': directory, **({'upstream': upstream} if upstream else {})}
+            (packages / directory / 'recipe.json').write_text(json.dumps(recipe))
+        self.assertEqual(reuse.recipes(self.packages / 'tree'), {
+            'linux-aurora': ('linux-aurora', 'kernel-aurora'), 'fex-emu': ('fex-emu', 'fex-emu'),
+            'lsp-plugins': ('lsp-plugins', None), 'aurora-logos': ('aurora-logos', None)})
+
+    def test_the_real_recipes_name_every_git_pin(self):
+        known = reuse.recipes()
+        for path in (ROOT / 'packages').glob('*/recipe.json'):
+            recipe = json.loads(path.read_text())
+            key = (recipe.get('upstream') or {}).get('git') or (recipe.get('upstream') or {}).get('pin')
+            self.assertEqual(known[recipe['source']][1], key, path)
 
     def test_recipe_unchanged_compares_the_tree_and_the_pin(self):
         head = reuse.git('rev-parse', 'HEAD').stdout.strip()

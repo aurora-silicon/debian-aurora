@@ -101,12 +101,19 @@ def git(*args):
     return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True)
 
 
-def recipes():
-    """{Debian source name: (recipe directory, sources.json pin or None)} at HEAD."""
+def recipes(root=ROOT):
+    """{Debian source name: (recipe directory, sources.json key or None)} at HEAD.
+
+    recipe.py reads sources.json under upstream 'pin' (an archive) or 'git' (a
+    checkout); the whole record counts, extra sources included."""
     found = {}
-    for path in sorted((ROOT / 'packages').glob('*/recipe.json')):
+    for path in sorted((root / 'packages').glob('*/recipe.json')):
         recipe = json.loads(path.read_text())
-        found[recipe['source']] = (path.parent.name, (recipe.get('upstream') or {}).get('pin'))
+        upstream = recipe.get('upstream') or {}
+        keys = {upstream[key] for key in ('pin', 'git') if key in upstream}
+        if len(keys) > 1:
+            raise SystemExit(f'{path}: more than one sources.json key')
+        found[recipe['source']] = (path.parent.name, next(iter(keys), None))
     return found
 
 
