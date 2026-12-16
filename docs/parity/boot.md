@@ -31,9 +31,14 @@ On Debian testing amd64, the source package for `e5ad5200035c` built and unpacke
 
 On Debian testing amd64, the source package built and unpacked with Stage 2 at `f05476d78a58`. All three packaged Stage 1 files matched the published v1.0.0b21 hashes. The arm64 cross-build stopped before compilation because the container could not create the build root’s mount namespace.
 
-## Aura Stage 2 v1.0.0b21.3 candidate
+## Aura Stage 2 v1.0.0b21.3
 
-On Debian testing amd64, `dpkg-source` built and unpacked the source package. `scripts/build-package --cross` stopped at missing `mmdebstrap`, and the container also denied a separate mount namespace check. A direct `dpkg-buildpackage -aarm64 -B -us -uc -j6` cross-build produced `aura_1.0.0~b21.3-1_arm64.deb`. The unpacked package contains Stage 2 `1.0.0b21.3-g0efe389f`. The point release comes from the Debian upstream version so the updater can order this build after `1.0.0b21-gf05476d7` without Git history. All three ordinary Stage 1 files match the published v1.0.0b21 checksums. Native package and hardware qualification remain open.
+The Debian arm64 cross-build from the [v1.0.0b21.3 tag](https://github.com/aurora-silicon/aura/releases/tag/v1.0.0b21.3)
+produced `aura_1.0.0~b21.3-1_arm64.deb`. Its ESP Stage 2 reports
+`1.0.0b21.3-ga50b4a4c`. The point release comes from the Debian upstream
+version so the updater can order it after b21.2 without Git history.
+All three ordinary Stage 1 files match the published v1.0.0b21 checksums.
+The cross-build does not qualify the package for hardware deployment.
 
 If `update-aura` reports an already armed b21.2 trial, reboot once and check
 `journalctl -b -u aurora-stage2-commit` for a successful commit. With b21.3
