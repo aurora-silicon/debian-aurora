@@ -132,6 +132,10 @@ jobs:
           path: cache/sources
           key: deb-sources-v1-${{ steps.source.outputs.key }}
       - name: Build natively in a Debian testing container
+        # Longest observed build step: 101 min (firefox, run 49793579255). A build
+        # that hangs after sbuild starts (run 49731004593 sat 6 h) fails here, not
+        # at the 360 min job limit, and still uploads its logs.
+        timeout-minutes: 180
         env:
           PACKAGE: ${{ matrix.package.name }}
           CROSS: ${{ matrix.package.runner == 'ubuntu-24.04' && '--cross' || '' }}
