@@ -3,7 +3,7 @@
 | alarm-aurora | Debian source → binaries | Kind | Version |
 | --- | --- | --- | --- |
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
-| aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
+| aura | aura | upstream (aura pin) | 1.0.0~b22.1-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora13-1 |
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-5 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
