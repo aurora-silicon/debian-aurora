@@ -5,7 +5,7 @@
   "upstream": {
     "pin": "uboot-aurora"
   },
-  "changes": "Update U-Boot to 1f43cd77e1c9 for retained ASC4 keyboard input and USB preboot fallback. Exclude the older kernel package without live MTP mapping support on DART v2.4 (linux#6264).",
+  "changes": "Update U-Boot to 2b7cca5bb0c8 for retained ASC4 keyboard input and USB preboot fallback. Exclude the older kernel package without live MTP mapping support on DART v2.4 (linux#6264).",
   "alarm": [
     "uboot-aurora"
   ]
