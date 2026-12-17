@@ -87,16 +87,19 @@ def build_candidate_packages(kernel_version: str, kernel_control_text: str, aura
             entry['Provides'] = stanza['Provides']
         stanzas.append(format_stanza(entry))
 
-    for pkg, ver, deps in (
-        ('aura', aura_version, ''),
-        ('uboot-aurora', uboot_version, ''),
+    uboot_control = (ROOT / 'packages/uboot-aurora/debian/control').read_text()
+    uboot = next(s for s in parse_control_stanzas(uboot_control) if s.get('Package') == 'uboot-aurora')
+    for pkg, ver, control in (
+        ('aura', aura_version, {}),
+        ('uboot-aurora', uboot_version, uboot),
     ):
         stanzas.append(format_stanza({
             'Package': pkg,
             'Version': ver,
             'Architecture': 'arm64',
             'Maintainer': 'Aurora Silicon <noreply@aurorasilicon.org>',
-            'Depends': deps,
+            'Depends': expand_depends(control.get('Depends', ''), ver),
+            'Breaks': control.get('Breaks', ''),
             'Filename': f'pool/main/{pkg}_{ver}_arm64.deb',
             'Size': '1024',
             'SHA256': '0' * 64,
@@ -224,6 +227,14 @@ class KernelAptUpgradeTests(unittest.TestCase):
         self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
         self.assertEqual(upgraded.get(f'linux-image-{BASELINE_KERNEL_RELEASE}'), self.kernel_version, out)
         self.assertNotIn('linux-headers-aurora', upgraded, out)
+
+    def test_upgrade_holds_uboot_until_the_kernel_can_adopt_live_mtp(self):
+        status = build_installed_status(include_headers=False)
+        packages = build_candidate_packages('7.3.0-15', self.kernel_control, self.aura_version, self.uboot_version)
+        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
+        self.assertIn('uboot-aurora', kept_back, out)
+        self.assertNotIn('uboot-aurora', upgraded, out)
+        self.assertEqual(removed, [], out)
 
     def test_rules_abinum_matches_control_and_baseline(self):
         rules = (ROOT / 'packages/linux-aurora/debian/rules').read_text()
