@@ -2,7 +2,8 @@
 PKG = debian/aurora-sep
 UNITDIR = $(PKG)/usr/lib/systemd/system
 UNITS = aurora-sep.service aurora-sep-ready.service aurora-sep.timer \
-	aurora-sep-greeter-fingerprint.service aurora-touchid-setup.service
+	aurora-sep-greeter-fingerprint.service aurora-touchid-setup.service \
+	aurora-sep-identity-mirror.service
 
 %:
 	dh $@
@@ -11,6 +12,7 @@ override_dh_auto_install:
 	install -Dm755 load-driver $(PKG)/usr/libexec/aurora-sep-load
 	install -Dm755 aurora-sep-ready $(PKG)/usr/libexec/aurora-sep-ready
 	install -Dm755 aurora-sep-greeter-fingerprint $(PKG)/usr/libexec/aurora-sep-greeter-fingerprint
+	install -Dm755 aurora-sep-identity-mirror $(PKG)/usr/libexec/aurora-sep-identity-mirror
 	install -Dm755 sensor-present $(PKG)/usr/libexec/aurora-sep-sensor-present
 	install -Dm755 aurora-sep $(PKG)/usr/bin/aurora-sep
 	install -Dm755 aurora-touchid-setup $(PKG)/usr/sbin/aurora-touchid-setup
