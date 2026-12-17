@@ -221,6 +221,29 @@ class Mirror(unittest.TestCase):
                     self.m.kernel_u64(value)
                 self.assertNotIn(HI[2:-1], ''.join(traceback.format_exception(caught.exception)))
 
+    def test_rust_module_literals(self):
+        self.diag('explicit')
+        self.modprobe = 'options apple-sep os-uuid_hi="0b101" os_uuid-lo=0O17\n'
+        self.assertEqual(self.m.main(), 0)
+        self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-00000000000f\n')
+        for text, n in (('0B11', 3), ('0o12', 10), ('+010', 10), ('0Xff', 255),
+                        ('-0', 0), ('0b' + '1' * 64, 2**64 - 1)):
+            self.assertEqual(self.m.kernel_u64(text), n)
+
+    def test_invalid_literal_preserves_mirror(self):
+        self.diag('explicit')
+        self.file.parent.mkdir()
+        self.file.write_bytes(b'unchanged')
+        for text in ('0b111112', '0o888', '1_123', '-987', '08', '0b' + '1' * 65,
+                     '++12', '١٢٣', '" 11"', '0x', '+0x13'):
+            with self.subTest(text=text):
+                self.modprobe = f'options apple_sep os_uuid_hi={text}\n'
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(self.m.main(), 1)
+                self.assertEqual(self.file.read_bytes(), b'unchanged')
+                self.assertNotIn(text, err.getvalue())
+
     def test_kernel_u64(self):
         self.assertEqual(self.m.kernel_u64('0x10'), 16)
         self.assertEqual(self.m.kernel_u64('010'), 8)

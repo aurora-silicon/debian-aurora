@@ -66,22 +66,26 @@ def source():
 
 
 def kernel_u64(text):
-    """A u64 module parameter as the kernel parses it (kstrtoull, base 0)."""
-    t = text.strip().lower()
-    if t.startswith('+'):
-        t = t[1:]
-    if t.startswith('0x'):
-        base = 16
-    elif len(t) > 1 and t.startswith('0'):
-        base = 8
+    """Match apple_sep's Rust ParseInt for u64 (rust/kernel/str/parse_int.rs)."""
+    # A minus is removed before strip_radix. For u64 only negative zero fits.
+    negative = text.startswith('-')
+    digits = text.removeprefix('-')
+    base = {'0x': 16, '0o': 8, '0b': 2}.get(digits[:2].lower())
+    if base:
+        digits = digits[2:]
     else:
-        base = 10
-    # The value is half of the identity: keep it out of the message.
+        base = 8 if digits.startswith('0') else 10
+    # Rust accepts a plus on the digits. Python int also accepts whitespace,
+    # non-ASCII digits and separators, which the driver does not.
+    digits = digits.removeprefix('+')
+    valid = '0123456789abcdef'[:base]
+    if not digits or any(c not in valid for c in digits.lower()):
+        raise ValueError('not a u64')
     try:
-        value = int(t, base)
+        value = int(digits, base)
     except ValueError:
         raise ValueError('not a u64') from None
-    if value < 0 or value >> 64:
+    if value >> 64 or (negative and value):
         raise ValueError('not a u64')
     return value
 
