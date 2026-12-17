@@ -5,7 +5,16 @@
     "version": "7.3.0",
     "source_url": "https://codeload.github.com/aurora-silicon/linux/tar.gz/e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
     "archive_root": "linux-e5ad5200035c3c17ee2f90e7a7be6af5b41b91c0",
-    "sha256": "c56109ebe2083cd64f09cc9bdb62098e6754cc2bbabb2b1059b0aa2a48748fd1"
+    "sha256": "c56109ebe2083cd64f09cc9bdb62098e6754cc2bbabb2b1059b0aa2a48748fd1",
+    "extra_sources": {
+      "apfs": {
+        "repository": "https://github.com/aurora-silicon/apfs",
+        "commit": "0980efb318d140ba7904ba72ae38c1d6a6d9f1e9",
+        "source_url": "https://codeload.github.com/aurora-silicon/apfs/tar.gz/0980efb318d140ba7904ba72ae38c1d6a6d9f1e9",
+        "archive_root": "apfs-0980efb318d140ba7904ba72ae38c1d6a6d9f1e9",
+        "sha256": "61b629065ab12a860abed08eeec4498f76b1bad5558d141a977c905532e43558"
+      }
+    }
   },
   "aura": {
     "repository": "https://github.com/aurora-silicon/aura",

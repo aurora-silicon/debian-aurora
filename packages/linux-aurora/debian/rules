@@ -67,6 +67,11 @@ override_dh_auto_configure:
 
 override_dh_auto_build:
 	$(KMAKE) Image modules dtbs
+	# apfs (the pin's apfs component): kmod/Makefile builds the Rust engine with
+	# cargo (crates from its Cargo.lock, core and alloc from rust-src), then
+	# links it with the C glue against this tree.
+	env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS $(MAKE) -C apfs/kmod -j$(JOBS) LLVM=-23 KDIR=$(O) \
+	  LOCALVERSION= BINDGEN=$(CURDIR)/debian/bindgen-kernel.py modules
 	# The launcher includes this tree's prctl.h, so its numbers match the kernel.
 	$(MAKE) -C tools/aurora-userpages CC=$(DEB_HOST_GNU_TYPE)-gcc CFLAGS="$(CFLAGS)" CPPFLAGS="$(CPPFLAGS)" \
 	  LDFLAGS="$(LDFLAGS) -Wl,-z,max-page-size=65536"
@@ -82,6 +87,11 @@ override_dh_auto_install:
 	install -Dm644 $(O)/.config $(IMAGE)/boot/config-$(RELEASE)
 	install -Dm644 $(O)/System.map $(IMAGE)/boot/System.map-$(RELEASE)
 	$(KMAKE) INSTALL_MOD_PATH=$(CURDIR)/$(IMAGE)/usr INSTALL_MOD_STRIP=1 modules_install
+	# Installed with the kernel's modules, so modules_install signs it with
+	# this build's key, as the lockdown requires.
+	$(KMAKE) M=$(CURDIR)/apfs/kmod INSTALL_MOD_PATH=$(CURDIR)/$(IMAGE)/usr INSTALL_MOD_DIR=extra \
+	  INSTALL_MOD_STRIP=1 modules_install
+	tail -c 28 $(IMAGE)/usr/lib/modules/$(RELEASE)/extra/apfs.ko | grep -q '~Module signature appended~'
 	install -Dm644 -t $(IMAGE)/usr/lib/modules/$(RELEASE)/dtb/apple $(O)/arch/arm64/boot/dts/apple/*.dtb
 	install -Dm644 debian/dtb-abi $(IMAGE)/usr/lib/modules/$(RELEASE)/dtb-abi
 	rm -f $(IMAGE)/usr/lib/modules/$(RELEASE)/build $(IMAGE)/usr/lib/modules/$(RELEASE)/source
