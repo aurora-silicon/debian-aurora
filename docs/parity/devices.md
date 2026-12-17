@@ -6,7 +6,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| aurora-sep | aurora-sep | aurora-sep (all) | native | 1.28 | built |
+| aurora-sep | aurora-sep | aurora-sep (all) | native | 1.31 | built |
 | aurora-sep-luks | aurora-sep-luks | aurora-sep-luks | upstream | 0.3.0-1 | built |
 | aurora-sep-sk | aurora-sep-sk | aurora-sep-sk | upstream | 0.1.0-1 | built |
 | aurora-fido | aurora-fido | aurora-fido | upstream | 0.2.0-2 | built |
@@ -104,7 +104,9 @@ Start and restart behaviour:
 
 ## Packages
 
-### aurora-sep (native, 1.28)
+### aurora-sep (native, 1.31)
+
+The architecture-independent package built with `dpkg-buildpackage -A` on Debian testing. The installed mirror helper matched the source byte for byte. Its offline tests cover Rust binary and octal parameters and preservation of the existing mirror on a parse error.
 
 - **Why native.** alarm-aurora's recipe has no archive: its sources are files from tools/aurora-sep in aurora-silicon/linux (provenance.json) plus alarm's adaptations. The Debian recipe directory holds the same files.
 - **Install paths.** Units, scripts and drop-ins go where alarm puts them: /usr/libexec, the fprintd.service.d drop-ins, `05-aurora-sep.conf` in logind.conf.d, `20-aurora-suspend.conf` in sleep.conf.d, the suspend unit drop-ins, `/etc/xdg/powerdevilrc` (conffile) and modprobe.d.

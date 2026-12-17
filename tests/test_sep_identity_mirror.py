@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 import traceback
 import types
@@ -60,7 +61,8 @@ class Mirror(unittest.TestCase):
     # subprocess.run stand-in for modprobe -c and lsblk
     def fake_run(self, argv, **kwargs):
         if argv[0] == 'modprobe':
-            return subprocess.CompletedProcess(argv, 0, self.modprobe, '')
+            out = self.modprobe.encode() if isinstance(self.modprobe, str) else self.modprobe
+            return subprocess.CompletedProcess(argv, 0, out, b'')
         if argv[0] == 'lsblk':
             disk = {'path': '/dev/nvme0n1', 'pkname': None, 'partuuid': None, 'rm': False,
                     'hotplug': False, 'tran': self.tran, 'mountpoints': [None],
@@ -173,6 +175,42 @@ class Mirror(unittest.TestCase):
                 self.assertEqual(self.m.main(), 0)
                 self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-000000000007\n')
 
+    def test_module_name_boundary(self):
+        # show_config() separates the module and options with ASCII space.
+        self.diag('explicit')
+        for byte in (b'\v', b'\f', b'\r', b'\xa0', b'\xc2\xa0'):
+            with self.subTest(byte=byte):
+                self.modprobe = (b'options apple_sep' + byte + b'other os_uuid_hi=5\n'
+                                 b'options apple-sep os_uuid_lo=7\n')
+                self.assertEqual(self.m.main(), 0)
+                self.assertEqual(self.file.read_bytes(), b'00000000-0000-0000-0000-000000000007\n')
+
+    def test_raw_nbsp_in_options(self):
+        self.diag('explicit')
+        # The kernel scans bytes, so 0xa0 also terminates a different
+        # option when the preceding byte forms a valid UTF-8 sequence.
+        for separator in (b'\xa0', b' label=x\xc2\xa0', b' label=x\xe2\x80\xa0'):
+            with self.subTest(separator=separator):
+                self.modprobe = b'options apple_sep os_uuid_hi=5' + separator + b'os_uuid_lo=7\n'
+                self.assertEqual(self.m.main(), 0)
+                self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-000000000007\n')
+
+    def test_carriage_return_survives_subprocess(self):
+        # A real child process catches universal newline conversion that
+        # returning a canned CompletedProcess cannot exercise.
+        self.diag('explicit')
+        record = b'options apple_sep os_uuid_hi=5\ros_uuid_lo=7\n'
+
+        def run(argv, **kwargs):
+            if argv == ['modprobe', '-c']:
+                emit = f'import sys; sys.stdout.buffer.write({record!r})'
+                return subprocess.run([sys.executable, '-c', emit], **kwargs)
+            return self.fake_run(argv, **kwargs)
+
+        self.m.subprocess = types.SimpleNamespace(run=run)
+        self.assertEqual(self.m.main(), 0)
+        self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-000000000007\n')
+
     def test_quoted_values_on_cmdline(self):
         # The kernel drops the double quotes around a value. modprobe -c
         # lists the command line's module options as kmod reads them, with
@@ -220,6 +258,29 @@ class Mirror(unittest.TestCase):
                 with self.assertRaises(ValueError) as caught:
                     self.m.kernel_u64(value)
                 self.assertNotIn(HI[2:-1], ''.join(traceback.format_exception(caught.exception)))
+
+    def test_rust_module_literals(self):
+        self.diag('explicit')
+        self.modprobe = 'options apple-sep os-uuid_hi="0b101" os_uuid-lo=0O17\n'
+        self.assertEqual(self.m.main(), 0)
+        self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-00000000000f\n')
+        for text, n in (('0B11', 3), ('0o12', 10), ('+010', 10), ('0Xff', 255),
+                        ('-0', 0), ('0b' + '1' * 64, 2**64 - 1)):
+            self.assertEqual(self.m.kernel_u64(text), n)
+
+    def test_invalid_literal_preserves_mirror(self):
+        self.diag('explicit')
+        self.file.parent.mkdir()
+        self.file.write_bytes(b'unchanged')
+        for text in ('0b111112', '0o888', '1_123', '-987', '08', '0b' + '1' * 65,
+                     '++12', '١٢٣', '" 11"', '0x', '+0x13'):
+            with self.subTest(text=text):
+                self.modprobe = f'options apple_sep os_uuid_hi={text}\n'
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(self.m.main(), 1)
+                self.assertEqual(self.file.read_bytes(), b'unchanged')
+                self.assertNotIn(text, err.getvalue())
 
     def test_kernel_u64(self):
         self.assertEqual(self.m.kernel_u64('0x10'), 16)

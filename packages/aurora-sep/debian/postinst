@@ -3,7 +3,26 @@ set -e
 
 #DEBHELPER#
 
-# Load the drop-ins for fprintd and the suspend units; nothing is started.
+# Load the drop-ins for fprintd and the suspend units. If the driver
+# already attached, refresh the ESP before Stage 2 uses it on reboot.
+# deb-systemd-invoke skips inactive static units. Start only the mirror,
+# never the loader (the enclave takes one attach per boot).
 if [ "$1" = configure ] && [ -z "$DPKG_ROOT" ] && [ -d /run/systemd/system ]; then
+	for diag in /sys/bus/platform/devices/*.sep/diag/os_identity; do
+		[ -f "$diag" ] || continue
+		systemctl --system daemon-reload
+		unit=aurora-sep-identity-mirror.service
+		if [ -x /usr/sbin/policy-rc.d ]; then
+			policy=0
+			/usr/sbin/policy-rc.d "$unit" start || policy=$?
+			case "$policy" in
+				0|104) ;;
+				101) exit 0 ;;
+				*) exit "$policy" ;;
+			esac
+		fi
+		systemctl --system start "$unit"
+		exit 0
+	done
 	systemctl --system daemon-reload >/dev/null || true
 fi

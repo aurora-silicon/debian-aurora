@@ -37,8 +37,9 @@ DT_ESP = ('chosen/aurora,efi-system-partition',
 ESP_MOUNTS = ('/boot/efi', '/boot')
 EXTERNAL_TRAN = ('usb', 'mmc', 'sbp')
 KEYS = ('os_uuid_hi', 'os_uuid_lo')
-# isspace() in the kernel's parameter parser
-SPACE = ' \t\n\v\f\r'
+# lib/ctype.c includes byte 0xa0 in isspace(). ASCII with surrogateescape
+# preserves that byte as U+DCA0 even when it is part of a UTF-8 sequence.
+SPACE = ' \t\n\v\f\r\udca0'
 WAIT = 60
 
 
@@ -66,22 +67,26 @@ def source():
 
 
 def kernel_u64(text):
-    """A u64 module parameter as the kernel parses it (kstrtoull, base 0)."""
-    t = text.strip().lower()
-    if t.startswith('+'):
-        t = t[1:]
-    if t.startswith('0x'):
-        base = 16
-    elif len(t) > 1 and t.startswith('0'):
-        base = 8
+    """Match apple_sep's Rust ParseInt for u64 (rust/kernel/str/parse_int.rs)."""
+    # A minus is removed before strip_radix. For u64 only negative zero fits.
+    negative = text.startswith('-')
+    digits = text.removeprefix('-')
+    base = {'0x': 16, '0o': 8, '0b': 2}.get(digits[:2].lower())
+    if base:
+        digits = digits[2:]
     else:
-        base = 10
-    # The value is half of the identity: keep it out of the message.
+        base = 8 if digits.startswith('0') else 10
+    # Rust accepts a plus on the digits. Python int also accepts whitespace,
+    # non-ASCII digits and separators, which the driver does not.
+    digits = digits.removeprefix('+')
+    valid = '0123456789abcdef'[:base]
+    if not digits or any(c not in valid for c in digits.lower()):
+        raise ValueError('not a u64')
     try:
-        value = int(t, base)
+        value = int(digits, base)
     except ValueError:
         raise ValueError('not a u64') from None
-    if value < 0 or value >> 64:
+    if value >> 64 or (negative and value):
         raise ValueError('not a u64')
     return value
 
@@ -132,19 +137,19 @@ def parameters():
     the kernel command line, the latter as kmod reads them.
     """
     found = {k: set() for k in KEYS}
-    done = subprocess.run(['modprobe', '-c'], capture_output=True, text=True)
+    done = subprocess.run(['modprobe', '-c'], capture_output=True)
     if done.returncode:
         raise ValueError('modprobe -c failed')
     opts = []
-    # Split records only on LF: Python's splitlines() also splits on \v and \f,
-    # which modprobe -c preserves inside an options line.
-    for line in done.stdout.split('\n'):
-        # Split off the module name first: another module's options are
-        # never parsed.
-        fields = line.split(maxsplit=2)
-        if len(fields) < 3 or fields[0] != 'options' or fields[1].replace('-', '_') != 'apple_sep':
+    # Only LF separates records. Text mode translates CR to LF, and
+    # splitlines() also splits at VT and FF within a module's options.
+    for record in done.stdout.split(b'\n'):
+        # modprobe -c uses literal spaces around the module name. Only
+        # the option string follows the kernel's broader whitespace rules.
+        fields = record.split(b' ', 2)
+        if len(fields) != 3 or fields[0] != b'options' or fields[1] not in (b'apple_sep', b'apple-sep'):
             continue
-        opts.append(fields[2])
+        opts.append(fields[2].decode('ascii', errors='surrogateescape'))
     # kmod_module_get_options() joins all matching options lines with a single
     # space before passing the string once to finit_module() / parse_args().
     for name, value in kernel_args(' '.join(opts)):
