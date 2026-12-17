@@ -274,6 +274,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          # reuse-served-debs.py compares recipes with the served snapshot's commit.
+          fetch-depth: 0
       - name: Select the artifacts of the planned package builds
         id: packages
         env:
@@ -288,6 +290,19 @@ jobs:
         env:
           PACKAGE_PRODUCERS: ${{ steps.packages.outputs.producers }}
         run: python3 scripts/deb_provenance.py verify unsigned candidate
+      # Every run rebuilds every recipe, and the builds are not reproducible.
+      # Serve the file Testing already serves for a version whose recipe has
+      # not changed, so the deployment check does not refuse a rebuild.
+      - name: Keep the served .deb of each unchanged recipe
+        if: inputs.channel != 'edge'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          keyring=$(bash scripts/archive-keyring "$RUNNER_TEMP")
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 scripts/reuse-served-debs.py --packages candidate --channel testing --keyring "$keyring" \
+            --releases "$RUNNER_TEMP/releases.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Bind the attested DEBs to the selected Linux and Mesa sources
         if: inputs.channel == 'edge'
         env:
