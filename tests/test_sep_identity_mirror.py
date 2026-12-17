@@ -163,6 +163,16 @@ class Mirror(unittest.TestCase):
         self.assertEqual(self.m.main(), 0)
         self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-000000000000\n')
 
+    def test_vertical_tab_and_form_feed_stay_in_record(self):
+        # modprobe -c preserves \v (0x0b) and \f (0x0c) inside an options line;
+        # splitting records on LF keeps parameters after them intact.
+        self.diag('explicit')
+        for sep in ('\x0b', '\x0c'):
+            with self.subTest(sep=repr(sep)):
+                self.modprobe = f"options foo label=it's\noptions apple_sep os_uuid_hi=5{sep}os_uuid_lo=7\n"
+                self.assertEqual(self.m.main(), 0)
+                self.assertEqual(self.file.read_bytes(), b'00000000-0000-0005-0000-000000000007\n')
+
     def test_quoted_values_on_cmdline(self):
         # The kernel drops the double quotes around a value. modprobe -c
         # lists the command line's module options as kmod reads them, with

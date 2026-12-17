@@ -136,7 +136,9 @@ def parameters():
     if done.returncode:
         raise ValueError('modprobe -c failed')
     opts = []
-    for line in done.stdout.splitlines():
+    # Split records only on LF: Python's splitlines() also splits on \v and \f,
+    # which modprobe -c preserves inside an options line.
+    for line in done.stdout.split('\n'):
         # Split off the module name first: another module's options are
         # never parsed.
         fields = line.split(maxsplit=2)
