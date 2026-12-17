@@ -1,12 +1,12 @@
 {
   "source": "aurora-flatpak-gl",
-  "version": "27.0.0~devel.202612170351.26d1e3a6869-1",
+  "version": "27.0.0~devel.202612170409.e26a82586e1-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora"
   },
   "network": true,
-  "changes": "Update Mesa to 26d1e3a6869, rtb-1 with aurora-silicon/mesa#2930: Borealis sizes a multisample render pass without attachments from its draws, so D3D12 titles under vkd3d-proton no longer lose the device on such passes.\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
+  "changes": "Update Mesa to e26a82586e1, rtb-1 with aurora-silicon/mesa#2930 and #2934: Borealis sizes a multisample render pass without attachments from its draws, so D3D12 titles under vkd3d-proton no longer lose the device on such passes, and pipeline creation no longer hangs on shaders with an unrolled do-while loop.\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
   "alarm": [
     "aurora-flatpak-gl"
   ],
