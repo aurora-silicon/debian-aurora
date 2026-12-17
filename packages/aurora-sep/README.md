@@ -166,7 +166,10 @@ give the enclave `/chosen/apfs-preboot-uuid` instead, and the enclave would
 refuse the enrolled fingerprints.
 
 `aurora-sep-identity-mirror.service` runs after `aurora-sep.service` and
-follows the driver's `diag/os_identity`:
+follows the driver's `diag/os_identity`. On a live install or upgrade with
+the driver already attached, the package also starts just the mirror.
+This lets it repair a missing or stale file before the first reboot with
+the new Stage 2. It never restarts the loader.
 
 - `explicit`: it writes the parameters' identity to `aurora/sep-os-identity`
   on the system ESP (the partition `/chosen` names, mounted at `/boot/efi` or
