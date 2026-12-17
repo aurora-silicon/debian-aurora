@@ -1,6 +1,7 @@
 #!/usr/bin/make -f
-# The build mirrors alarm-aurora's aura recipe: three builds of the pinned
-# source with the pinned Rust toolchain.
+# The build mirrors alarm-aurora's aura recipe: Stage 1 and Stage 2 are the
+# published release binaries, and the secure-flavour Stage 1 is built from the
+# pinned source with the pinned Rust toolchain.
 include /usr/share/dpkg/pkg-info.mk
 
 COMMIT := $(shell sed -n 's/^commit=//p' debian/aurora-pin)
@@ -8,6 +9,8 @@ STAGE1_COMMIT := 4dbe902be7f3acf7f17b06449001354798955908
 STAGE1_RAW_SHA256 := b10b4107eaca37b9c70f19d5a44bfd387c735b665aef5b9882fc8217b7dbef62
 STAGE1_MACHO_SHA256 := 52059aa20ebf7238b2d898d428cedaec9505c5fd60af17bdfad99ae547cd83c3
 STAGE1_BOOT_MACHO_SHA256 := d30e176158fc5c0ff8a4a4bd38a7585f70ca67a63224d24388e57e8680a5a95d
+# Stage 2 is the published release's aura.bin (aura-stage2-release), unchanged.
+STAGE2_SHA256 := b23a9e2ae3bd4537c3900d02ab85ce6440ec7a282c43e81c268e061237c94ed5
 JOBS := $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 RUST := 1.99.0
 export RUSTUP_HOME := $(CURDIR)/debian/.rustup
@@ -29,11 +32,9 @@ override_dh_auto_configure:
 	python3 debian/validate-qualification.py --build-only debian/build-qualification.json $(COMMIT)
 
 override_dh_auto_build:
-	# The source archive lacks git distances and VERSION stays at the base beta.
-	# Keep the packaged point release in the ESP Stage 2 label for upgrade ordering.
 	# Vendor the canonical published Stage 1 binaries verbatim so packaged digests
 	# match the signed release manifest and SEP attestation (coih); keep building
-	# the secure-flavour Stage 1, ESP Stage 2, and Stage 1 tools from source.
+	# the secure-flavour Stage 1 and the Stage 1 tools from source.
 	set -e; \
 	install -Dm644 aura-stage1-release/aura.bin $(CURDIR)/$(STAGE1)/aura-raw.bin; \
 	install -Dm644 aura-stage1-release/aura.macho $(CURDIR)/$(STAGE1)/aura.macho; \
@@ -44,15 +45,12 @@ override_dh_auto_build:
 	  python3 $(CURDIR)/debian/nobody-key.py > $(CURDIR)/$(STAGE1)/nobody.pub && \
 	  $(AURA_MAKE) SECBOOT=audit SECBOOT_FLAVOUR=secure SECBOOT_PUBKEY=$(CURDIR)/$(STAGE1)/nobody.pub && \
 	  install -Dm644 build/aura.bin $(CURDIR)/$(STAGE1)/aura-secure-raw.bin && \
-	  install -Dm644 build/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-secure-boot.macho); \
-	export AURA_VERSION_TAG="$(subst ~,,$(DEB_VERSION_UPSTREAM))-g$$(echo $(COMMIT) | cut -c1-8)"; \
-	$(MAKE) clean; \
-	$(AURA_MAKE) ESP_STAGE2=1
+	  install -Dm644 build/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-secure-boot.macho)
 
 override_dh_auto_test:
 
 override_dh_auto_install:
-	install -Dm644 build/aura.bin debian/aura/usr/lib/aurora-boot/aura.bin
+	install -Dm644 aura-stage2-release/aura.bin debian/aura/usr/lib/aurora-boot/aura.bin
 	# LEGACY-ASAHI(2027-02-28): keep legacy payload paths while updaters migrate.
 	install -d debian/aura/usr/lib/asahi-boot debian/aura/usr/lib/m1n1-neo
 	ln -s ../aurora-boot/aura.bin debian/aura/usr/lib/asahi-boot/m1n1.bin
@@ -62,8 +60,9 @@ override_dh_auto_install:
 	for file in aura-raw.bin aura-boot.macho aura.macho aura-secure-raw.bin aura-secure-boot.macho; do \
 	  install -Dm644 $(STAGE1)/$$file debian/aura/usr/share/aura/stage1/$$file || exit 1; \
 	done
-	# Fail the package build if any packaged Stage 1 binary differs from the published release.
+	# Fail the package build if any packaged aura binary differs from the published release.
 	printf '%s  %s\n' \
+	  '$(STAGE2_SHA256)' 'debian/aura/usr/lib/aurora-boot/aura.bin' \
 	  '$(STAGE1_RAW_SHA256)' 'debian/aura/usr/share/aura/stage1/aura-raw.bin' \
 	  '$(STAGE1_MACHO_SHA256)' 'debian/aura/usr/share/aura/stage1/aura.macho' \
 	  '$(STAGE1_BOOT_MACHO_SHA256)' 'debian/aura/usr/share/aura/stage1/aura-boot.macho' | sha256sum -c -

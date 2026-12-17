@@ -1,12 +1,12 @@
 {
   "source": "aura",
-  "version": "1.0.0~b21.3-1",
+  "version": "1.0.0~b21.4-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aura"
   },
   "network": true,
-  "changes": "Aurora's boot loader for Apple Silicon: take ESP Stage 2 from v1.0.0b21.3 and vendor the canonical published v1.0.0b21 Stage 1 binaries (raw and Mach-O) with SHA-256 verification so packaged Stage 1 matches the signed release manifest and SEP attestation, while continuing to build the secure-flavour Stage 1 and Stage 1 tools from the b21 source. Package updates never enroll Stage 1.",
+  "changes": "Aurora's boot loader for Apple Silicon: ship the v1.0.0b21.4 release's ESP Stage 2 aura.bin unchanged, with SHA-256 verification against the release, instead of building Stage 2 from source (the source build was not byte-identical to the release). b21.4 is b21.3 plus the release label fix; its Stage 2 reports 1.0.0b21.4, so it orders above the b21.3 build. The canonical published v1.0.0b21 Stage 1 binaries stay vendored with SHA-256 verification, and the secure-flavour Stage 1 and Stage 1 tools are still built from the b21 source. Package updates never enroll Stage 1.",
   "alarm": [
     "aura"
   ],
