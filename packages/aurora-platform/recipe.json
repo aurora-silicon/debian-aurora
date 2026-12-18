@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-11",
+  "version": "0.1.13-12",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Refuse first-boot conversion when duplicate partition identifiers make the target ambiguous. Update aurora-platform to 59838f810c2b.",
+  "changes": "Pass --no-stop-on-upgrade to dh_installsystemd --no-start so upgrades do not emit deb-systemd-invoke stop in preinst and leave aurora-initrd-keymap.path stopped until reboot.\nRefuse first-boot conversion when duplicate partition identifiers make the target ambiguous. Update aurora-platform to 59838f810c2b.",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
