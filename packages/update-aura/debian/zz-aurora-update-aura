@@ -5,8 +5,23 @@
 # Removing a kernel that needs an older DT ABI generation lets the newest
 # kernel's trees through, as Fedora's kernel-install remove does.
 #
+# During dpkg kernel postinst, queue the shared /usr/lib/aurora-boot trigger so
+# joint upgrades with aura and/or uboot-aurora coalesce into a single Stage 2
+# refresh. Keep direct refresh for kernel removal, manual invocation, or if
+# dpkg-trigger cannot queue the trigger.
+#
 # A refusal keeps the last complete Stage 2 and says why; like alarm-aurora's
 # pacman hook, it does not fail the package transaction.
 [ "$(uname -m)" = aarch64 ] || exit 0
+case "$0" in
+    */postinst.d/*)
+        if [ -n "${DPKG_MAINTSCRIPT_PACKAGE:-}" ] \
+            && [ "${DPKG_MAINTSCRIPT_NAME:-postinst}" = postinst ] \
+            && command -v dpkg-trigger >/dev/null 2>&1 \
+            && dpkg-trigger --no-await /usr/lib/aurora-boot 2>/dev/null; then
+            exit 0
+        fi
+        ;;
+esac
 /usr/bin/update-aura || echo "update-aura did not update Stage 2; the previous Stage 2 is kept" >&2
 exit 0

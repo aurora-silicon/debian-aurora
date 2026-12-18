@@ -46,6 +46,7 @@ override_dh_auto_install:
 	install -Dm644 /dev/null $(PKG)/usr/share/aurora/stage2-sign-hook
 	install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postinst.d/zz-aurora-update-aura
 	install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postrm.d/zz-aurora-update-aura
+	install -Dm644 debian/aurora-upgrade-offer.sh $(PKG)/etc/profile.d/aurora-upgrade-offer.sh
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
@@ -53,6 +54,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 # The preset enables the boot-time commit and its guard timer; neither is
-# started by a package installation.
+# started by a package installation nor stopped on upgrade (stopping them
+# could interrupt an uncommitted Stage 2 trial or disarm its guard timer).
 override_dh_installsystemd:
-	dh_installsystemd -pupdate-aura --no-start aurora-stage2-commit.service aurora-stage2-guard.timer
+	dh_installsystemd -pupdate-aura --no-start --no-stop-on-upgrade aurora-stage2-commit.service aurora-stage2-guard.timer

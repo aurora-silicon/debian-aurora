@@ -15,6 +15,9 @@ if [ -f "$old" ] && [ ! -L "$old" ] && grep -q M1N1_UPDATE_DISABLED "$old"; then
     fi
 fi
 # End legacy migration
+if [ -r /etc/profile.d/aurora-upgrade-offer.sh ]; then
+    (AURORA_OFFER_FORCE=1 . /etc/profile.d/aurora-upgrade-offer.sh) || true
+fi
 fi
 
 case "$1" in

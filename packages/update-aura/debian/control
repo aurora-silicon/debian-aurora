@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: update-aura
 Architecture: all
-Depends: bash, python3, device-tree-compiler, gzip, util-linux, ${misc:Depends}
+Depends: aurora-stub-tools (>= 0.1.0), bash, python3, device-tree-compiler, gzip, util-linux, ${misc:Depends}
 Provides: aurora-stage2-ctxr-slot (= 1), aurora-stage2-trial (= 1), asahi-scripts (= ${binary:Version})
 Breaks: asahi-scripts (<< 20261023-5~)
 Replaces: asahi-scripts (<< 20261023-5~)
