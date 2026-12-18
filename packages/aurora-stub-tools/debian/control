@@ -2,7 +2,7 @@ Source: aurora-stub-tools
 Section: admin
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13), cargo:native, rustc:native, libstd-rust-dev, python3:native, make, ca-certificates
+Build-Depends: debhelper-compat (= 13), cargo:native, rustc:native, libstd-rust-dev, python3:native, make, ca-certificates, curl, openssl (>= 3.5), zstd
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/aurora-installer
 Rules-Requires-Root: no

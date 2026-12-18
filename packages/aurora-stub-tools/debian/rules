@@ -19,6 +19,7 @@ UPGRADE := aurora-installer/tools/upgrade
 	dh $@
 
 override_dh_auto_configure:
+	cargo fetch --locked --target $(DEB_HOST_RUST_TYPE)
 
 override_dh_auto_build:
 	cargo build $(CARGO_FLAGS)
@@ -27,9 +28,11 @@ override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
 	mkdir -p $(CURDIR)/debian/.tmp
-	TMPDIR=$(CURDIR)/debian/.tmp cargo test --locked --release --target $(DEB_HOST_RUST_TYPE) -p aurora-stub -- --test-threads=2
+	TMPDIR=$(CURDIR)/debian/.tmp cargo test --locked --release -j$(or $(JOBS),1) --target $(DEB_HOST_RUST_TYPE) -p apfuse-cli
+	TMPDIR=$(CURDIR)/debian/.tmp cargo test --locked --release -j$(or $(JOBS),1) --target $(DEB_HOST_RUST_TYPE) -p aurora-stub -- stage1_catalog tss upgrade_host --test-threads=2
 	rm -rf $(CURDIR)/debian/.tmp
 endif
+	$(MAKE) -C $(UPGRADE) check
 	sh -n $(UPGRADE)/aurora-stage1-enrol.sh
 	sh -n $(UPGRADE)/aurora-auth-pty.sh
 endif
