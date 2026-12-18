@@ -39,11 +39,11 @@ override_dh_auto_install:
 	install -Dm644 powerdevilrc $(PKG)/etc/xdg/powerdevilrc
 
 # aurora-sep.timer is enabled as alarm-aurora's preset does; the greeter unit
-# stays off until enabled. Never restart the loader (one attach per boot).
-# postinst runs only the identity mirror on an already attached system.
+# stays off until enabled. Never stop or restart on upgrade (one attach per
+# boot). postinst runs only the identity mirror on an already attached system.
 override_dh_installsystemd:
-	dh_installsystemd --no-start aurora-sep.timer
-	dh_installsystemd --no-enable --no-start aurora-sep-greeter-fingerprint.service
+	dh_installsystemd --no-start --no-stop-on-upgrade aurora-sep.timer
+	dh_installsystemd --no-enable --no-start --no-stop-on-upgrade aurora-sep-greeter-fingerprint.service
 
 # The units and scripts name README.md and XART-SAFETY.md.
 override_dh_compress:
