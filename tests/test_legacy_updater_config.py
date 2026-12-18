@@ -56,3 +56,16 @@ class LegacyConfigTests(unittest.TestCase):
             self.assertTrue(old.exists())
             self.assertEqual(backup.read_text(), content)
             self.assertIn('M1N1=/old.bin', migrated.read_text())
+
+    def test_path_includes_sbin_without_shadowing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = (PACKAGE / 'debian/update-aura.sh').read_text().split('if [[ -n ${AURA:-} ]]', 1)[0]
+            script = script.replace(CONFIG, directory + '/') + '\nprintf "%s" "$PATH"\n'
+
+            def run(path_env):
+                return subprocess.run(['bash', '-c', script], env={'PATH': path_env},
+                                      capture_output=True, text=True, check=True).stdout
+
+            self.assertEqual(run('/usr/bin:/bin'), '/usr/bin:/bin:/usr/sbin:/sbin')
+            self.assertEqual(run('/custom/bin:/usr/bin'), '/custom/bin:/usr/bin:/usr/sbin:/sbin')
+            self.assertEqual(run('/usr/sbin:/usr/bin:/sbin:/bin'), '/usr/sbin:/usr/bin:/sbin:/bin')

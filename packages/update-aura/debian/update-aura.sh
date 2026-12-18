@@ -5,6 +5,17 @@
 # /etc/kernel/postinst.d and postrm.d, and the update-aura dpkg trigger for
 # aura and U-Boot updates, run it once the installed kernels are final.
 set -euo pipefail
+# Debian non-login sudo/su can omit sbin from PATH; append so blockdev is found
+# without shadowing earlier PATH entries.
+case ":${PATH:-}:" in
+    *:/usr/sbin:*) ;;
+    *) PATH="${PATH:+${PATH}:}/usr/sbin" ;;
+esac
+case ":${PATH:-}:" in
+    *:/sbin:*) ;;
+    *) PATH="${PATH:+${PATH}:}/sbin" ;;
+esac
+export PATH
 # Keep legacy path overrides, including while a package upgrade is in progress.
 legacy=/etc/default/update-m1n1
 [[ -f $legacy ]] || legacy=/etc/default/update-aura.legacy
