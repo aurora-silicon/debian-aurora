@@ -6,7 +6,7 @@
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Aurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.",
+  "changes": "Aurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
