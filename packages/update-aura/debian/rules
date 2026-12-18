@@ -54,6 +54,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 # The preset enables the boot-time commit and its guard timer; neither is
-# started by a package installation.
+# started by a package installation nor stopped on upgrade (stopping them
+# could interrupt an uncommitted Stage 2 trial or disarm its guard timer).
 override_dh_installsystemd:
-	dh_installsystemd -pupdate-aura --no-start aurora-stage2-commit.service aurora-stage2-guard.timer
+	dh_installsystemd -pupdate-aura --no-start --no-stop-on-upgrade aurora-stage2-commit.service aurora-stage2-guard.timer

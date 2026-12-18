@@ -109,7 +109,11 @@ class VendorFirmwareNamesTests(unittest.TestCase):
             'install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postrm.d/zz-aurora-update-aura',
             rules,
         )
-        self.assertIn('dh_installsystemd -pupdate-aura --no-start', rules)
+        self.assertIn(
+            'dh_installsystemd -pupdate-aura --no-start --no-stop-on-upgrade '
+            'aurora-stage2-commit.service aurora-stage2-guard.timer',
+            rules,
+        )
 
         triggers = (SCRIPTS / 'update-aura.triggers').read_text()
         self.assertIn('interest-noawait /usr/lib/aurora-boot\n', triggers)
