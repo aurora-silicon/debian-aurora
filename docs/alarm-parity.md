@@ -77,6 +77,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | aurora-xart | aurora-xart | upstream | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | upstream | built |
 | aurora-diag | aurora-diag | upstream | built |
+| aurora-upgrade (+ aurora-stub, apfuse) | aurora-stub-tools | upstream (apfs pin, aurora-installer component) | built |
 | aurora-kbd-light | aurora-kbd-light | upstream | built |
 | aurora-camera-denoise | aurora-camera-denoise | upstream | built |
 | libinput, libinput-tools | libinput | rebuild | built (cross) |

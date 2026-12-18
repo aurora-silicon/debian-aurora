@@ -441,5 +441,21 @@
     "source_url": "https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/de421065cb69ba666317bbc92561da4b453a636e",
     "archive_root": "aurora-installer-de421065cb69ba666317bbc92561da4b453a636e",
     "sha256": "df9940c6f968790a99a2b72f1ff3656f94729e2d5999b4834234b7404c8bb2a0"
+  },
+  "apfs": {
+    "repository": "https://github.com/aurora-silicon/apfs",
+    "commit": "ceffd9e0f3ac4c07498fd773531749d392705839",
+    "version": "0.1.0",
+    "source_url": "https://codeload.github.com/aurora-silicon/apfs/tar.gz/ceffd9e0f3ac4c07498fd773531749d392705839",
+    "archive_root": "apfs-ceffd9e0f3ac4c07498fd773531749d392705839",
+    "sha256": "138bf3b1863b1ee7ff0784f17e573d1835533027404510cd8df4a3a700170017",
+    "extra_sources": {
+      "aurora-installer": {
+        "commit": "ae7008f020712698a3a392d1b4dbc9d2b36aeecf",
+        "source_url": "https://codeload.github.com/aurora-silicon/aurora-installer/tar.gz/ae7008f020712698a3a392d1b4dbc9d2b36aeecf",
+        "archive_root": "aurora-installer-ae7008f020712698a3a392d1b4dbc9d2b36aeecf",
+        "sha256": "5825175ade263c49e5252d734d37a940804c5e667c778144b672265c7b6d3b2a"
+      }
+    }
   }
 }

@@ -1,0 +1,26 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: apfs and aurora-installer
+Source: https://github.com/aurora-silicon/apfs
+
+Files: *
+Copyright: The Aurora Silicon Contributors
+License: MIT or GPL-2
+
+Files: aurora-installer/*
+Copyright: The Aurora Silicon Contributors
+License: MIT
+
+Files: debian/*
+Copyright: The Aurora Silicon Contributors
+License: MIT
+
+License: MIT
+ The MIT license text is in /usr/share/doc/aurora-stub-tools/licenses/MIT.txt.
+
+License: GPL-2
+ The GPL-2.0-only license text is in
+ /usr/share/doc/aurora-stub-tools/licenses/GPL-2.0.txt.
+ .
+ Third-party code in the Rust dependency set keeps its own licenses; the
+ LZFSE decoder is BSD-3-Clause and the Unicode tables are Unicode-3.0, both
+ shipped beside the MIT text.

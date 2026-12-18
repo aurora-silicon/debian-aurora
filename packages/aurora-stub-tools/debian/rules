@@ -1,0 +1,66 @@
+#!/usr/bin/make -f
+# aurora-stub and apfuse are built from the pinned apfs tree with cargo
+# --locked and Debian's Rust toolchain; aurora-upgrade and its helpers come
+# from the aurora-installer component's tools/upgrade (make install).
+include /usr/share/dpkg/architecture.mk
+include /usr/share/rustc/architecture.mk
+
+JOBS := $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+export CARGO_HOME := $(CURDIR)/debian/.cargo
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER := $(DEB_HOST_GNU_TYPE)-gcc
+export CARGO_INCREMENTAL := 0
+CARGO_FLAGS := --locked --release --target $(DEB_HOST_RUST_TYPE) -j$(or $(JOBS),1) \
+	-p aurora-stub -p apfuse-cli
+OUT := target/$(DEB_HOST_RUST_TYPE)/release
+PKG := debian/aurora-stub-tools
+UPGRADE := aurora-installer/tools/upgrade
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	cargo build $(CARGO_FLAGS)
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+	mkdir -p $(CURDIR)/debian/.tmp
+	TMPDIR=$(CURDIR)/debian/.tmp cargo test --locked --release --target $(DEB_HOST_RUST_TYPE) -p aurora-stub -- --test-threads=2
+	rm -rf $(CURDIR)/debian/.tmp
+endif
+	sh -n $(UPGRADE)/aurora-stage1-enrol.sh
+	sh -n $(UPGRADE)/aurora-auth-pty.sh
+endif
+
+override_dh_auto_install:
+	$(MAKE) -C $(UPGRADE) install PREFIX=/usr DESTDIR=$(CURDIR)/$(PKG)
+	# Testing is the beta channel: install-beta installs the pinned Stage 1
+	# metadata keys and /etc/aurora/channel (beta). Move the default channel
+	# out of /etc so it is not a dpkg conffile (which would prompt and fail
+	# unattended installs when a local /etc/aurora/channel already exists);
+	# postinst seeds /etc/aurora/channel on first configure only.
+	$(MAKE) -C crates/aurora-stub install-beta DESTDIR=$(CURDIR)/$(PKG) AURORA_STUB=$(CURDIR)/$(OUT)/aurora-stub
+	install -Dm644 $(PKG)/etc/aurora/channel $(PKG)/usr/share/aurora-stub/channel.default
+	rm -f $(PKG)/etc/aurora/channel
+	rmdir --ignore-fail-on-non-empty $(PKG)/etc/aurora $(PKG)/etc
+	install -Dm755 $(OUT)/apfuse $(PKG)/usr/bin/apfuse
+	install -Dm644 debian/85-aurora-upgrade.preset $(PKG)/usr/lib/systemd/system-preset/85-aurora-upgrade.preset
+	# The recovery helpers run under another OS: keep their interpreters.
+	cmp $(UPGRADE)/aurora-stage1-enrol.sh $(PKG)/usr/lib/aurora/aurora-stage1-enrol.sh
+	cmp $(UPGRADE)/aurora-auth-pty.sh $(PKG)/usr/lib/aurora/aurora-auth-pty.sh
+	install -d $(PKG)/usr/share/doc/aurora-stub-tools
+	install -m644 $(UPGRADE)/README.md $(PKG)/usr/share/doc/aurora-stub-tools/README.aurora-upgrade.md
+	install -m644 docs/upgrade-stub.md $(PKG)/usr/share/doc/aurora-stub-tools/upgrade-stub.md
+
+# Enabled: an existing install has no image build to do it, and the unit's
+# Condition lines keep it inert unless a confirmed upgrade left a state file.
+# Nothing starts at install time or stops on upgrade (stopping could interrupt
+# an active finish-upgrade operation).
+override_dh_installsystemd:
+	dh_installsystemd --no-start --no-stop-on-upgrade aurora-stub-finish.service
+
+override_dh_clean:
+	dh_clean
+	rm -rf debian/.cargo debian/.tmp target

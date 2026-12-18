@@ -1,0 +1,25 @@
+Source: aurora-stub-tools
+Section: admin
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), cargo:native, rustc:native, libstd-rust-dev, python3:native, make, ca-certificates
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/aurora-installer
+Rules-Requires-Root: no
+
+Package: aurora-stub-tools
+Architecture: arm64
+Depends: aurora-bless, aurora-nvram, bash, coreutils, curl, e2fsprogs, openssl (>= 3.5), python3, systemd, util-linux, zstd,
+ ${shlibs:Depends}, ${misc:Depends}
+Recommends: cryptsetup
+Provides: aurora-upgrade (= ${binary:Version}), aurora-stub (= ${binary:Version}), apfuse (= ${binary:Version})
+Description: upgrade an Aurora or Asahi boot stub from Linux
+ aurora-upgrade rewrites the boot objects of an existing Aurora or Asahi stub
+ volume to the current macOS firmware generation from Linux, stages the
+ matching Stage 1 and installer media, and prepares the one recovery step
+ that finishes the upgrade. aurora-stub holds the stub logic and verifies the
+ first Linux boot afterwards through aurora-stub-finish.service. apfuse reads
+ the Apple file system volumes the upgrade inspects.
+ .
+ Run "sudo aurora-upgrade --check" first. It reads the machine and changes
+ nothing.
