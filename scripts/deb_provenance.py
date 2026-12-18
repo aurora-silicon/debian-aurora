@@ -69,6 +69,20 @@ def planned_recipes(plan, before_level):
             yield level, recipe
 
 
+def planned_reused(plan, before_level):
+    reused = json.loads(plan.get('reused') or '[]')
+    selected = []
+    for recipe in reused:
+        if not SOURCE.fullmatch(recipe['name']):
+            raise ValueError('reused: invalid recipe name')
+        level = recipe.get('level')
+        if not isinstance(level, int) or isinstance(level, bool) or not 0 <= level < len(LEVELS):
+            raise ValueError(f'reused {recipe["name"]}: invalid level')
+        if level < before_level:
+            selected.append(recipe)
+    return selected
+
+
 def gh_pages(endpoint):
     return json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp', endpoint], text=True))
 
@@ -193,11 +207,13 @@ def main():
     if args.command == 'resolve':
         plan = json.loads(os.environ['PACKAGE_PLAN'])
         producers = resolve_artifacts(plan, args.before_level, repository, int(os.environ['GITHUB_RUN_ID']))
-        if not producers:
+        reused = planned_reused(plan, args.before_level)
+        if not producers and not reused:
             raise ValueError('no planned package artifacts')
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
             print('artifact-ids=' + ','.join(str(producer['id']) for producer in producers), file=output)
             print('producers=' + json.dumps(producers, separators=(',', ':')), file=output)
+            print('has-reused=' + ('true' if reused else 'false'), file=output)
     else:
         verify_packages(args.download, args.output, json.loads(os.environ['PACKAGE_PRODUCERS']),
                         repository, os.environ['GITHUB_SHA'], os.environ['GITHUB_REF'])
