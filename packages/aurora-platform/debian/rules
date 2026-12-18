@@ -20,8 +20,8 @@ override_dh_auto_install:
 	install -Dm644 debian/90-aurora-secboot.preset debian/aurora-secboot/usr/lib/systemd/system-preset/90-aurora-secboot.preset
 
 # Units are enabled exactly where alarm-aurora's presets enable them; a
-# package installation starts none of them.
+# package installation or upgrade neither stops nor starts any of them.
 override_dh_installsystemd:
-	dh_installsystemd -paurora-firstboot --no-start aurora-firstboot.service aurora-initrd-keymap.path
-	dh_installsystemd -paurora-power-budget --no-start aurora-power-budget.service aurora-power-modes.service
-	dh_installsystemd -paurora-secboot --no-start aurora-secboot-adopt.service
+	dh_installsystemd -paurora-firstboot --no-start --no-stop-on-upgrade aurora-firstboot.service aurora-initrd-keymap.path
+	dh_installsystemd -paurora-power-budget --no-start --no-stop-on-upgrade aurora-power-budget.service aurora-power-modes.service
+	dh_installsystemd -paurora-secboot --no-start --no-stop-on-upgrade aurora-secboot-adopt.service
