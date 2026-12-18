@@ -5,14 +5,20 @@
 # /etc/kernel/postinst.d and postrm.d, and the update-aura dpkg trigger for
 # aura and U-Boot updates, run it once the installed kernels are final.
 set -euo pipefail
-# shellcheck disable=SC1091
-[[ ! -f /etc/default/update-m1n1 ]] || source /etc/default/update-m1n1
+# Keep legacy path overrides, including while a package upgrade is in progress.
+legacy=/etc/default/update-m1n1
+[[ -f $legacy ]] || legacy=/etc/default/update-aura.legacy
+if [[ -f $legacy ]]; then
+    # shellcheck disable=SC1090
+    source "$legacy"
+    if [[ -n ${M1N1_UPDATE_DISABLED:-} ]]; then
+        echo "update-aura: ignoring obsolete M1N1_UPDATE_DISABLED in $legacy; use AURA_UPDATE_DISABLED in /etc/default/update-aura" >&2
+    fi
+fi
 # shellcheck disable=SC1091
 [[ ! -f /etc/default/update-aura ]] || source /etc/default/update-aura
 if [[ -n ${AURA_UPDATE_DISABLED+x} ]]; then
     [[ -z $AURA_UPDATE_DISABLED ]] || exit 0
-elif [[ -n ${M1N1_UPDATE_DISABLED:-} ]]; then
-    exit 0
 fi
 
 if [[ -n ${AURA:-} ]]; then

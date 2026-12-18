@@ -1,6 +1,22 @@
 #!/bin/sh
 set -e
 
+if [ "$1" = configure ]; then
+# Retire old disable settings without losing local Stage 2 paths.
+old=/etc/default/update-m1n1
+dest=/etc/default/update-aura.legacy
+if [ -f "$old" ] && [ ! -L "$old" ] && grep -q M1N1_UPDATE_DISABLED "$old"; then
+    if [ -e "$dest" ] || [ -L "$dest" ] || [ -e "$old.aurora-backup" ] || [ -L "$old.aurora-backup" ]; then
+        echo "update-aura: keeping $old because a migration file already exists" >&2
+    elif cp -pTn "$old" "$old.aurora-backup" && mv -Tn "$old" "$dest"; then
+        echo "update-aura: migrated $old to $dest and saved $old.aurora-backup" >&2
+    else
+        echo "update-aura: could not migrate $old; check $dest" >&2
+    fi
+fi
+# End legacy migration
+fi
+
 case "$1" in
     triggered)
         # aura or U-Boot changed: compose a new Stage 2 and arm its trial.
