@@ -1,9 +1,9 @@
 {
   "source": "update-aura",
-  "version": "20261023-12",
+  "version": "20261023-13",
   "kind": "upstream",
   "upstream": {"url": "https://github.com/asahi-alarm/asahi-scripts/archive/refs/tags/20261023.tar.gz",
                "sha256": "64c7e8d50f7ad37d58a64d1f1bc7c8848d7507093f40172e6dbce75c72b26ce4"},
-  "changes": "Depend on aurora-stub-tools (>= 0.1.0) so regular updates pull the one-shot upgrade tools, ship the read-only deferrable /etc/profile.d/aurora-upgrade-offer.sh login reminder, print a non-forced upgrade offer in postinst on eligible Apple Silicon hosts, preserve Stage 2 trial units on upgrade (--no-stop-on-upgrade), coalesce joint-upgrade boot triggers, and refresh vendored bootchain.py/test_bootchain.py from fedora-aurora fec0dd7dcf75 (measured Stage 1 commit verification).",
+  "changes": "Guard Stage 2 arming and direct updates against missing, stale, or saved-only SEP OS identity mirrors on the Stage 1 ESP (verified by read-back after running aurora-sep-identity-mirror, vendored from fedora-aurora 750a1d93edcb / fedora-aurora#911), and order aurora-stage2-commit.service After=aurora-sep-identity-mirror.service.",
   "alarm": ["update-aura"]
 }
