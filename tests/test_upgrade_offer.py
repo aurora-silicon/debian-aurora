@@ -108,6 +108,66 @@ class UpgradeOfferTests(unittest.TestCase):
             self.assertEqual(self._run(dt, forced=forced, sys_defer=str(now + 3600)), "")
             self.assertIn("Update macOS first", self._run(dt, forced=forced, sys_defer=str(now - 60)))
 
+    def test_boot_packages_declare_activate_noawait_and_kernel_hook_coalesces(self):
+        for rel in (
+            "packages/aura/debian/aura.triggers",
+            "packages/uboot-aurora/debian/uboot-aurora.triggers",
+        ):
+            text = (REPO_ROOT / rel).read_text()
+            self.assertIn("activate-noawait /usr/lib/aurora-boot\n", text)
+
+        hook_src = (REPO_ROOT / "packages/update-aura/debian/zz-aurora-update-aura").read_text()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "bin").mkdir()
+            (root / "postinst.d").mkdir()
+            (root / "postrm.d").mkdir()
+            log = root / "calls.log"
+            (root / "bin/uname").write_text("#!/bin/sh\necho aarch64\n")
+            (root / "bin/update-aura").write_text(f'#!/bin/sh\necho "update-aura" >> "{log}"\n')
+            (root / "bin/dpkg-trigger").write_text(f'#!/bin/sh\necho "dpkg-trigger $*" >> "{log}"\nexit "${{MOCK_TRIGGER_RC:-0}}"\n')
+            for p in (root / "bin/uname", root / "bin/update-aura", root / "bin/dpkg-trigger"):
+                p.chmod(0o755)
+            patched = hook_src.replace("/usr/bin/update-aura", str(root / "bin/update-aura"))
+            pi_hook = root / "postinst.d/zz-aurora-update-aura"
+            pr_hook = root / "postrm.d/zz-aurora-update-aura"
+            for h in (pi_hook, pr_hook):
+                h.write_text(patched)
+                h.chmod(0o755)
+
+            base_env = os.environ.copy()
+            base_env["PATH"] = f'{root / "bin"}:{base_env["PATH"]}'
+
+            # 1. dpkg kernel postinst queues shared trigger (no direct update-aura).
+            env = dict(base_env, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.3.0-17-aurora", DPKG_MAINTSCRIPT_NAME="postinst")
+            res = subprocess.run([str(pi_hook)], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["dpkg-trigger --no-await /usr/lib/aurora-boot"])
+
+            # 2. dpkg kernel postrm runs update-aura directly.
+            log.unlink()
+            env = dict(base_env, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.3.0-17-aurora", DPKG_MAINTSCRIPT_NAME="postrm")
+            res = subprocess.run([str(pr_hook)], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["update-aura"])
+
+            # 3. Manual invocation (no DPKG_MAINTSCRIPT_PACKAGE) runs update-aura directly.
+            log.unlink()
+            env = {k: v for k, v in base_env.items() if not k.startswith("DPKG_MAINTSCRIPT_")}
+            res = subprocess.run([str(pi_hook)], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["update-aura"])
+
+            # 4. Trigger failure falls back to direct update-aura.
+            log.unlink()
+            env = dict(base_env, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.3.0-17-aurora", DPKG_MAINTSCRIPT_NAME="postinst", MOCK_TRIGGER_RC="1")
+            res = subprocess.run([str(pi_hook)], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(log.read_text().splitlines(), [
+                "dpkg-trigger --no-await /usr/lib/aurora-boot",
+                "update-aura",
+            ])
+
 
 if __name__ == "__main__":
     unittest.main()
