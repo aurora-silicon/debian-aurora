@@ -28,9 +28,9 @@ Rules-Requires-Root: no
 
 Package: libfprint-2-2
 Architecture: any
-Depends: ${misc:Depends}, ${shlibs:Depends},
-         fprintd-aurora-no-enroll-gc (>= 1)
+Depends: ${misc:Depends}, ${shlibs:Depends}
 Pre-Depends: ${misc:Pre-Depends}
+Breaks: fprintd (<< 1.94.5-4+aurora2)
 Provides: libfprint-aurora (= ${binary:Version})
 Description: async fingerprint library of fprint project, shared libraries
  The fprint project aims to support for consumer fingerprint reader devices.
