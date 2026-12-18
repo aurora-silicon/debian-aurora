@@ -33,7 +33,26 @@ class AuraStage1Tests(unittest.TestCase):
                 self.assertIn(f"'$({var})' 'debian/aura/usr/share/aura/stage1/{name}'", rules)
         self.assertIn('sha256sum -c -', rules)
         self.assertIn('SECBOOT=audit SECBOOT_FLAVOUR=secure', rules)
-        self.assertIn('ESP_STAGE2=1', rules)
+        self.assertNotIn('ESP_STAGE2', rules)
+
+    def test_canonical_stage2_release_is_vendored_and_verified(self):
+        pin = json.loads((ROOT / 'sources.json').read_text())['aura']
+        release = pin['extra_sources']['aura-stage2-release']
+        # The Stage 2 release and the source pin name one commit, so a pin bump
+        # without a matching release fails here.
+        self.assertEqual(release['commit'], pin['commit'])
+        self.assertEqual(release['source_url'], 'https://github.com/aurora-silicon/aura/releases/download/'
+                         f"{release['release_tag']}/{release['archive_file']}")
+        expected = release['files']['aura.bin']
+        self.assertEqual(expected['member'], 'aura.bin')
+        rules = (ROOT / 'packages/aura/debian/rules').read_text()
+        self.assertIn(f'STAGE2_SHA256 := {expected["sha256"]}\n', rules)
+        self.assertIn('install -Dm644 aura-stage2-release/aura.bin debian/aura/usr/lib/aurora-boot/aura.bin\n', rules)
+        self.assertIn("'$(STAGE2_SHA256)' 'debian/aura/usr/lib/aurora-boot/aura.bin'", rules)
+        self.assertNotIn('install -Dm644 build/aura.bin debian/aura/usr/lib/aurora-boot', rules)
+        self.assertNotIn('AURA_VERSION_TAG="$(subst', rules)
+        qualification = json.loads((ROOT / 'packages/aura/debian/build-qualification.json').read_text())
+        self.assertEqual(qualification['source_commit'], pin['commit'])
 
     def test_zip_extra_source_repacks_deterministically_and_refuses_escape(self):
         with tempfile.TemporaryDirectory() as tmp:
