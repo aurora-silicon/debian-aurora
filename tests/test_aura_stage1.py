@@ -16,8 +16,8 @@ import recipe  # noqa: E402
 class AuraStage1Tests(unittest.TestCase):
     def test_canonical_stage1_release_is_vendored_and_verified(self):
         release = json.loads((ROOT / 'sources.json').read_text())['aura']['extra_sources']['aura-stage1-release']
-        self.assertEqual(release['release_tag'], 'v1.0.0b21')
-        self.assertEqual(release['archive_file'], 'aura-1.0.0b21-stage1.zip')
+        self.assertEqual(release['release_tag'], 'v1.0.0b23')
+        self.assertEqual(release['archive_file'], 'aura-1.0.0b23-stage1.zip')
         rules = (ROOT / 'packages/aura/debian/rules').read_text()
         for member, name, var in (
             ('aura.bin', 'aura-raw.bin', 'STAGE1_RAW_SHA256'),
@@ -32,6 +32,10 @@ class AuraStage1Tests(unittest.TestCase):
                 self.assertNotIn(f'install -Dm644 build/{member} $(CURDIR)/$(STAGE1)/{name}', rules)
                 self.assertIn(f"'$({var})' 'debian/aura/usr/share/aura/stage1/{name}'", rules)
         self.assertIn('sha256sum -c -', rules)
+        expected_stage1_tag = release['release_tag'].lstrip('v')
+        self.assertIn(f'STAGE1_VERSION_TAG := {expected_stage1_tag}\n', rules)
+        self.assertIn('export AURA_VERSION_TAG="$(STAGE1_VERSION_TAG)"', rules)
+        self.assertNotIn('unset AURA_VERSION_TAG', rules)
         self.assertIn('SECBOOT=audit SECBOOT_FLAVOUR=secure', rules)
         self.assertIn('ESP_STAGE2=1', rules)
 
