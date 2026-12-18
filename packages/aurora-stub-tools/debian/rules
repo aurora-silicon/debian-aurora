@@ -1,0 +1,47 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/architecture.mk
+include /usr/share/rustc/architecture.mk
+
+JOBS := $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+export CARGO_HOME := $(CURDIR)/debian/.cargo
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER := $(DEB_HOST_GNU_TYPE)-gcc
+CARGO_FLAGS := --locked --release --target $(DEB_HOST_RUST_TYPE) -j$(or $(JOBS),1) \
+	-p aurora-stub -p apfuse-cli
+OUT := target/$(DEB_HOST_RUST_TYPE)/release
+PKG := debian/aurora-stub-tools
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build $(CARGO_FLAGS)
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+	cargo test --locked --release --target $(DEB_HOST_RUST_TYPE) -j$(or $(JOBS),1) -p apfuse-cli
+endif
+	$(MAKE) -C aurora-installer/tools/upgrade check
+endif
+
+override_dh_auto_install:
+	$(MAKE) -C crates/aurora-stub install AURORA_STUB=$(CURDIR)/$(OUT)/aurora-stub DESTDIR=$(CURDIR)/$(PKG)
+	install -Dm0755 $(OUT)/apfuse $(PKG)/usr/bin/apfuse
+	install -Dm0644 \
+	  crates/aurora-stub/data/stage1-metadata/root-ed25519.der \
+	  crates/aurora-stub/data/stage1-metadata/root-mldsa87.der \
+	  crates/aurora-stub/data/stage1-metadata/root-pins.sha384 \
+	  crates/aurora-stub/data/stage1-metadata/beta.pub \
+	  crates/aurora-stub/data/stage1-metadata/beta-mldsa65.der \
+	  crates/aurora-stub/data/stage1-metadata/beta-subkey-cert.txt \
+	  crates/aurora-stub/data/stage1-metadata/beta-subkey-cert.root-ed25519.sig \
+	  crates/aurora-stub/data/stage1-metadata/beta-subkey-cert.root-mldsa87.sig \
+	  crates/aurora-stub/data/stage1-metadata/revoked-subkeys.txt \
+	  crates/aurora-stub/data/stage1-metadata/revoked-subkeys.root-ed25519.sig \
+	  crates/aurora-stub/data/stage1-metadata/revoked-subkeys.root-mldsa87.sig \
+	  -t $(PKG)/usr/share/aurora-stub/keys/stage1-metadata
+	$(MAKE) -C aurora-installer/tools/upgrade install DESTDIR=$(CURDIR)/$(PKG) PREFIX=/usr
+
+override_dh_clean:
+	dh_clean
+	rm -rf debian/.cargo target

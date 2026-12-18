@@ -1,0 +1,18 @@
+Source: aurora-stub-tools
+Section: admin
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), cargo:native, rustc:native, libstd-rust-dev, python3:native, ca-certificates
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/apfs
+Rules-Requires-Root: no
+
+Package: aurora-stub-tools
+Architecture: arm64
+Depends: openssl (>= 3.5), aurora-bless, aurora-nvram, curl, util-linux, cryptsetup, e2fsprogs, python3, systemd,
+ ${shlibs:Depends}, ${misc:Depends}
+Provides: aurora-stub, apfuse, aurora-upgrade
+Description: Aurora Silicon APFS and boot-stub upgrade tools
+ Command-line tools for inspecting APFS containers (apfuse) and staging or
+ verifying Aurora Linux macOS boot stub upgrades from Linux (aurora-stub,
+ aurora-upgrade, aurora-esp-check, and Recovery enrollment helpers).

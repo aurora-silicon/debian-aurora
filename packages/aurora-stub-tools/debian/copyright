@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: aurora-stub-tools
+Source: https://github.com/aurora-silicon/apfs
+
+Files: *
+Copyright: Aurora Silicon contributors
+License: MIT or GPL-2.0-only
+
+Files: aurora-installer/*
+Copyright: Aurora Silicon contributors
+License: MIT

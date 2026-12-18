@@ -1,0 +1,14 @@
+{
+  "source": "aurora-stub-tools",
+  "version": "0.1.0-1",
+  "kind": "upstream",
+  "upstream": {
+    "pin": "aurora-stub-tools"
+  },
+  "network": true,
+  "changes": "Package aurora-stub and apfuse from aurora-silicon/apfs ceffd9e0 alongside aurora-upgrade, aurora_owner.py, aurora-esp-check, and Recovery shell helpers from aurora-silicon/aurora-installer ae7008f0.",
+  "alarm": [
+    "aurora-stub-tools"
+  ],
+  "notes": "The build fetches the Cargo.lock crates from crates.io (cargo --locked) with Debian's Rust toolchain, installs the 11 public stage1-metadata trust files without touching /etc/aurora/channel, and installs tools/upgrade from the pinned aurora-installer extra source."
+}

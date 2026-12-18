@@ -20,7 +20,7 @@ import updatelib as lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMPLE_RECIPES = (
-    'alsa-ucm-conf-aurora', 'aurora-bless', 'aurora-camera-denoise', 'aurora-diag',
+    'alsa-ucm-conf-aurora', 'aurora-bless', 'aurora-stub-tools', 'aurora-camera-denoise', 'aurora-diag',
     'aurora-kbd-light', 'aurora-neo-platform-config', 'aurora-speaker-upgrade',
     'aurora-xart', 'speakerguardd-v2',
 )
