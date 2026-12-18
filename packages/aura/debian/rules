@@ -5,6 +5,7 @@ include /usr/share/dpkg/pkg-info.mk
 
 COMMIT := $(shell sed -n 's/^commit=//p' debian/aurora-pin)
 STAGE1_COMMIT := 11f47bfdc777da4dbbc44524ffe83883099c4c5e
+STAGE1_VERSION_TAG := 1.0.0b23
 STAGE1_RAW_SHA256 := c127a22605d6e6d1173fbab5f17e7006d8ec7c826216a6377c8ec5753204b5fe
 STAGE1_MACHO_SHA256 := ee6b7a511ab14384f2b03c2991da1f6f3c57c4d46b5c857f2237e2e49d679cf3
 STAGE1_BOOT_MACHO_SHA256 := ba4e99ca191dae351fb81d3ac30743b3e04edc9e4bc032575d2ed1de9a03b7d2
@@ -39,7 +40,7 @@ override_dh_auto_build:
 	install -Dm644 aura-stage1-release/aura.macho $(CURDIR)/$(STAGE1)/aura.macho; \
 	install -Dm644 aura-stage1-release/aura-boot.macho $(CURDIR)/$(STAGE1)/aura-boot.macho; \
 	(cd aura-stage1 && \
-	  unset AURA_VERSION_TAG && \
+	  export AURA_VERSION_TAG="$(STAGE1_VERSION_TAG)" && \
 	  $(MAKE) clean && \
 	  python3 $(CURDIR)/debian/nobody-key.py > $(CURDIR)/$(STAGE1)/nobody.pub && \
 	  $(AURA_MAKE) SECBOOT=audit SECBOOT_FLAVOUR=secure SECBOOT_PUBKEY=$(CURDIR)/$(STAGE1)/nobody.pub && \
