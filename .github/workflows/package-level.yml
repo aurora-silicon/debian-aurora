@@ -35,6 +35,7 @@ jobs:
       namespace-allowed: ${{ steps.route.outputs.namespace-allowed }}
       artifact-ids: ${{ steps.dependencies.outputs.artifact-ids }}
       producers: ${{ steps.dependencies.outputs.producers }}
+      has-reused: ${{ steps.dependencies.outputs.has-reused }}
     steps:
       - name: Check exact Namespace runner eligibility
         id: route
@@ -100,16 +101,34 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Fetch the packages of the earlier levels
-        if: inputs.level > 0
+        if: inputs.level > 0 && needs.gate.outputs.artifact-ids != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.gate.outputs.artifact-ids }}
           path: out/dependencies
       - name: Verify dependencies before installing them in sbuild
-        if: inputs.level > 0
+        if: inputs.level > 0 && needs.gate.outputs.artifact-ids != ''
         env:
           PACKAGE_PRODUCERS: ${{ needs.gate.outputs.producers }}
         run: python3 scripts/deb_provenance.py verify out/dependencies out/packages
+      - name: Stage verified reused dependencies of earlier levels
+        if: inputs.level > 0 && needs.gate.outputs.has-reused == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_PLAN: ${{ inputs.package-plan }}
+          LEVEL: ${{ inputs.level }}
+        run: |
+          set -euo pipefail
+          if ! command -v gpg >/dev/null || ! command -v gpgv >/dev/null; then
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gnupg gpgv >/dev/null
+          fi
+          keyring=$(bash scripts/archive-keyring "$RUNNER_TEMP")
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          printf '%s\n' "$PACKAGE_PLAN" > "$RUNNER_TEMP/package-plan.json"
+          python3 scripts/reuse-served-debs.py --stage-reused "$RUNNER_TEMP/package-plan.json" \
+            --before-level "$LEVEL" --packages out/packages --channel testing \
+            --keyring "$keyring" --releases "$RUNNER_TEMP/releases.json"
       - name: Identify redistributable pinned source archives
         id: source
         env:

@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
-"""Keep the .deb a channel already serves when an unchanged recipe is rebuilt.
+"""Reuse signed .deb packages a channel already serves when recipes are unchanged.
 
-    reuse-served-debs.py --packages DIR --channel testing --keyring FILE --releases FILE
+    reuse-served-debs.py --packages DIR --channel testing --keyring FILE --releases FILE [--stage-reused PLAN]
+    reuse-served-debs.py --stage-reused PLAN --before-level N --packages DIR --channel testing --keyring FILE --releases FILE
+    reuse-served-debs.py --plan PLAN --output FILE --channel testing --keyring FILE --releases FILE
+    reuse-served-debs.py --verify-plan PLAN --channel CHANNEL
 
-A packages run rebuilds every recipe, and the builds are not bit-for-bit
-reproducible. A rebuilt .deb at a version the channel already serves has other
-bytes, and check-repository.py rightly refuses to serve two files under one
-version. That stopped Testing even when no recipe had changed.
+A packages build is not bit-for-bit reproducible, and check-repository.py
+rightly refuses to serve two files under one version. For Testing, a recipe
+whose packages/<recipe> tree, sources.json pin, transitive build dependencies,
+and global build inputs are unchanged since the commit the served snapshot was
+built from — and whose expected binaries are already served in the GPG-signed
+Testing index — can be skipped during planning and staged directly from the
+served channel after full signature, SHA-256 and Debian control verification.
 
-For each .deb in DIR whose package, architecture and version the channel serves
-with other bytes, this puts the served file in its place when the recipe that
-builds it is unchanged: its packages/<recipe> tree and its sources.json pin are
-the same at HEAD as at the commit the served snapshot was built from. The
-served file is read from the channel and must match the SHA256 in its signed
-index. Every other .deb is left as built, so a recipe changed without a new
-version is still refused by the deployment check.
+When a recipe is rebuilt anyway (for example on rebuild-all, a global build
+input change, or a downstream dependency rebuild whose own version did not
+change), each rebuilt .deb whose recipe is unchanged is replaced with the
+served file so the deployment check still passes. Every other .deb is left as
+built, so a recipe changed without a new version is still refused by the
+deployment check.
 
 The served snapshot's commit is the target of the first channel release
 published after the snapshot was signed (FILE: the repository's releases, as
 the GitHub API lists them). Runs that sign a channel do not overlap, so that
-release is the snapshot's. When it cannot be found, nothing is replaced.
+release is the snapshot's.
 """
 import argparse
 import datetime
@@ -28,14 +33,26 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 # A snapshot is published minutes after it is signed.
 PUBLISH_WINDOW = datetime.timedelta(hours=6)
+LEVELS = ('level0', 'level1', 'level2', 'level3')
+# Changes to shared build tooling invalidate skipping so every recipe is
+# exercised under the updated build environment.
+GLOBAL_BUILD_PATHS = (
+    'scripts/build-package',
+    'scripts/recipe.py',
+    'images/base.json',
+    '.github/ci/kernel.sbuildrc',
+    '.github/workflows/package-level.yml',
+)
 
 
 def load(name, filename):
@@ -49,9 +66,9 @@ check = load('check_repository', 'check-repository.py')
 signer = check.signer
 
 
-def served_packages(release, fetch):
-    """{(package, architecture, version): (sha256, Filename)} from the Packages
-    indexes the signed Release lists, each checked against its digest."""
+def served_package_records(release, fetch):
+    """{(package, architecture, version): (sha256, Filename, source)} from the
+    Packages indexes the signed Release lists, each checked against its digest."""
     found = {}
     sums = release.split('\nSHA256:\n', 1)[1] if '\nSHA256:\n' in release else ''
     for line in sums.splitlines():
@@ -64,18 +81,31 @@ def served_packages(release, fetch):
         if data is None or len(data) != int(size) or hashlib.sha256(data).hexdigest() != digest:
             raise SystemExit(f'{name} missing or does not match the signed Release')
         for stanza in data.decode().strip().split('\n\n'):
+            if not stanza.strip():
+                continue
             fields = {}
             for row in stanza.splitlines():
                 key, _, value = row.partition(':')
-                if key in ('Package', 'Architecture', 'Version', 'SHA256', 'Filename'):
+                if key in ('Package', 'Architecture', 'Version', 'SHA256', 'Filename', 'Source'):
                     fields[key] = value.strip()
-            if len(fields) != 5 or not re.fullmatch('[0-9a-f]{64}', fields['SHA256']):
+            required = ('Package', 'Architecture', 'Version', 'SHA256', 'Filename')
+            if any(key not in fields for key in required) or not re.fullmatch('[0-9a-f]{64}', fields['SHA256']):
                 raise SystemExit(f'incomplete package record in {name}')
             if not re.fullmatch(r'pool/main/[A-Za-z0-9.+~_-]+\.deb', fields['Filename']):
                 raise SystemExit(f'unexpected Filename in {name}: {fields["Filename"]}')
-            found[fields['Package'], fields['Architecture'], fields['Version']] = (
-                fields['SHA256'], fields['Filename'])
+            source = fields.get('Source', fields['Package']).split(' ', 1)[0]
+            key = (fields['Package'], fields['Architecture'], fields['Version'])
+            record = (fields['SHA256'], fields['Filename'], source)
+            if key in found and found[key] != record:
+                raise SystemExit(f'conflicting records for {key} across signed Packages indexes')
+            found[key] = record
     return found
+
+
+def served_packages(release, fetch):
+    """{(package, architecture, version): (sha256, Filename)} from the Packages
+    indexes the signed Release lists, each checked against its digest."""
+    return {key: (digest, filename) for key, (digest, filename, _) in served_package_records(release, fetch).items()}
 
 
 def snapshot_commit(releases, channel, signed_at):
@@ -101,8 +131,8 @@ def git(*args):
     return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True)
 
 
-def recipes(root=ROOT):
-    """{Debian source name: (recipe directory, sources.json key or None)} at HEAD.
+def recipe_metadata(root=ROOT):
+    """{recipe directory: (Debian source name, sources.json key or None, version)} at HEAD.
 
     recipe.py reads sources.json under upstream 'pin' (an archive) or 'git' (a
     checkout); the whole record counts, extra sources included."""
@@ -113,8 +143,18 @@ def recipes(root=ROOT):
         keys = {upstream[key] for key in ('pin', 'git') if key in upstream}
         if len(keys) > 1:
             raise SystemExit(f'{path}: more than one sources.json key')
-        found[recipe['source']] = (path.parent.name, next(iter(keys), None))
+        found[path.parent.name] = (recipe['source'], next(iter(keys), None), recipe.get('version'))
     return found
+
+
+def recipes(root=ROOT):
+    """{Debian source name: (recipe directory, sources.json key or None)} at HEAD."""
+    return {source: (directory, pin) for directory, (source, pin, _) in recipe_metadata(root).items()}
+
+
+def build_inputs_unchanged(commit, paths=GLOBAL_BUILD_PATHS):
+    """Whether shared build-infrastructure files are identical at commit and HEAD."""
+    return git('diff', '--quiet', commit, 'HEAD', '--', *paths).returncode == 0
 
 
 def recipe_unchanged(commit, directory, pin):
@@ -139,6 +179,200 @@ def control(deb):
     values = dict(line.split(': ', 1) for line in fields.splitlines() if ': ' in line)
     source = values.get('Source', values['Package']).split(' ', 1)[0]
     return values['Package'], values['Architecture'], values['Version'], source
+
+
+def _group_served_by_source(served_records):
+    by_source = {}
+    for (package, arch, version), (digest, filename, source) in served_records.items():
+        by_source.setdefault(source, []).append((package, arch, version, digest, filename))
+    return by_source
+
+
+def served_entries_for_recipe(recipe, source, served_by_source):
+    """Return sorted served entries for recipe when every served binary for source
+    matches recipe's declared binaries, version and Debian filename, else None."""
+    entries = served_by_source.get(source) or []
+    if not entries:
+        return None
+    version = recipe['version']
+    binaries = recipe['binaries']
+    for package, arch, served_version, _, filename in entries:
+        if served_version != version:
+            return None
+        if binaries.get(package) != arch:
+            return None
+        expected_name = f'{package}_{version.split(":", 1)[-1]}_{arch}.deb'
+        if Path(filename).name != expected_name:
+            return None
+    return sorted(entries)
+
+
+def plan_reusable(levels, depends, served_records, commit, known=None, unchanged=recipe_unchanged,
+                  global_unchanged=build_inputs_unchanged):
+    """Partition planned levels into (build_levels, reused_recipes).
+
+    A recipe is reusable only when global build inputs are unchanged, its own
+    recipe and pin are unchanged, all of its transitive build dependencies are
+    also reusable, and its binaries are present in the GPG-signed served index
+    at the exact planned version and architectures."""
+    if not global_unchanged(commit):
+        return [list(members) for members in levels], []
+    known = recipes() if known is None else known
+    dir_to_meta = {directory: (source, pin) for source, (directory, pin) in known.items()}
+    served_by_source = _group_served_by_source(served_records)
+    direct_ok = {}
+    for members in levels:
+        for item in members:
+            name = item['name']
+            meta = dir_to_meta.get(name)
+            if meta is None:
+                direct_ok[name] = False
+                continue
+            source, pin = meta
+            direct_ok[name] = (
+                bool(unchanged(commit, name, pin))
+                and served_entries_for_recipe(item, source, served_by_source) is not None
+            )
+
+    def reachable(start):
+        seen, stack = set(), [start]
+        while stack:
+            for dep in depends.get(stack.pop(), ()):
+                if dep not in seen:
+                    seen.add(dep)
+                    stack.append(dep)
+        return seen
+
+    reusable = {
+        name for name, ok in direct_ok.items()
+        if ok and all(direct_ok.get(dep, False) for dep in reachable(name))
+    }
+    build_levels = []
+    reused_recipes = []
+    for level_idx, members in enumerate(levels):
+        keep = []
+        for item in members:
+            name = item['name']
+            if name in reusable:
+                reused_recipes.append({
+                    'level': level_idx,
+                    'name': name,
+                    'source': dir_to_meta[name][0],
+                    'version': item['version'],
+                    'binaries': item['binaries'],
+                })
+            else:
+                keep.append(item)
+        build_levels.append(keep)
+    return build_levels, reused_recipes
+
+
+def _parse_plan_field(plan, key, default='[]'):
+    raw = plan.get(key, default)
+    return json.loads(raw) if isinstance(raw, str) else raw
+
+
+def parse_reused(plan, before_level=None):
+    reused = _parse_plan_field(plan, 'reused')
+    if not isinstance(reused, list):
+        raise SystemExit('plan reused field must be a list')
+    if before_level is None:
+        return reused
+    return [entry for entry in reused if entry['level'] < before_level]
+
+
+def verify_plan_coverage(plan, channel, root=ROOT):
+    """Fail closed unless level0..level3 and reused form a disjoint, exact
+    partition of every recipe in packages/*/recipe.json."""
+    if channel not in signer.CHANNELS:
+        raise SystemExit(f'unknown channel {channel}')
+    built = []
+    for level in LEVELS:
+        entries = _parse_plan_field(plan, level)
+        if not isinstance(entries, list):
+            raise SystemExit(f'plan {level} field must be a list')
+        built.extend(entry['name'] for entry in entries)
+    reused = parse_reused(plan)
+    if channel == 'edge' and reused:
+        raise SystemExit('edge channel must not reuse served packages')
+    if len(set(built)) != len(built):
+        raise SystemExit('duplicate recipe in planned build levels')
+    reused_names = [entry['name'] for entry in reused]
+    if len(set(reused_names)) != len(reused_names):
+        raise SystemExit('duplicate recipe in reused list')
+    overlap = set(built) & set(reused_names)
+    if overlap:
+        raise SystemExit(f'recipes present in both build levels and reused list: {", ".join(sorted(overlap))}')
+    meta = recipe_metadata(root)
+    expected = set(meta)
+    planned = set(built) | set(reused_names)
+    missing = expected - planned
+    extra = planned - expected
+    if missing or extra:
+        raise SystemExit(f'plan does not cover packages/ (missing={sorted(missing)}, extra={sorted(extra)})')
+    for entry in reused:
+        name = entry['name']
+        level = entry.get('level')
+        if not isinstance(level, int) or isinstance(level, bool) or not 0 <= level < len(LEVELS):
+            raise SystemExit(f'reused recipe {name} has invalid level {level!r}')
+        source, _, version = meta[name]
+        if entry.get('source') != source or version is None or entry.get('version') != version:
+            raise SystemExit(f'reused recipe {name} does not match packages/{name}/recipe.json')
+        binaries = entry.get('binaries')
+        if not isinstance(binaries, dict) or not binaries:
+            raise SystemExit(f'reused recipe {name} has no declared binaries')
+    return built, reused
+
+
+def stage_reused(packages, reused_recipes, served_records, commit, fetch_deb, known=None,
+                 unchanged=recipe_unchanged, global_unchanged=build_inputs_unchanged, read=control,
+                 metadata=None):
+    """Download, verify and atomically stage reused .deb files into packages."""
+    if not reused_recipes:
+        return []
+    if not global_unchanged(commit):
+        raise SystemExit('global build inputs changed since the served snapshot; cannot reuse recipes')
+    if metadata is None and known is None:
+        metadata = recipe_metadata()
+    if known is None:
+        known = {source: (directory, pin) for directory, (source, pin, _) in metadata.items()}
+    dir_to_meta = {directory: (source, pin) for source, (directory, pin) in known.items()}
+    served_by_source = _group_served_by_source(served_records)
+    with tempfile.TemporaryDirectory() as temporary:
+        staging = Path(temporary)
+        staged = {}
+        for entry in reused_recipes:
+            name = entry['name']
+            meta = dir_to_meta.get(name)
+            if meta is None:
+                raise SystemExit(f'unknown reused recipe {name}')
+            source, pin = meta
+            if entry.get('source') != source:
+                raise SystemExit(f'reused recipe {name}: source {entry.get("source")!r} != {source!r}')
+            if metadata is not None and (metadata[name][2] is None or entry.get('version') != metadata[name][2]):
+                raise SystemExit(f'reused recipe {name}: version {entry.get("version")!r} != {metadata[name][2]!r}')
+            if not unchanged(commit, name, pin):
+                raise SystemExit(f'reused recipe {name} changed since {commit}; cannot reuse')
+            entries = served_entries_for_recipe(entry, source, served_by_source)
+            if entries is None:
+                raise SystemExit(f'reused recipe {name} is missing or mismatched in the signed served index')
+            for package, arch, version, digest, filename in entries:
+                deb_name = Path(filename).name
+                if deb_name in staged or (packages / deb_name).exists():
+                    raise SystemExit(f'reused {deb_name} collides with an existing package')
+                data = fetch_deb(filename)
+                if data is None or hashlib.sha256(data).hexdigest() != digest:
+                    raise SystemExit(f'the served {filename} does not match its signed index')
+                target = staging / deb_name
+                target.write_bytes(data)
+                actual = read(target)
+                if actual != (package, arch, version, source):
+                    raise SystemExit(f'the served {filename} control {actual} does not match index {(package, arch, version, source)}')
+                staged[deb_name] = target
+        packages.mkdir(parents=True, exist_ok=True)
+        for deb_name, target in sorted(staged.items()):
+            shutil.move(str(target), str(packages / deb_name))
+        return sorted(staged)
 
 
 def reuse(packages, served, commit, fetch_deb, known=None, unchanged=recipe_unchanged, read=control):
@@ -167,19 +401,11 @@ def reuse(packages, served, commit, fetch_deb, known=None, unchanged=recipe_unch
     return replaced
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--packages', type=Path, required=True)
-    parser.add_argument('--channel', required=True)
-    parser.add_argument('--keyring', type=Path, required=True)
-    parser.add_argument('--releases', type=Path, required=True)
-    parser.add_argument('--floor', help="the channel's served InRelease (default: the live one)")
-    args = parser.parse_args()
+def _resolve_served(args):
     floor = args.floor or check.live_floor(args.channel)
     served = check.served_snapshot(floor, args.keyring, args.channel)
     if served is None:
-        print(f'The {args.channel} channel serves nothing yet; every .deb stays as built.')
-        return
+        return None
     _, signed_at, release, _ = served
 
     def fetch(name):
@@ -187,13 +413,85 @@ def main():
 
     commit = snapshot_commit(json.loads(args.releases.read_text()), args.channel, signed_at)
     if commit is None or git('cat-file', '-e', f'{commit}^{{commit}}').returncode:
-        print(f'Cannot tell which commit built the served {args.channel} snapshot; every .deb stays as built.')
-        return
+        return None
     base = floor.rsplit('/dists/', 1)[0] + '/'
-    replaced = reuse(args.packages, served_packages(release, fetch), commit,
-                     lambda filename: check.read_floor(urllib.parse.urljoin(base, filename), args.channel))
-    print(f'Served snapshot built from {commit}. Recipe unchanged, served .deb kept: '
-          + (', '.join(replaced) or 'none'))
+    records = served_package_records(release, fetch)
+
+    def fetch_deb(filename):
+        return check.read_floor(urllib.parse.urljoin(base, filename), args.channel)
+
+    return commit, records, fetch_deb
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--packages', type=Path)
+    parser.add_argument('--channel', required=True)
+    parser.add_argument('--keyring', type=Path)
+    parser.add_argument('--releases', type=Path)
+    parser.add_argument('--floor', help="the channel's served InRelease (default: the live one)")
+    parser.add_argument('--plan', type=Path, help='partition a planned build graph into build levels and reused recipes')
+    parser.add_argument('--output', type=Path, help='output JSON path for --plan')
+    parser.add_argument('--stage-reused', type=Path, help='plan JSON containing reused recipes to verify and stage')
+    parser.add_argument('--before-level', type=int, choices=range(1, len(LEVELS) + 1),
+                        help='with --stage-reused, stage only reused dependencies strictly before this level')
+    parser.add_argument('--verify-plan', type=Path, help='verify a plan covers every recipe without overlap')
+    args = parser.parse_args()
+
+    if args.verify_plan:
+        built, reused = verify_plan_coverage(json.loads(args.verify_plan.read_text()), args.channel)
+        print(f'Plan covers {len(built)} built and {len(reused)} reused recipes for {args.channel}.')
+        return
+
+    if args.plan:
+        if not args.output or not args.keyring or not args.releases:
+            parser.error('--plan requires --output, --keyring and --releases')
+        plan_data = json.loads(args.plan.read_text())
+        levels = plan_data['levels']
+        depends = plan_data.get('depends') or {}
+        resolved = _resolve_served(args)
+        if resolved is None:
+            build_levels, reused_recipes = levels, []
+            print(f'No usable served {args.channel} snapshot found; building all recipes.')
+        else:
+            commit, records, _ = resolved
+            build_levels, reused_recipes = plan_reusable(levels, depends, records, commit)
+            built_names = [item['name'] for members in build_levels for item in members]
+            reused_names = [item['name'] for item in reused_recipes]
+            print(f'Served {args.channel} snapshot built from {commit}: '
+                  f'building {len(built_names)}, reusing {len(reused_names)}.')
+            if built_names:
+                print('Building: ' + ', '.join(built_names))
+            if reused_names:
+                print('Reusing: ' + ', '.join(reused_names))
+        args.output.write_text(json.dumps({'levels': build_levels, 'reused': reused_recipes}) + '\n')
+        return
+
+    if not args.packages or not args.keyring or not args.releases:
+        parser.error('--packages, --keyring and --releases are required')
+
+    reused_recipes = []
+    if args.stage_reused:
+        reused_recipes = parse_reused(json.loads(args.stage_reused.read_text()), before_level=args.before_level)
+
+    resolved = _resolve_served(args)
+    if resolved is None:
+        if reused_recipes:
+            raise SystemExit(f'Cannot verify served {args.channel} snapshot to stage {len(reused_recipes)} reused recipes')
+        print(f'Cannot use served {args.channel} snapshot; every .deb stays as built.')
+        return
+
+    commit, records, fetch_deb = resolved
+    staged = stage_reused(args.packages, reused_recipes, records, commit, fetch_deb)
+    if args.before_level is not None:
+        print(f'Served snapshot built from {commit}. Staged {len(staged)} reused dependency .deb(s) '
+              f'before level {args.before_level}.')
+        return
+
+    served = {key: (digest, filename) for key, (digest, filename, _) in records.items()}
+    replaced = reuse(args.packages, served, commit, fetch_deb)
+    print(f'Served snapshot built from {commit}. Staged {len(staged)} reused .deb(s); '
+          'rebuilt unchanged .deb(s) kept from served: ' + (', '.join(replaced) or 'none'))
 
 
 if __name__ == '__main__':

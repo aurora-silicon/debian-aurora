@@ -2,15 +2,19 @@ name: Debian Aurora packages
 on:
   push:
     branches: [main]
-    paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, scripts/deb_provenance.py, images/base.json,
-            sources.json, keys/**, .github/workflows/packages.yml, .github/workflows/package-level.yml,
-            .github/ci/kernel.sbuildrc]
+    paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, scripts/deb_provenance.py,
+            scripts/reuse-served-debs.py, images/base.json, sources.json, keys/**,
+            .github/workflows/packages.yml, .github/workflows/package-level.yml, .github/ci/kernel.sbuildrc]
   workflow_dispatch:
     inputs:
       channel:
         type: choice
         options: [testing, edge]
         default: testing
+      rebuild-all:
+        description: Rebuild every recipe even when already served in Testing
+        type: boolean
+        default: false
       linux-revision:
         description: Selected full Linux main commit (Edge only)
         default: ''
@@ -49,6 +53,7 @@ jobs:
       level1: ${{ steps.plan.outputs.level1 }}
       level2: ${{ steps.plan.outputs.level2 }}
       level3: ${{ steps.plan.outputs.level3 }}
+      reused: ${{ steps.plan.outputs.reused }}
       edge-tag: ${{ steps.edge.outputs.tag }}
       edge-pair: ${{ steps.edge.outputs.pair }}
       linux-source-sha256: ${{ steps.linux-publication.outputs.source-sha256 }}
@@ -118,6 +123,10 @@ jobs:
           printf 'tag=%s\npair=%s\n' "$tag" "$pair" >> "$GITHUB_OUTPUT"
       - name: Order the recipes by their build dependencies
         id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel || 'testing' }}
+          REBUILD_ALL: ${{ inputs.rebuild-all }}
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/levels.py" <<'PY'
@@ -199,25 +208,45 @@ jobs:
               levels[level[name]].append({'name': name, 'runner': runner(name), **identity, 'debug': debug})
           for number, members in enumerate(levels):
               print(f'level {number}:', ' '.join(member['name'] for member in members), file=sys.stderr)
-          Path(sys.argv[1]).write_text(json.dumps(levels) + '\n')
+          plan = {'levels': levels, 'depends': {name: sorted(depends[name]) for name in recipes}}
+          Path(sys.argv[1]).write_text(json.dumps(plan) + '\n')
           PY
-          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP:/plan" -w /src -e BUILDER_UID="$(id -u)" \
+          skip_unchanged=0
+          if [[ $CHANNEL != edge && $REBUILD_ALL != true ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+            skip_unchanged=1
+          fi
+          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP:/plan" -w /src \
+            -e BUILDER_UID="$(id -u)" -e SKIP_UNCHANGED="$skip_unchanged" \
             debian:testing bash -euo pipefail -c '
               apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
-                debian-archive-keyring dpkg-dev git patch python3 xz-utils >/dev/null
+                debian-archive-keyring dpkg-dev git gnupg gpgv patch python3 xz-utils >/dev/null
               useradd --create-home --uid "$BUILDER_UID" builder
-              runuser -u builder -- env PYTHONPATH=/src/scripts PYTHONDONTWRITEBYTECODE=1 python3 /plan/levels.py /plan/levels.json
+              runuser -u builder -- env PYTHONPATH=/src/scripts PYTHONDONTWRITEBYTECODE=1 python3 /plan/levels.py /plan/plan.json
+              if [[ $SKIP_UNCHANGED == 1 ]]; then
+                keyring=$(runuser -u builder -- bash scripts/archive-keyring /plan)
+                runuser -u builder -- env PYTHONPATH=/src/scripts PYTHONDONTWRITEBYTECODE=1 \
+                  python3 scripts/reuse-served-debs.py --plan /plan/plan.json --output /plan/split.json \
+                  --channel testing --keyring "$keyring" --releases /plan/releases.json | tee /plan/reuse-summary.txt
+              else
+                runuser -u builder -- python3 -c "import json; from pathlib import Path; p = json.loads(Path(\"/plan/plan.json\").read_text()); Path(\"/plan/split.json\").write_text(json.dumps({\"levels\": p[\"levels\"], \"reused\": []}) + \"\n\")"
+              fi
             '
           # One job below per level; a deeper graph needs another one.
-          jq -e 'length <= 4' "$RUNNER_TEMP/levels.json" >/dev/null ||
+          jq -e '.levels | length <= 4' "$RUNNER_TEMP/plan.json" >/dev/null ||
             { echo 'The recipes need more than four build levels; add a level job' >&2; exit 1; }
+          if [[ -f $RUNNER_TEMP/reuse-summary.txt ]]; then
+            cat "$RUNNER_TEMP/reuse-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          fi
           for number in 0 1 2 3; do
-            echo "level$number=$(jq -c ".[$number] // []" "$RUNNER_TEMP/levels.json")" >> "$GITHUB_OUTPUT"
+            echo "level$number=$(jq -c ".levels[$number] // []" "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
           done
+          echo "reused=$(jq -c '.reused // []' "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
 
   level0:
     needs: plan
+    if: ${{ needs.plan.outputs.level0 != '[]' }}
     uses: ./.github/workflows/package-level.yml
     permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
@@ -227,7 +256,7 @@ jobs:
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level1:
     needs: [plan, level0]
-    if: needs.plan.outputs.level1 != '[]'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && needs.plan.outputs.level1 != '[]' }}
     uses: ./.github/workflows/package-level.yml
     permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
@@ -236,8 +265,8 @@ jobs:
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level2:
-    needs: [plan, level1]
-    if: needs.plan.outputs.level2 != '[]'
+    needs: [plan, level0, level1]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && needs.plan.outputs.level2 != '[]' }}
     uses: ./.github/workflows/package-level.yml
     permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
@@ -246,8 +275,8 @@ jobs:
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level3:
-    needs: [plan, level2]
-    if: needs.plan.outputs.level3 != '[]'
+    needs: [plan, level0, level1, level2]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && needs.plan.outputs.level3 != '[]' }}
     uses: ./.github/workflows/package-level.yml
     permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
     with:
@@ -260,8 +289,9 @@ jobs:
   # in a container without network.
   sign:
     needs: [plan, level0, level1, level2, level3]
-    # Levels the graph does not need are skipped, not failed.
-    if: ${{ !cancelled() && !failure() && needs.level0.result == 'success' && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
+    # Levels with no changed recipes (or not needed by the graph) are skipped,
+    # not failed; any failed or cancelled level still blocks signing.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     environment: testing-signing
     permissions:
@@ -276,6 +306,14 @@ jobs:
           persist-credentials: false
           # reuse-served-debs.py compares recipes with the served snapshot's commit.
           fetch-depth: 0
+      - name: Verify plan covers every recipe
+        env:
+          PACKAGE_PLAN: ${{ toJSON(needs.plan.outputs) }}
+          CHANNEL: ${{ inputs.channel || 'testing' }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$PACKAGE_PLAN" > "$RUNNER_TEMP/package-plan.json"
+          python3 scripts/reuse-served-debs.py --verify-plan "$RUNNER_TEMP/package-plan.json" --channel "$CHANNEL"
       - name: Select the artifacts of the planned package builds
         id: packages
         env:
@@ -283,26 +321,36 @@ jobs:
           PACKAGE_PLAN: ${{ toJSON(needs.plan.outputs) }}
         run: python3 scripts/deb_provenance.py resolve
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: steps.packages.outputs.artifact-ids != ''
         with:
           artifact-ids: ${{ steps.packages.outputs.artifact-ids }}
           path: unsigned
       - name: Verify the package build provenance
+        if: steps.packages.outputs.artifact-ids != ''
         env:
           PACKAGE_PRODUCERS: ${{ steps.packages.outputs.producers }}
         run: python3 scripts/deb_provenance.py verify unsigned candidate
-      # Every run rebuilds every recipe, and the builds are not reproducible.
-      # Serve the file Testing already serves for a version whose recipe has
-      # not changed, so the deployment check does not refuse a rebuild.
-      - name: Keep the served .deb of each unchanged recipe
+      # Unchanged Testing recipes are skipped in plan and staged here from the
+      # GPG-signed served snapshot; any rebuilt unchanged recipe (for example on
+      # rebuild-all or a downstream dependency rebuild) also keeps its served
+      # bytes so the deployment check does not refuse a rebuild.
+      - name: Stage reused .debs and keep served .debs of unchanged recipes
         if: inputs.channel != 'edge'
         env:
           GH_TOKEN: ${{ github.token }}
+          PACKAGE_PLAN: ${{ toJSON(needs.plan.outputs) }}
         run: |
           set -euo pipefail
+          if ! command -v gpg >/dev/null || ! command -v gpgv >/dev/null; then
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gnupg gpgv >/dev/null
+          fi
           keyring=$(bash scripts/archive-keyring "$RUNNER_TEMP")
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          printf '%s\n' "$PACKAGE_PLAN" > "$RUNNER_TEMP/package-plan.json"
           python3 scripts/reuse-served-debs.py --packages candidate --channel testing --keyring "$keyring" \
-            --releases "$RUNNER_TEMP/releases.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            --releases "$RUNNER_TEMP/releases.json" --stage-reused "$RUNNER_TEMP/package-plan.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Bind the attested DEBs to the selected Linux and Mesa sources
         if: inputs.channel == 'edge'
         env:

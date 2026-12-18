@@ -97,6 +97,33 @@ class NamespaceGateTests(unittest.TestCase):
         for name in expected:
             self.assertEqual(deploy_job['secrets'][name], f'${{{{ secrets.{name} }}}}')
 
+    def test_incremental_reuse_workflow_guards_and_ordering(self):
+        packages = yaml.load((ROOT / '.github/workflows/packages.yml').read_text(), Loader=yaml.BaseLoader)
+        level_wf = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
+        self.assertIn('rebuild-all', packages['on']['workflow_dispatch']['inputs'])
+        self.assertIn('reused', packages['jobs']['plan']['outputs'])
+        for level in ('level0', 'level1', 'level2', 'level3'):
+            self.assertIn(f"needs.plan.outputs.{level} != '[]'", packages['jobs'][level]['if'])
+        for level in ('level1', 'level2', 'level3'):
+            self.assertIn("needs.level0.result == 'skipped'", packages['jobs'][level]['if'])
+        sign_if = packages['jobs']['sign']['if']
+        for level in ('level0', 'level1', 'level2', 'level3'):
+            self.assertIn(f"needs.{level}.result == 'success' || needs.{level}.result == 'skipped'", sign_if)
+        sign_steps = packages['jobs']['sign']['steps']
+        verify_plan = next(i for i, s in enumerate(sign_steps) if '--verify-plan' in s.get('run', ''))
+        resolve = next(i for i, s in enumerate(sign_steps) if 'deb_provenance.py resolve' in s.get('run', ''))
+        stage = next(i for i, s in enumerate(sign_steps) if '--stage-reused' in s.get('run', ''))
+        sign = next(i for i, s in enumerate(sign_steps) if 'sign-repository.py' in s.get('run', ''))
+        self.assertLess(verify_plan, resolve)
+        self.assertLess(resolve, stage)
+        self.assertLess(stage, sign)
+        build_steps = level_wf['jobs']['build']['steps']
+        verify_dep = next(i for i, s in enumerate(build_steps) if 'deb_provenance.py verify' in s.get('run', ''))
+        stage_dep = next(i for i, s in enumerate(build_steps) if '--stage-reused' in s.get('run', ''))
+        build_pkg = next(i for i, s in enumerate(build_steps) if 'scripts/build-package' in s.get('run', ''))
+        self.assertLess(verify_dep, stage_dep)
+        self.assertLess(stage_dep, build_pkg)
+
 
 class ArtifactSelectionTests(unittest.TestCase):
     def setUp(self):
@@ -208,6 +235,37 @@ class ArtifactSelectionTests(unittest.TestCase):
             self.resolve()
         self.jobs[0].update(runner_group_name='GitHub Actions', labels=['ubuntu-24.04-arm'])
         self.assertEqual(self.resolve()[0]['runner_environment'], 'github-hosted')
+
+    def test_planned_reused_filters_by_level_and_allows_empty_producers_in_cli(self):
+        plan = {
+            'allow-namespace': 'true',
+            'level0': '[]',
+            'level1': json.dumps([planned('linux-aurora')]),
+            'level2': '[]',
+            'level3': '[]',
+            'reused': json.dumps([
+                {'level': 0, 'name': 'aura', 'source': 'aura', 'version': '2:1-1', 'binaries': {'aura': 'arm64'}},
+                {'level': 1, 'name': 'mesa', 'source': 'mesa', 'version': '2:1-1', 'binaries': {'mesa': 'arm64'}},
+            ]),
+        }
+        self.assertEqual([r['name'] for r in provenance.planned_reused(plan, 1)], ['aura'])
+        self.assertEqual([r['name'] for r in provenance.planned_reused(plan, 4)], ['aura', 'mesa'])
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / 'github_output'
+            env = {
+                'GITHUB_REPOSITORY': REPOSITORY,
+                'GITHUB_RUN_ID': str(RUN),
+                'GITHUB_OUTPUT': str(output),
+                'PACKAGE_PLAN': json.dumps(plan),
+            }
+            with patch.dict(os.environ, env, clear=False), patch.object(sys, 'argv', ['deb_provenance.py', 'resolve', '--before-level', '1']):
+                provenance.main()
+            self.assertEqual(output.read_text(), 'artifact-ids=\nproducers=[]\nhas-reused=true\n')
+            empty_plan = dict(plan, reused='[]')
+            with patch.dict(os.environ, {**env, 'PACKAGE_PLAN': json.dumps(empty_plan)}, clear=False), \
+                 patch.object(sys, 'argv', ['deb_provenance.py', 'resolve', '--before-level', '1']):
+                with self.assertRaisesRegex(ValueError, 'no planned package artifacts'):
+                    provenance.main()
 
 
 @unittest.skipUnless(shutil.which('dpkg-deb'), 'requires dpkg-deb')

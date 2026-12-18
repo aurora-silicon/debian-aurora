@@ -128,6 +128,237 @@ class ReuseTests(unittest.TestCase):
         self.assertTrue(reuse.recipe_unchanged(head, 'linux-aurora', 'kernel-aurora'))
         self.assertFalse(reuse.recipe_unchanged(head, 'no-such-recipe', None))
         self.assertFalse(reuse.recipe_unchanged(head, 'linux-aurora', 'no-such-pin'))
+        self.assertTrue(reuse.build_inputs_unchanged(head))
+
+
+class IncrementalPlanAndStageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.known = {
+            'libfprint': ('libfprint', 'libfprint'),
+            'fprintd': ('fprintd', None),
+            'firefox': ('firefox', None),
+            'mutter': ('mutter', None),
+            'gnome-settings-daemon': ('gnome-settings-daemon', None),
+            'rust-speakersafetyd': ('speakersafetyd', None),
+        }
+        self.levels = [
+            [
+                {'name': 'firefox', 'runner': 'ubuntu-24.04-arm', 'version': '162.0-1+aurora2',
+                 'binaries': {'firefox': 'arm64', 'firefox-l10n-de': 'all'}, 'debug': []},
+                {'name': 'libfprint', 'runner': 'ubuntu-24.04-arm', 'version': '1:1.94.100-1+aurora3',
+                 'binaries': {'libfprint-2-2': 'arm64', 'libfprint-2-dev': 'arm64'}, 'debug': []},
+                {'name': 'speakersafetyd', 'runner': 'ubuntu-24.04-arm', 'version': '3.0.0-1+aurora1',
+                 'binaries': {'speakersafetyd': 'arm64'}, 'debug': []},
+            ],
+            [
+                {'name': 'fprintd', 'runner': 'ubuntu-24.04-arm', 'version': '1.94.5-4+aurora2',
+                 'binaries': {'fprintd': 'arm64'}, 'debug': []},
+                {'name': 'gnome-settings-daemon', 'runner': 'ubuntu-24.04-arm', 'version': '51.0-2+aurora2',
+                 'binaries': {'gnome-settings-daemon': 'arm64'}, 'debug': []},
+                {'name': 'mutter', 'runner': 'ubuntu-24.04-arm', 'version': '51.0-3+aurora6',
+                 'binaries': {'libmutter-16-0': 'arm64'}, 'debug': []},
+            ],
+        ]
+        self.depends = {
+            'firefox': [],
+            'libfprint': [],
+            'speakersafetyd': [],
+            'fprintd': ['libfprint'],
+            'gnome-settings-daemon': ['mutter'],
+            'mutter': ['gnome-settings-daemon'],
+        }
+        self.pool = {}
+        self.served_records = {}
+        self.add_served('firefox', 'arm64', '162.0-1+aurora2', 'firefox', b'firefox-deb')
+        self.add_served('firefox-l10n-de', 'all', '162.0-1+aurora2', 'firefox', b'firefox-l10n-deb')
+        self.add_served('libfprint-2-2', 'arm64', '1:1.94.100-1+aurora3', 'libfprint', b'libfprint-deb')
+        self.add_served('libfprint-2-dev', 'arm64', '1:1.94.100-1+aurora3', 'libfprint', b'libfprint-dev-deb')
+        self.add_served('speakersafetyd', 'arm64', '3.0.0-1+aurora1', 'rust-speakersafetyd', b'ssd-deb')
+        self.add_served('fprintd', 'arm64', '1.94.5-4+aurora2', 'fprintd', b'fprintd-deb')
+        self.add_served('gnome-settings-daemon', 'arm64', '51.0-2+aurora2', 'gnome-settings-daemon', b'gsd-deb')
+        self.add_served('libmutter-16-0', 'arm64', '51.0-3+aurora6', 'mutter', b'mutter-deb')
+
+    def add_served(self, pkg, arch, version, source, data):
+        filename = f'pool/main/{pkg}_{version.split(":", 1)[-1]}_{arch}.deb'
+        self.served_records[pkg, arch, version] = (sha(data), filename, source)
+        self.pool[filename] = data
+
+    def test_plan_reusable_skips_unchanged_and_rebuilds_transitive_dependents(self):
+        changed = {'libfprint'}
+        build_levels, reused = reuse.plan_reusable(
+            self.levels, self.depends, self.served_records, COMMIT,
+            known=self.known,
+            unchanged=lambda commit, directory, pin: directory not in changed,
+            global_unchanged=lambda commit: True,
+        )
+        self.assertEqual([[m['name'] for m in level] for level in build_levels], [['libfprint'], ['fprintd']])
+        self.assertEqual([r['name'] for r in reused],
+                         ['firefox', 'speakersafetyd', 'gnome-settings-daemon', 'mutter'])
+        self.assertEqual([r['level'] for r in reused], [0, 0, 1, 1])
+
+    def test_plan_reusable_invalidates_mutual_dependency_cycle(self):
+        changed = {'gnome-settings-daemon'}
+        build_levels, reused = reuse.plan_reusable(
+            self.levels, self.depends, self.served_records, COMMIT,
+            known=self.known,
+            unchanged=lambda commit, directory, pin: directory not in changed,
+            global_unchanged=lambda commit: True,
+        )
+        self.assertEqual([[m['name'] for m in level] for level in build_levels],
+                         [[], ['gnome-settings-daemon', 'mutter']])
+        self.assertEqual([r['name'] for r in reused], ['firefox', 'libfprint', 'speakersafetyd', 'fprintd'])
+
+    def test_plan_reusable_forces_full_rebuild_when_global_build_inputs_change(self):
+        build_levels, reused = reuse.plan_reusable(
+            self.levels, self.depends, self.served_records, COMMIT,
+            known=self.known,
+            unchanged=lambda *args: True,
+            global_unchanged=lambda commit: False,
+        )
+        self.assertEqual(build_levels, self.levels)
+        self.assertEqual(reused, [])
+
+    def test_plan_reusable_rebuilds_recipe_missing_or_version_mismatched_in_served_index(self):
+        del self.served_records['speakersafetyd', 'arm64', '3.0.0-1+aurora1']
+        self.served_records['libfprint-2-2', 'arm64', '1:1.94.100-1+aurora2'] = (
+            sha(b'old'), 'pool/main/libfprint-2-2_1.94.100-1+aurora2_arm64.deb', 'libfprint')
+        build_levels, reused = reuse.plan_reusable(
+            self.levels, self.depends, self.served_records, COMMIT,
+            known=self.known,
+            unchanged=lambda *args: True,
+            global_unchanged=lambda commit: True,
+        )
+        self.assertEqual([[m['name'] for m in level] for level in build_levels],
+                         [['libfprint', 'speakersafetyd'], ['fprintd']])
+        self.assertEqual([r['name'] for r in reused], ['firefox', 'gnome-settings-daemon', 'mutter'])
+
+    def test_served_package_records_parses_source_and_rejects_conflicting_indexes(self):
+        arm64_index = (b'Package: asahi-scripts\nSource: update-aura (20261023-13)\nArchitecture: all\n'
+                       b'Version: 20261023-13\nFilename: pool/main/asahi-scripts_20261023-13_all.deb\n'
+                       b'SHA256: ' + b'a' * 64 + b'\n')
+        all_index = arm64_index.replace(b'a' * 64, b'b' * 64)
+        release = (f'Suite: aurora\nSHA256:\n'
+                   f' {sha(arm64_index)} {len(arm64_index)} main/binary-arm64/Packages\n'
+                   f' {sha(all_index)} {len(all_index)} main/binary-all/Packages\n')
+        records = reuse.served_package_records(
+            f'Suite: aurora\nSHA256:\n {sha(arm64_index)} {len(arm64_index)} main/binary-arm64/Packages\n',
+            {'main/binary-arm64/Packages': arm64_index}.get,
+        )
+        self.assertEqual(records['asahi-scripts', 'all', '20261023-13'],
+                         ('a' * 64, 'pool/main/asahi-scripts_20261023-13_all.deb', 'update-aura'))
+        with self.assertRaisesRegex(SystemExit, 'conflicting records'):
+            reuse.served_package_records(release, {
+                'main/binary-arm64/Packages': arm64_index,
+                'main/binary-all/Packages': all_index,
+            }.get)
+
+    def test_verify_plan_coverage_enforces_exact_partition_and_edge_rules(self):
+        tree = self.root / 'repo'
+        for source, (directory, pin) in self.known.items():
+            (tree / 'packages' / directory).mkdir(parents=True)
+            item = next(m for lvl in self.levels for m in lvl if m['name'] == directory)
+            recipe = {'source': source, 'version': item['version'],
+                      **({'upstream': {'pin': pin}} if pin else {})}
+            (tree / 'packages' / directory / 'recipe.json').write_text(json.dumps(recipe))
+
+        plan = {
+            'level0': json.dumps([self.levels[0][1]]),
+            'level1': json.dumps([self.levels[1][0]]),
+            'level2': '[]',
+            'level3': '[]',
+            'reused': json.dumps([
+                {'level': 0, 'name': 'firefox', 'source': 'firefox', 'version': '162.0-1+aurora2',
+                 'binaries': {'firefox': 'arm64', 'firefox-l10n-de': 'all'}},
+                {'level': 0, 'name': 'speakersafetyd', 'source': 'rust-speakersafetyd', 'version': '3.0.0-1+aurora1',
+                 'binaries': {'speakersafetyd': 'arm64'}},
+                {'level': 1, 'name': 'gnome-settings-daemon', 'source': 'gnome-settings-daemon',
+                 'version': '51.0-2+aurora2', 'binaries': {'gnome-settings-daemon': 'arm64'}},
+                {'level': 1, 'name': 'mutter', 'source': 'mutter', 'version': '51.0-3+aurora6',
+                 'binaries': {'libmutter-16-0': 'arm64'}},
+            ]),
+        }
+        built, reused = reuse.verify_plan_coverage(plan, 'testing', root=tree)
+        self.assertEqual(built, ['libfprint', 'fprintd'])
+        self.assertEqual(len(reused), 4)
+
+        with self.assertRaisesRegex(SystemExit, 'edge channel must not reuse'):
+            reuse.verify_plan_coverage(plan, 'edge', root=tree)
+
+        missing = dict(plan, level1='[]')
+        with self.assertRaisesRegex(SystemExit, 'missing='):
+            reuse.verify_plan_coverage(missing, 'testing', root=tree)
+
+        overlap = dict(plan, level0=json.dumps([self.levels[0][0], self.levels[0][1]]))
+        with self.assertRaisesRegex(SystemExit, 'both build levels and reused'):
+            reuse.verify_plan_coverage(overlap, 'testing', root=tree)
+
+    def test_stage_reused_verifies_hash_control_collision_and_stages_atomically(self):
+        out = self.root / 'candidate'
+        reused = [
+            {'level': 0, 'name': 'firefox', 'source': 'firefox', 'version': '162.0-1+aurora2',
+             'binaries': {'firefox': 'arm64', 'firefox-l10n-de': 'all'}},
+            {'level': 0, 'name': 'speakersafetyd', 'source': 'rust-speakersafetyd', 'version': '3.0.0-1+aurora1',
+             'binaries': {'speakersafetyd': 'arm64'}},
+        ]
+        controls = {
+            'firefox_162.0-1+aurora2_arm64.deb': ('firefox', 'arm64', '162.0-1+aurora2', 'firefox'),
+            'firefox-l10n-de_162.0-1+aurora2_all.deb': ('firefox-l10n-de', 'all', '162.0-1+aurora2', 'firefox'),
+            'speakersafetyd_3.0.0-1+aurora1_arm64.deb': ('speakersafetyd', 'arm64', '3.0.0-1+aurora1', 'rust-speakersafetyd'),
+        }
+        staged = reuse.stage_reused(
+            out, reused, self.served_records, COMMIT, self.pool.get,
+            known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+            read=lambda deb: controls[deb.name],
+        )
+        self.assertEqual(staged, sorted(controls))
+        self.assertEqual((out / 'speakersafetyd_3.0.0-1+aurora1_arm64.deb').read_bytes(), b'ssd-deb')
+
+        # Collision with an existing package refuses without modifying destination.
+        with self.assertRaisesRegex(SystemExit, 'collides'):
+            reuse.stage_reused(
+                out, reused[:1], self.served_records, COMMIT, self.pool.get,
+                known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+                read=lambda deb: controls[deb.name],
+            )
+
+        # Tampered second package fails atomically: nothing is written to a fresh directory.
+        fresh = self.root / 'fresh'
+        tampered = dict(self.pool, **{'pool/main/speakersafetyd_3.0.0-1+aurora1_arm64.deb': b'bad'})
+        with self.assertRaisesRegex(SystemExit, 'does not match its signed index'):
+            reuse.stage_reused(
+                fresh, reused, self.served_records, COMMIT, tampered.get,
+                known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+                read=lambda deb: controls[deb.name],
+            )
+        self.assertFalse(fresh.exists())
+
+        # Control metadata mismatch fails closed.
+        bad_controls = dict(controls, **{'speakersafetyd_3.0.0-1+aurora1_arm64.deb':
+                                         ('wrong', 'arm64', '3.0.0-1+aurora1', 'rust-speakersafetyd')})
+        with self.assertRaisesRegex(SystemExit, 'control .* does not match index'):
+            reuse.stage_reused(
+                fresh, reused, self.served_records, COMMIT, self.pool.get,
+                known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+                read=lambda deb: bad_controls[deb.name],
+            )
+        self.assertFalse(fresh.exists())
+
+        # Changed recipe or global build input refuses staging.
+        with self.assertRaisesRegex(SystemExit, 'changed since'):
+            reuse.stage_reused(
+                fresh, reused, self.served_records, COMMIT, self.pool.get,
+                known=self.known, unchanged=lambda *args: False, global_unchanged=lambda commit: True,
+                read=lambda deb: controls[deb.name],
+            )
+        with self.assertRaisesRegex(SystemExit, 'global build inputs changed'):
+            reuse.stage_reused(
+                fresh, reused, self.served_records, COMMIT, self.pool.get,
+                known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: False,
+                read=lambda deb: controls[deb.name],
+            )
 
 
 if __name__ == '__main__':
