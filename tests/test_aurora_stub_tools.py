@@ -31,10 +31,17 @@ class AuroraStubToolsPackagingTests(unittest.TestCase):
 
     def test_rules_moves_channel_default_and_preserves_running_finish_service(self):
         rules = RULES.read_text()
+        control = (PKG_DEBIAN / "control").read_text()
         self.assertIn("install -Dm644 $(PKG)/etc/aurora/channel $(PKG)/usr/share/aurora-stub/channel.default", rules)
         self.assertIn("rm -f $(PKG)/etc/aurora/channel", rules)
         self.assertIn("dh_installsystemd --no-start --no-stop-on-upgrade aurora-stub-finish.service", rules)
         self.assertIn("TMPDIR=$(CURDIR)/debian/.tmp cargo test", rules)
+        self.assertIn("-p apfuse-cli", rules)
+        self.assertIn("stage1_catalog tss upgrade_host", rules)
+        self.assertIn("$(MAKE) -C $(UPGRADE) check", rules)
+        build_dep_line = next(line for line in control.splitlines() if line.startswith("Build-Depends:"))
+        for dep in ("curl", "openssl (>= 3.5)", "zstd"):
+            self.assertIn(dep, build_dep_line)
 
     def test_postinst_seeds_channel_only_when_absent_on_first_configure(self):
         with tempfile.TemporaryDirectory() as td:
