@@ -15,38 +15,8 @@ if [ -f "$old" ] && [ ! -L "$old" ] && grep -q M1N1_UPDATE_DISABLED "$old"; then
     fi
 fi
 # End legacy migration
-if [ ! -e /var/lib/aurora-stub/offer-deferred ]; then
-    os_fw=""
-    for f in /proc/device-tree/chosen/asahi,os-fw-version /proc/device-tree/chosen/os-fw-version; do
-        if [ -r "$f" ]; then
-            os_fw=$(tr -d '\0\r\n' < "$f" 2>/dev/null || true)
-            [ -n "$os_fw" ] && break
-        fi
-    done
-    if [ -n "$os_fw" ]; then
-        case "$os_fw" in
-            27.[2-9]*|2[8-9].*|[3-9][0-9].*)
-                s1=""
-                for f in /proc/device-tree/chosen/aurora,aura-stage1-version /proc/device-tree/chosen/aura-stage1-version; do
-                    if [ -r "$f" ]; then
-                        s1=$(tr -d '\0\r\n' < "$f" 2>/dev/null || true)
-                        [ -n "$s1" ] && break
-                    fi
-                done
-                case "$s1" in
-                    *1.0.0b2[3-9]*|*1.0.0b[3-9][0-9]*|*1.0.0-rc*|*1.0.0|*1.[1-9]*|*[2-9].*) ;;
-                    *)
-                        echo "Aurora Linux Stage 1 upgrade available (${s1:-unknown} -> Aura v1.0.0b23 beta pair)."
-                        echo "Nothing runs automatically. When ready, run: sudo aurora-stub upgrade-aura"
-                        ;;
-                esac
-                ;;
-            *)
-                echo "Aurora Linux boot upgrade available (macOS $os_fw -> 27.2 + Aura v1.0.0b23 beta Stage 1 & Stage 2)."
-                echo "Nothing runs automatically. When ready, run: sudo aurora-stub upgrade-stub"
-                ;;
-        esac
-    fi
+if [ -r /etc/profile.d/aurora-upgrade-offer.sh ]; then
+    (AURORA_OFFER_FORCE=1 . /etc/profile.d/aurora-upgrade-offer.sh) || true
 fi
 fi
 
