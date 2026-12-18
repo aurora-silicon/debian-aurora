@@ -1,0 +1,36 @@
+name: One-time reseal of the APT signing key to ubuntu-aurora
+# Seals the existing Aurora APT signing key + passphrase (libsodium sealed box) to
+# aurora-silicon/ubuntu-aurora's testing-signing environment public key. Only sealed
+# ciphertext is printed; the plaintext never leaves this job. Remove after use.
+on:
+  workflow_dispatch:
+    inputs:
+      target_public_key:
+        description: ubuntu-aurora testing-signing environment public key (base64)
+        required: true
+      target_key_id:
+        description: matching key_id
+        required: true
+permissions:
+  contents: read
+jobs:
+  reseal:
+    runs-on: ubuntu-24.04
+    environment: testing-signing
+    steps:
+      - name: Seal to the target environment key
+        env:
+          KEY: ${{ secrets.DEBIAN_SIGNING_KEY }}
+          PASS: ${{ secrets.DEBIAN_SIGNING_PASSPHRASE }}
+          PUB: ${{ inputs.target_public_key }}
+          KID: ${{ inputs.target_key_id }}
+        run: |
+          python3 -m pip install --quiet pynacl
+          python3 - <<'PY'
+          import base64, hashlib, os
+          from nacl.public import PublicKey, SealedBox
+          box = SealedBox(PublicKey(base64.b64decode(os.environ["PUB"])))
+          for name, var in (("UBUNTU_SIGNING_KEY", "KEY"), ("UBUNTU_SIGNING_PASSPHRASE", "PASS")):
+              v = os.environ[var].encode()
+              print(f"SEALED {name} key_id={os.environ['KID']} sha256={hashlib.sha256(v).hexdigest()} value={base64.b64encode(box.encrypt(v)).decode()}")
+          PY
