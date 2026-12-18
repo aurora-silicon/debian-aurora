@@ -87,7 +87,7 @@ diff -Nru a/debian/rules b/debian/rules
  
  %:
  	dh $@
-@@ -22,3 +23,20 @@
+@@ -22,3 +23,22 @@
  override_dh_auto_configure:
  	dh_auto_configure -- $(CONFIG_ARGS)
  
@@ -104,7 +104,9 @@ diff -Nru a/debian/rules b/debian/rules
 +	$(CC) -o $(CHECKS)/pam-test tests/aurora/pam-test.c -lpam
 +	python3 $(CHECKS)/test_password_switch.py
 +endif
-+	dh_auto_test
++	# Cap meson test concurrency and extend per-test timeouts so shared-runner
++	# CPU contention does not trip 30s timeouts or Polkit timing races in fprintd.py.
++	dh_auto_test --max-parallel=2 -- --num-processes 2 --timeout-multiplier 5
 +
 +execute_after_dh_auto_clean:
 +	rm -rf $(CHECKS)

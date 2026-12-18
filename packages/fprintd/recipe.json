@@ -1,6 +1,6 @@
 {
   "source": "fprintd",
-  "version": "1.94.5-4+aurora2",
+  "version": "1.94.5-4+aurora3",
   "kind": "rebuild",
   "debian": {"source": "fprintd", "version": "1.94.5-4"},
   "changes": "Keep shared Touch ID prints when the reader reports full storage and explain how to make room.\nAurora's fprintd patches (the same as alarm-aurora's fprintd-aurora): keep a print when deleting it from the device fails, report a Touch ID lockout and fall back to the password, say why the reader needs the password, do not ask for a finger the reader will not take, and the opt-in polkit password switch (off unless polkit-password-switch is added to the PAM line).\nBuild against Aurora's libfprint (fp-device.h error codes for the lockout and password reasons) and depend on it; fprintd provides fprintd-aurora.\nThe pam-auth-update profile is on by default and offers a fingerprint to sudo, sudo -i and polkit-1 only, in front of the password, as alarm-aurora does; every other service that includes common-auth asks for the password.\nRun alarm-aurora's checks (account gate, password switch) before Debian's tests.",
