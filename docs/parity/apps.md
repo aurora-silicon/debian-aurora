@@ -10,10 +10,10 @@ Debian testing (forky) at snapshot `20261120T000000Z`.
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.20 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.27 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
-| omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.7-1 | built (emulated, with its test) |
+| omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
 | mil-hwx-compiler | mil-hwx-compiler | upstream | 0.3.1-1 | recipe; blocked on extra sources (built emulated from a simulated source package) |
 | omdrop-awdl | omdrop-awdl | upstream | 0.10.5-1 | recipe; blocked on extra sources (built from a simulated source package) |
 
@@ -225,13 +225,15 @@ a port is possible later: a native package with the plugin files, the D-Bus
 policy and `aurora-polkit-pam`, with dpkg maintainer scripts instead of the
 three pacman hooks.
 
-### omarchy-ane-tools (upstream, 0.5.7-1)
+### omarchy-ane-tools (upstream, 0.5.14-2)
 
 - Binary: omarchy-ane-tools (arm64). Installs omarchy-ane-run (libane linked
-  statically), omarchy-ane-smoke, omarchy-ane-firmware-fetch, the H13 and H14
-  add fixtures in /usr/share/omarchy-ane/fixtures, `70-omarchy-ane.rules`
-  (accel group, 0660) and the `g accel -` sysusers entry
-  (dh_installsysusers runs systemd-sysusers in postinst).
+  statically), omarchy-ane-smoke, omarchy-ane-firmware-fetch, and the H13 and H14
+  add fixtures in /usr/share/omarchy-ane/fixtures. Depends on
+  `aurora-system-fixes (>= 1.27)` for `/dev/accel/accel*` permissions
+  (`70-aurora-accel.rules` with `GROUP="accel"`, `MODE="0660"`,
+  `TAG+="uaccess"` and `aurora-accel.conf` sysusers entry), matching
+  alarm-aurora and fedora-aurora.
 - alarm-aurora's `fix-smoke.py` is `debian/patches/smoke-fixtures-under-prefix.patch`
   (the same two replacements).
 - The check is alarm-aurora's: `python3 tools/test_ane_firmware_fetch.py`

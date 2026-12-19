@@ -2,7 +2,7 @@ Source: aurora-system-fixes
 Section: admin
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13), dh-sequence-installsysusers
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/alarm-aurora
 Rules-Requires-Root: no
@@ -29,4 +29,7 @@ Description: Aurora system drop-ins awaiting named upstream fixes
   - wireless-regdb alternative set to regulatory.db-upstream when in auto mode
     so the upstream-built Aurora kernel verifies regulatory.db signatures;
   - 2 MiB contpte mTHP tmpfiles drop-in (/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf)
-    for 16 KiB Apple Silicon kernels.
+    for 16 KiB Apple Silicon kernels;
+  - /dev/accel/accel* udev permissions (70-aurora-accel.rules) and accel
+    sysusers entry restricting the Neural Engine node to group accel and the
+    active local session user.

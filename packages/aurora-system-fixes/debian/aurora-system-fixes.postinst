@@ -19,4 +19,14 @@ fi
 
 #DEBHELPER#
 
+# Reapply 70-aurora-accel.rules to any /dev/accel/accel* node already present
+# (a change event does not reapply GROUP and MODE); the accel group was created
+# above by systemd-sysusers.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] \
+    && [ -S /run/udev/control ] \
+    && ! systemd-detect-virt -q --chroot 2>/dev/null; then
+    udevadm control --reload >/dev/null 2>&1 || true
+    udevadm trigger --action=add --subsystem-match=accel >/dev/null 2>&1 || true
+fi
+
 exit 0
