@@ -38,7 +38,8 @@ override_dh_auto_build:
 		$(INPUTS)/$(WINE_COMMIT).tar.gz $(INPUTS)/GE-Proton11-9.tar.gz \
 		$(INPUTS)/$(STAGING_COMMIT).tar.gz debian/e813ca5771658b00875924ab88d525322e50d39f.patch \
 		$(INPUTS)/vk.xml $(INPUTS)/video.xml \
-		debian/wine-sve-guard.patch debian/wine-pulse-cap-8ch.patch
+		debian/wine-sve-guard.patch debian/wine-pulse-cap-8ch.patch \
+		$(BUILD)/steam-native/proton/wine-win32u-vulkan-vr-ext-null-guard.patch
 	# Required even with nocheck: refuse an incompatible replacement.
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/ntdll.so \
@@ -46,6 +47,12 @@ override_dh_auto_build:
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/winepulse.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so
+	python3 -B debian/verify-proton.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-unix/win32u.so \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/win32u/win32u.so
+	for soname in libfreetype.so.6 libfontconfig.so.1 libdbus-1.so.3 libEGL.so.1 libvulkan.so.1 liblsteamclient_overlay_bridge.so.1; do \
+		grep -aFq "$$soname" $(BUILD)/ntdll-build/ge/wine/build/dlls/win32u/win32u.so; \
+	done
 
 	AURORA_BUILD_JOBS=$(JOBS) bash debian/build-fex-wine.sh $(BUILD)/fex-wine-build \
 		$(BUILD)/fex-src $(FEX_COMMIT) $(BUILD)/llvm-mingw
@@ -74,6 +81,12 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/winepulse.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so
+	python3 -B debian/verify-proton.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-unix/win32u.so \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/win32u/win32u.so
+	for soname in libfreetype.so.6 libfontconfig.so.1 libdbus-1.so.3 libEGL.so.1 libvulkan.so.1 liblsteamclient_overlay_bridge.so.1; do \
+		grep -aFq "$$soname" $(BUILD)/ntdll-build/ge/wine/build/dlls/win32u/win32u.so; \
+	done
 	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py --fex-wine \
 		$(BUILD)/bundle/files/lib/wine $(BUILD)/fex-wine-build/install/usr/lib/wine
 	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py \
@@ -91,6 +104,7 @@ override_dh_auto_install:
 		$(PROTON_DIR)/vkd3d-proton/aarch64-windows
 	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so $(PROTON_DIR)/ntdll.so
 	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so $(PROTON_DIR)/winepulse.so
+	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/win32u/win32u.so $(PROTON_DIR)/win32u.so
 	install -m755 $(BUILD)/fex-wine-build/install/usr/lib/wine/aarch64-unix/libarm64ecfex.so \
 		$(PROTON_DIR)/fex/aarch64-unix/libarm64ecfex.so
 	install -m755 $(BUILD)/fex-wine-build/install/usr/lib/wine/aarch64-unix/libwow64fex.so \
@@ -110,6 +124,8 @@ override_dh_auto_install:
 	install -D -m644 debian/README.md debian/aurora-proton/usr/share/doc/aurora-proton/README.md
 	install -D -m644 debian/wine-sve-guard.patch debian/aurora-proton/usr/share/doc/aurora-proton/wine-sve-guard.patch
 	install -D -m644 debian/wine-pulse-cap-8ch.patch debian/aurora-proton/usr/share/doc/aurora-proton/wine-pulse-cap-8ch.patch
+	install -D -m644 $(BUILD)/steam-native/proton/wine-win32u-vulkan-vr-ext-null-guard.patch \
+		debian/aurora-proton/usr/share/doc/aurora-proton/wine-win32u-vulkan-vr-ext-null-guard.patch
 	install -D -m644 $(BUILD)/bundle/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/GE-Proton-LICENSE
 	install -D -m644 $(BUILD)/bundle/LICENSE.OFL debian/aurora-proton/usr/share/doc/aurora-proton/GE-Proton-LICENSE.OFL
 	install -D -m644 $(BUILD)/vkd3d-src/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/vkd3d-proton-LICENSE
