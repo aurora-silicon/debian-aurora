@@ -1,0 +1,232 @@
+{
+  "ge_version": "11-9",
+  "ge_commit": "01bfbf67b35418fdd705f2be09e0bfb43eece24b",
+  "wine_commit": "981e2f0b9007fd70a6e0ed6119cb18f4164e26f9",
+  "staging_commit": "6cc805ea57132eeaf44764e9213823c9b8d0d300",
+  "fex_commit": "d1e30b9a90442f36cf687978000d1bd865f16bc5",
+  "vkd3d_commit": "bfdb811c6d7ccd8c6151f19532654b063a6631f2",
+  "steam_native_commit": "e5b26cafd889a5eb194009a03f7cdcff3719dfcc",
+  "llvm_mingw_archive": "llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64.tar.xz",
+  "ge_archive": "GE-Proton11-9-aarch64.tar.gz",
+  "ge_archive_root": "GE-Proton11-9-aarch64",
+  "ge_archive_url": "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-9/GE-Proton11-9-aarch64.tar.gz",
+  "ge_archive_sha256": "948957ea8929b8a1b444c8b9278f87b7cba0006ccfee51cd551ab69555c34265",
+  "vkd3d_patches": [
+    "borealis-queues",
+    "mutable-null-types",
+    "borealis-pass-continuations",
+    "skip-wbi-markers",
+    "desc-gather",
+    "direct-fence-wait",
+    "fence-worker-skip-observed-wait",
+    "latency-critical-threads",
+    "borealis-device-local-suballoc",
+    "borealis-ssbo-32bit-bab",
+    "borealis-push-cbv",
+    "borealis-pass-continuation-subsets",
+    "borealis-hoist-static-cbv",
+    "borealis-copy-desc-vtables",
+    "query-reset-hoist-readonly",
+    "borealis-general-depth-stencil",
+    "borealis-readback-transfer-dst",
+    "rov-sample-interlock"
+  ],
+  "ge_vkd3d_patches": [
+    "0001-vkd3d-bound-present-waits-during-swapchain-drain.patch"
+  ],
+  "fex_submodules": [
+    {
+      "filename": "cpp-optparse-9f94388a339fcbb0bc95c17768eb786c85988f6e.tar.gz",
+      "dest": "Source/Common/cpp-optparse"
+    },
+    {
+      "filename": "drm-headers-3e49836995c1dcb3df709440ad2f270b569c6a5f.tar.gz",
+      "dest": "External/drm-headers"
+    },
+    {
+      "filename": "jemalloc-8436195ad5e1bc347d9b39743af3d29abee59f06.tar.gz",
+      "dest": "External/jemalloc_glibc"
+    },
+    {
+      "filename": "range-v3-ca1388fb9da8e69314dda222dc7b139ca84e092f.tar.gz",
+      "dest": "External/range-v3"
+    },
+    {
+      "filename": "rpmalloc-ed227446afce6ff505b312bae1e10a3daaeeea39.tar.gz",
+      "dest": "External/rpmalloc"
+    },
+    {
+      "filename": "Vulkan-Headers-ee2ec5fd83dafce291024683b50dc89219333076.tar.gz",
+      "dest": "External/Vulkan-Headers"
+    },
+    {
+      "filename": "vixl-6561d40650885ad24fbd0aa0cdb20ccb4808d444.tar.gz",
+      "dest": "External/vixl"
+    },
+    {
+      "filename": "unordered_dense-3234af2c03549bc85656bfd3a86993bf1cd8aef1.tar.gz",
+      "dest": "External/unordered_dense"
+    },
+    {
+      "filename": "fmt-c07e2aa4b130b4fd359a1c6455a5201b17af01fa.tar.gz",
+      "dest": "External/fmt"
+    },
+    {
+      "filename": "xxHash-e626a72bc2321cd320e953a0ccf1584cad60f363.tar.gz",
+      "dest": "External/xxhash"
+    }
+  ],
+  "vkd3d_submodules": [
+    {
+      "filename": "SPIRV-Headers-f88a2d766840fc825af1fc065977953ba1fa4a91.tar.gz",
+      "dest": "khronos/SPIRV-Headers"
+    },
+    {
+      "filename": "Vulkan-Headers-ee2ec5fd83dafce291024683b50dc89219333076.tar.gz",
+      "dest": "khronos/Vulkan-Headers"
+    },
+    {
+      "filename": "dxil-spirv-a781dce9b5f2dd076f419d7f98dcc2dcf5f011d5.tar.gz",
+      "dest": "subprojects/dxil-spirv"
+    },
+    {
+      "filename": "SPIRV-Headers-c63848ecf2200425511319fd8bf2c17b751e501e.tar.gz",
+      "dest": "subprojects/dxil-spirv/third_party/spirv-headers"
+    },
+    {
+      "filename": "dxbc-spirv-d82d9eaa6cab5c7277a6839f328e1b4d2f146894.tar.gz",
+      "dest": "subprojects/dxil-spirv/subprojects/dxbc-spirv"
+    },
+    {
+      "filename": "SPIRV-Headers-c8ad050fcb29e42a2f57d9f59e97488f465c436d.tar.gz",
+      "dest": "subprojects/dxil-spirv/subprojects/dxbc-spirv/submodules/spirv_headers"
+    }
+  ],
+  "downloads": [
+    {
+      "filename": "GE-Proton11-9-aarch64.tar.gz",
+      "url": "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/GE-Proton11-9/GE-Proton11-9-aarch64.tar.gz",
+      "sha256": "948957ea8929b8a1b444c8b9278f87b7cba0006ccfee51cd551ab69555c34265"
+    },
+    {
+      "filename": "981e2f0b9007fd70a6e0ed6119cb18f4164e26f9.tar.gz",
+      "url": "https://github.com/ValveSoftware/wine/archive/981e2f0b9007fd70a6e0ed6119cb18f4164e26f9.tar.gz",
+      "sha256": "db685c888b6b5859b21a2383903a0c894ad3704068df7be4a1c6c07b2211ea08"
+    },
+    {
+      "filename": "GE-Proton11-9.tar.gz",
+      "url": "https://github.com/GloriousEggroll/proton-ge-custom/archive/refs/tags/GE-Proton11-9.tar.gz",
+      "sha256": "1d52c4da7a67115856e7c03c081c15abf768388a87609a2729b0702acd8992a8"
+    },
+    {
+      "filename": "6cc805ea57132eeaf44764e9213823c9b8d0d300.tar.gz",
+      "url": "https://github.com/wine-staging/wine-staging/archive/6cc805ea57132eeaf44764e9213823c9b8d0d300.tar.gz",
+      "sha256": "46fccc6412d5a0ac5e02047a545bba21c3db45abfa1c161119a1de2f7b8cb360"
+    },
+    {
+      "filename": "vk.xml",
+      "url": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/v1.4.357/xml/vk.xml",
+      "sha256": "264d0d7350e37d70c82407fb430d085040fc01a9a961d43dec8c2d6ed1dfd183"
+    },
+    {
+      "filename": "video.xml",
+      "url": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/v1.4.357/xml/video.xml",
+      "sha256": "d018b914014c06605e367a3b929670511e6f6de2f225c405a8b5e2d912408b76"
+    },
+    {
+      "filename": "llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64.tar.xz",
+      "url": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64.tar.xz",
+      "sha256": "6d9442ead9ace3b3e4c3389bfef69f93f873305e0705e6cc60978ac895320872"
+    },
+    {
+      "filename": "fex-d1e30b9a90442f36cf687978000d1bd865f16bc5.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/d1e30b9a90442f36cf687978000d1bd865f16bc5",
+      "sha256": "d6ee024122490beeb0eac263a5581b217be00dae71cd13341a680c15d60b4c5e"
+    },
+    {
+      "filename": "cpp-optparse-9f94388a339fcbb0bc95c17768eb786c85988f6e.tar.gz",
+      "url": "https://codeload.github.com/Sonicadvance1/cpp-optparse/tar.gz/9f94388a339fcbb0bc95c17768eb786c85988f6e",
+      "sha256": "68e6b500890270517d226abbc3610135de1600ddde29f44c9b68cca5e2a17f60"
+    },
+    {
+      "filename": "drm-headers-3e49836995c1dcb3df709440ad2f270b569c6a5f.tar.gz",
+      "url": "https://codeload.github.com/FEX-Emu/drm-headers/tar.gz/3e49836995c1dcb3df709440ad2f270b569c6a5f",
+      "sha256": "3d3653841f81ea5be1a15cd4b458f048c1fffbcd97fcc808454a7fbe7cf1a555"
+    },
+    {
+      "filename": "jemalloc-8436195ad5e1bc347d9b39743af3d29abee59f06.tar.gz",
+      "url": "https://codeload.github.com/FEX-Emu/jemalloc/tar.gz/8436195ad5e1bc347d9b39743af3d29abee59f06",
+      "sha256": "800cc0653f5bc2f0ed2cc7bb383f8eeda1ff94b2e89eaee0ccc57bd5fb002fe4"
+    },
+    {
+      "filename": "range-v3-ca1388fb9da8e69314dda222dc7b139ca84e092f.tar.gz",
+      "url": "https://codeload.github.com/ericniebler/range-v3/tar.gz/ca1388fb9da8e69314dda222dc7b139ca84e092f",
+      "sha256": "57a6fca5d60a85b84e8efecc62f0ca064e6b1f89b97b513284fe7f5bd43d49eb"
+    },
+    {
+      "filename": "rpmalloc-ed227446afce6ff505b312bae1e10a3daaeeea39.tar.gz",
+      "url": "https://codeload.github.com/FEX-Emu/rpmalloc/tar.gz/ed227446afce6ff505b312bae1e10a3daaeeea39",
+      "sha256": "f14761cc0c8976aed669475087021661f269699ef8297885b665eed4b764b087"
+    },
+    {
+      "filename": "Vulkan-Headers-ee2ec5fd83dafce291024683b50dc89219333076.tar.gz",
+      "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/ee2ec5fd83dafce291024683b50dc89219333076",
+      "sha256": "df7a152381a7fdaf98e36de7716b8d6d6ead776764bc76d1a1aef9049d1bca89"
+    },
+    {
+      "filename": "vixl-6561d40650885ad24fbd0aa0cdb20ccb4808d444.tar.gz",
+      "url": "https://codeload.github.com/FEX-Emu/vixl/tar.gz/6561d40650885ad24fbd0aa0cdb20ccb4808d444",
+      "sha256": "03caa03990ee02c6d48781368332c4b9019ec2101addab3aa29eb359bb7d7653"
+    },
+    {
+      "filename": "unordered_dense-3234af2c03549bc85656bfd3a86993bf1cd8aef1.tar.gz",
+      "url": "https://codeload.github.com/martinus/unordered_dense/tar.gz/3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+      "sha256": "aa68d77ef88475db710bf647017f5ccb13ceec6f55f3defa37e995b043eb990b"
+    },
+    {
+      "filename": "fmt-c07e2aa4b130b4fd359a1c6455a5201b17af01fa.tar.gz",
+      "url": "https://codeload.github.com/fmtlib/fmt/tar.gz/c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+      "sha256": "e0099a9035521b29523915fae2e5f1b38229df896191e4a046f7b0d55a45c7d2"
+    },
+    {
+      "filename": "xxHash-e626a72bc2321cd320e953a0ccf1584cad60f363.tar.gz",
+      "url": "https://codeload.github.com/Cyan4973/xxHash/tar.gz/e626a72bc2321cd320e953a0ccf1584cad60f363",
+      "sha256": "34e71c085636fbc1726482996d92719d0a16e6a6097970ecf2990a27b3821162"
+    },
+    {
+      "filename": "vkd3d-proton-bfdb811c6d7ccd8c6151f19532654b063a6631f2.tar.gz",
+      "url": "https://codeload.github.com/HansKristian-Work/vkd3d-proton/tar.gz/bfdb811c6d7ccd8c6151f19532654b063a6631f2",
+      "sha256": "39aa347e6164a272d64951c181152ac12b5f48d9541f4ec94f89162b75656d33"
+    },
+    {
+      "filename": "aurora-steam-native-e5b26cafd889a5eb194009a03f7cdcff3719dfcc.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/aurora-steam-native/tar.gz/e5b26cafd889a5eb194009a03f7cdcff3719dfcc",
+      "sha256": "17ab3a56b4e986b12b962ec00e747a29a4810aa0fd9563a1647fd52443732c16"
+    },
+    {
+      "filename": "SPIRV-Headers-f88a2d766840fc825af1fc065977953ba1fa4a91.tar.gz",
+      "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/f88a2d766840fc825af1fc065977953ba1fa4a91",
+      "sha256": "028424e4934f2ed8567319939e79d0a87e529ac7c504501b8b406f98598bdadd"
+    },
+    {
+      "filename": "dxil-spirv-a781dce9b5f2dd076f419d7f98dcc2dcf5f011d5.tar.gz",
+      "url": "https://codeload.github.com/HansKristian-Work/dxil-spirv/tar.gz/a781dce9b5f2dd076f419d7f98dcc2dcf5f011d5",
+      "sha256": "5f46762b50f9012ce9b047cbb6e87adc5c0ec3d061736f92089fddee86b0671a"
+    },
+    {
+      "filename": "SPIRV-Headers-c63848ecf2200425511319fd8bf2c17b751e501e.tar.gz",
+      "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/c63848ecf2200425511319fd8bf2c17b751e501e",
+      "sha256": "e62af3ae847d3dd4b4cf87ee70a3180bd527594c9f18c20f7434224a2ab20139"
+    },
+    {
+      "filename": "dxbc-spirv-d82d9eaa6cab5c7277a6839f328e1b4d2f146894.tar.gz",
+      "url": "https://codeload.github.com/doitsujin/dxbc-spirv/tar.gz/d82d9eaa6cab5c7277a6839f328e1b4d2f146894",
+      "sha256": "3ff8a9c75845a9b9f3dd0f4fdb82fdbe9d8ee24a31cc6f13473ee62945966022"
+    },
+    {
+      "filename": "SPIRV-Headers-c8ad050fcb29e42a2f57d9f59e97488f465c436d.tar.gz",
+      "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/c8ad050fcb29e42a2f57d9f59e97488f465c436d",
+      "sha256": "5b6f38b430f1c68c7395c570053403da14eb4cecc7fcb4040e7a5248c2f63874"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+#!/usr/bin/make -f
+# Native ARM64 GE-Proton 11-9 fixes: ABI-matched Wine ntdll.so and winepulse.so,
+# matching Aurora FEX Wine DLLs/Unix libraries, and Borealis ARM64X vkd3d-proton.
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+# Inherited distro hardening/LTO flags must not alter the Wine/FEX/vkd3d ABI.
+export DEB_BUILD_MAINT_OPTIONS = hardening=-all optimize=-lto
+export PYTHONDONTWRITEBYTECODE = 1
+
+JOBS := $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),4)
+INPUTS := debian/.inputs
+BUILD := debian/.build
+REVISION := Aurora-Proton11-9-$(DEB_VERSION).debian
+PROTON_DIR := debian/aurora-proton/usr/share/aurora-proton/$(REVISION)
+
+FEX_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["fex_commit"])')
+WINE_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["wine_commit"])')
+STAGING_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["staging_commit"])')
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@if [ "$(DEB_BUILD_ARCH)" != "arm64" ] || [ "$(DEB_HOST_ARCH)" != "arm64" ]; then \
+		echo "aurora-proton requires a native arm64 build" >&2; exit 1; \
+	fi
+	python3 -B debian/fetch-inputs.py debian/inputs.json $(INPUTS) $(BUILD)
+
+override_dh_auto_build:
+	rm -rf $(BUILD)/ntdll-build $(BUILD)/fex-wine-build $(BUILD)/vkd3d-build $(BUILD)/vkd3d-out
+	AURORA_BUILD_JOBS=$(JOBS) bash debian/build-ntdll.sh $(BUILD)/ntdll-build \
+		$(INPUTS)/$(WINE_COMMIT).tar.gz $(INPUTS)/GE-Proton11-9.tar.gz \
+		$(INPUTS)/$(STAGING_COMMIT).tar.gz debian/e813ca5771658b00875924ab88d525322e50d39f.patch \
+		$(INPUTS)/vk.xml $(INPUTS)/video.xml \
+		debian/wine-sve-guard.patch debian/wine-pulse-cap-8ch.patch
+	# Required even with nocheck: refuse an incompatible replacement.
+	python3 -B debian/verify-proton.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-unix/ntdll.so \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so
+	python3 -B debian/verify-proton.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-unix/winepulse.so \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so
+
+	AURORA_BUILD_JOBS=$(JOBS) bash debian/build-fex-wine.sh $(BUILD)/fex-wine-build \
+		$(BUILD)/fex-src $(FEX_COMMIT) $(BUILD)/llvm-mingw
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py --fex-wine \
+		$(BUILD)/bundle/files/lib/wine $(BUILD)/fex-wine-build/install/usr/lib/wine
+
+	env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u OBJCFLAGS -u OBJCXXFLAGS \
+		PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" \
+		meson setup $(BUILD)/vkd3d-build $(BUILD)/vkd3d-src \
+		--cross-file $(BUILD)/vkd3d-src/build-arm64x.txt \
+		--buildtype release --strip -Db_ndebug=true -Denable_tests=false
+	env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u OBJCFLAGS -u OBJCXXFLAGS \
+		PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" \
+		ninja -C $(BUILD)/vkd3d-build -j $(JOBS)
+	install -D -m755 $(BUILD)/vkd3d-build/libs/d3d12/d3d12.dll $(BUILD)/vkd3d-out/d3d12.dll
+	install -D -m755 $(BUILD)/vkd3d-build/libs/d3d12core/d3d12core.dll $(BUILD)/vkd3d-out/d3d12core.dll
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py \
+		--vkd3d $(BUILD)/bundle/files/lib/wine/aarch64-windows \
+		$(BUILD)/bundle/files/lib/wine/vkd3d-proton/aarch64-windows $(BUILD)/vkd3d-out
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -B debian/verify-proton.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-unix/ntdll.so \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so
+	python3 -B debian/verify-proton.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-unix/winepulse.so \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py --fex-wine \
+		$(BUILD)/bundle/files/lib/wine $(BUILD)/fex-wine-build/install/usr/lib/wine
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py \
+		--vkd3d $(BUILD)/bundle/files/lib/wine/aarch64-windows \
+		$(BUILD)/bundle/files/lib/wine/vkd3d-proton/aarch64-windows $(BUILD)/vkd3d-out
+	grep -aq 'Running rasterizer ordered views with sample interlock' $(BUILD)/vkd3d-out/d3d12core.dll
+	test -x $(BUILD)/bundle/proton
+	test -f $(BUILD)/bundle/LICENSE && test -f $(BUILD)/bundle/LICENSE.OFL
+endif
+
+override_dh_auto_install:
+	install -d -m755 $(PROTON_DIR) \
+		$(PROTON_DIR)/fex/aarch64-unix \
+		$(PROTON_DIR)/fex/aarch64-windows \
+		$(PROTON_DIR)/vkd3d-proton/aarch64-windows
+	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so $(PROTON_DIR)/ntdll.so
+	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so $(PROTON_DIR)/winepulse.so
+	install -m755 $(BUILD)/fex-wine-build/install/usr/lib/wine/aarch64-unix/libarm64ecfex.so \
+		$(PROTON_DIR)/fex/aarch64-unix/libarm64ecfex.so
+	install -m755 $(BUILD)/fex-wine-build/install/usr/lib/wine/aarch64-unix/libwow64fex.so \
+		$(PROTON_DIR)/fex/aarch64-unix/libwow64fex.so
+	install -m755 $(BUILD)/fex-wine-build/install/usr/lib/wine/aarch64-windows/libarm64ecfex.dll \
+		$(PROTON_DIR)/fex/aarch64-windows/libarm64ecfex.dll
+	install -m755 $(BUILD)/fex-wine-build/install/usr/lib/wine/aarch64-windows/libwow64fex.dll \
+		$(PROTON_DIR)/fex/aarch64-windows/libwow64fex.dll
+	install -m755 $(BUILD)/vkd3d-out/d3d12.dll $(PROTON_DIR)/vkd3d-proton/aarch64-windows/d3d12.dll
+	install -m755 $(BUILD)/vkd3d-out/d3d12core.dll $(PROTON_DIR)/vkd3d-proton/aarch64-windows/d3d12core.dll
+	install -m755 debian/prepare-proton.py $(PROTON_DIR)/prepare-proton.py
+	install -m644 debian/arm64x.py $(PROTON_DIR)/arm64x.py
+	python3 -B debian/verify-proton.py --arm64x \
+		$(BUILD)/bundle/files/lib/wine/aarch64-windows $(BUILD)/arm64x.json
+	python3 -B debian/write-manifest.py $(PROTON_DIR) debian/inputs.json $(INPUTS) debian $(BUILD)/arm64x.json
+	ln -s $(REVISION) debian/aurora-proton/usr/share/aurora-proton/current
+	install -D -m644 debian/README.md debian/aurora-proton/usr/share/doc/aurora-proton/README.md
+	install -D -m644 debian/wine-sve-guard.patch debian/aurora-proton/usr/share/doc/aurora-proton/wine-sve-guard.patch
+	install -D -m644 debian/wine-pulse-cap-8ch.patch debian/aurora-proton/usr/share/doc/aurora-proton/wine-pulse-cap-8ch.patch
+	install -D -m644 $(BUILD)/bundle/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/GE-Proton-LICENSE
+	install -D -m644 $(BUILD)/bundle/LICENSE.OFL debian/aurora-proton/usr/share/doc/aurora-proton/GE-Proton-LICENSE.OFL
+	install -D -m644 $(BUILD)/vkd3d-src/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/vkd3d-proton-LICENSE
+	install -D -m644 $(BUILD)/vkd3d-src/subprojects/dxil-spirv/LICENSE.MIT \
+		debian/aurora-proton/usr/share/doc/aurora-proton/dxil-spirv-LICENSE.MIT
+	install -D -m644 $(BUILD)/vkd3d-src/subprojects/dxil-spirv/subprojects/dxbc-spirv/LICENSE \
+		debian/aurora-proton/usr/share/doc/aurora-proton/dxbc-spirv-LICENSE
+
+# Retain the checked ELF/PE bytes verbatim; runtime libraries are declared
+# explicitly in debian/control and verified against GE-Proton11-9's originals.
+override_dh_strip override_dh_dwz override_dh_makeshlibs override_dh_shlibdeps:
+
+override_dh_auto_clean:
+	rm -rf $(BUILD) $(INPUTS)
