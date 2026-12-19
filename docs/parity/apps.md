@@ -6,7 +6,7 @@ Debian testing (forky) at snapshot `20261120T000000Z`.
 | --- | --- | --- | --- | --- |
 | networkmanager-aurora | network-manager | rebuild | 1.58.1-1+aurora1 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
-| udisks2 | udisks2 | rebuild | 2.11.2-1+aurora1 | built (cross) |
+| udisks2 | udisks2 | debian | 2.12.0-1 | debian (upstreamed f032f09cc760 in Forky 2.12.0-1) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
@@ -62,10 +62,12 @@ to save emulation time; the native CI build runs the test suites.
 
 ### udisks2
 
-- Binaries: udisks2, udisks2-btrfs, udisks2-lvm2, udisks2-doc, libudisks2-0,
-  libudisks2-dev, gir1.2-udisks-2.0.
-- Patch: `0001-size-nvme-drives-from-their-namespaces.patch`, unchanged
-  (alarm-aurora and fedora-aurora carry the same file).
+- Dropped Aurora's `2.11.2-1+aurora1` rebuild: Debian testing (Forky) now ships
+  `udisks2 2.12.0-1`, which includes upstream commit `f032f09cc760`
+  (`udiskslinuxdrive: Calculate NVMe controller capacity from attached
+  namespaces`, Closes: #1087018) and requires `libblockdev >= 3.6`. Dropping
+  the obsolete rebuild clears the apt-pin-995 holdback so Debian Aurora systems
+  upgrade directly to stock Forky `2.12.0-1`.
 
 ### docker.io (docker)
 

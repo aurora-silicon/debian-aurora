@@ -17,7 +17,7 @@ charge_control_start_threshold or charge_control_end_threshold, leaving
 ChargeThresholdSupported false.
 
 Broaden the fallback pattern to battery:*:*:* so systems without DMI get
-the same 75,80 default as DMI systems while keeping local overrides in
+the same 70,80 default as DMI systems while keeping local overrides in
 61-battery-local.hwdb working for both DMI and non-DMI match strings,
 and add a meson test exercising systemd-hwdb lookups against
 60-upower-battery.hwdb.
@@ -52,7 +52,8 @@ index 9e05042..ba614ad 100644
  
 -battery:*:*:dmi:*
 +battery:*:*:*
-  CHARGE_LIMIT=75,80
+  CHARGE_LIMIT=70,80
+\ No newline at end of file
 diff --git a/rules/meson.build b/rules/meson.build
 index 741de78..671c7a7 100644
 --- a/rules/meson.build
@@ -135,7 +136,7 @@ index 0000000..6c61dc0
 +        shutil.copyfile(hwdb_src, os.path.join(hwdb_dir, "60-upower-battery.hwdb"))
 +        update_hwdb(systemd_hwdb, root)
 +
-+        expected = "CHARGE_LIMIT=75,80"
++        expected = "CHARGE_LIMIT=70,80"
 +        for modalias in (
 +            "battery:macsmc-battery:bq40z651:",
 +            "battery:macsmc-battery::",
