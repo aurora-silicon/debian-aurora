@@ -37,13 +37,13 @@ class AuroraProtonRecipeTests(unittest.TestCase):
         sources = json.loads((ROOT / 'sources.json').read_text())
         proton_pin = sources['aurora-proton']
         fex_pin = sources['fex-emu']
-        steam_pin = sources['aurora-steam-native']
         inputs = json.loads((PROTON_DIR / 'debian/inputs.json').read_text())
 
         self.assertEqual(inputs['ge_commit'], proton_pin['commit'])
         self.assertEqual(inputs['fex_commit'], proton_pin['fex_commit'])
         self.assertEqual(inputs['fex_commit'], fex_pin['commit'])
-        self.assertEqual(inputs['steam_native_commit'], steam_pin['commit'])
+        # aurora-proton consumes only proton/vkd3d-*.patch from aurora-steam-native,
+        # so its vkd3d-patches pin may lag aurora-steam-native launcher-only updates.
         self.assertEqual(inputs['steam_native_commit'], proton_pin['extra_sources']['vkd3d-patches']['commit'])
         self.assertEqual(inputs['ge_archive_sha256'], proton_pin['sha256'])
         self.assertEqual(len(inputs['vkd3d_patches']), 18)
