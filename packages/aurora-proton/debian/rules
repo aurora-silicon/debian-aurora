@@ -12,6 +12,8 @@ export PYTHONDONTWRITEBYTECODE = 1
 JOBS := $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),4)
 INPUTS := debian/.inputs
 BUILD := debian/.build
+export HOME := $(CURDIR)/$(BUILD)/home
+export XDG_CACHE_HOME := $(CURDIR)/$(BUILD)/cache
 REVISION := Aurora-Proton11-9-$(DEB_VERSION).debian
 PROTON_DIR := debian/aurora-proton/usr/share/aurora-proton/$(REVISION)
 
@@ -26,9 +28,11 @@ override_dh_auto_configure:
 	@if [ "$(DEB_BUILD_ARCH)" != "arm64" ] || [ "$(DEB_HOST_ARCH)" != "arm64" ]; then \
 		echo "aurora-proton requires a native arm64 build" >&2; exit 1; \
 	fi
+	mkdir -p "$(HOME)" "$(XDG_CACHE_HOME)"
 	python3 -B debian/fetch-inputs.py debian/inputs.json $(INPUTS) $(BUILD)
 
 override_dh_auto_build:
+	mkdir -p "$(HOME)" "$(XDG_CACHE_HOME)"
 	rm -rf $(BUILD)/ntdll-build $(BUILD)/fex-wine-build $(BUILD)/vkd3d-build $(BUILD)/vkd3d-out
 	AURORA_BUILD_JOBS=$(JOBS) bash debian/build-ntdll.sh $(BUILD)/ntdll-build \
 		$(INPUTS)/$(WINE_COMMIT).tar.gz $(INPUTS)/GE-Proton11-9.tar.gz \
