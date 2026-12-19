@@ -28,6 +28,15 @@ class UpowerRecipeTests(unittest.TestCase):
         self.assertIn('+++ b/debian/aurora/upower-charge-limit-migrate', patch)
         self.assertIn('upower.service.wants/upower-charge-limit-migrate.service', patch)
 
+    def test_patches_drop_upstreamed_1_91_6_kbd_backlight_commits(self):
+        patches = sorted(p.name for p in (UPOWER / 'patches').glob('*.patch'))
+        self.assertEqual(patches, [
+            '0001-linux-Report-valid-macsmc-battery-time-estimates.patch',
+            '0002-tests-cover-charge-based-macsmc-reporting-on-1.91.5.patch',
+            '0006-rules-60-upower-battery-hwdb-match-batteries-without-dmi.patch',
+            '0007-linux-battery-compute-health-capacity-from-charge-full-nominal.patch',
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()
