@@ -1,0 +1,63 @@
+Source: aurora-proton
+Section: games
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Standards-Version: 4.7.2
+Build-Depends:
+ debhelper-compat (= 13),
+ autoconf,
+ automake,
+ bison,
+ ca-certificates,
+ clang:native,
+ cmake,
+ flex,
+ gawk,
+ glslang-tools,
+ libasound2-dev,
+ libpulse-dev,
+ libsystemd-dev,
+ libudev-dev,
+ lld:native,
+ llvm:native,
+ meson,
+ ninja-build,
+ patch,
+ patchelf,
+ perl:native,
+ pkgconf,
+ python3:native,
+ xz-utils
+Rules-Requires-Root: no
+Homepage: https://github.com/GloriousEggroll/proton-ge-custom
+
+Package: aurora-proton
+Architecture: arm64
+Depends:
+ bash,
+ ca-certificates,
+ coreutils,
+ libasound2t64,
+ libc6,
+ libgcc-s1,
+ libpulse0,
+ libstdc++6,
+ libudev1,
+ mesa-vulkan-drivers (>= 27.0.0~devel.202612170351.26d1e3a6869),
+ python3,
+ ${misc:Depends}
+Recommends:
+ libnotify-bin
+Description: Native ARM64 Proton Wine, FEX Wine and Borealis vkd3d-proton fixes
+ Aurora's rebuilt native AArch64 Wine ntdll (handling SME-only SVE signal
+ records), WinePulse (standard layouts up to 7.1), matching Aurora FEX Wine
+ libraries (libarm64ecfex.{dll,so} and libwow64fex.{dll,so}) built from the
+ pinned FEX fork sources aligned with fex-emu, and ARM64X vkd3d-proton
+ (d3d12.dll and d3d12core.dll) built with Aurora's Borealis patches.
+ .
+ Every replacement is verified at build time against GE-Proton11-9's original
+ exports, imports, runtime libraries and symbol version floor. GE's runtime
+ itself is not packaged: on first use Steam and Aurora Play download the
+ pinned GE-Proton11-9 archive (~620 MiB), verify its SHA-256, and prepare a
+ writable per-user compatibility tool (~2 GiB) with these replacements and
+ ARM64X import thunk hotpatches.
