@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-12",
+  "version": "0.1.13-13",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Pass --no-stop-on-upgrade to dh_installsystemd --no-start so upgrades do not emit deb-systemd-invoke stop in preinst and leave aurora-initrd-keymap.path stopped until reboot.\nRefuse first-boot conversion when duplicate partition identifiers make the target ambiguous. Update aurora-platform to 59838f810c2b.",
+  "changes": "Update aurora-platform to 5d899997d352 (prioritize Apple GPU probe and wait for render node before display manager via aurora-gpu-ready.service; also carries per-install filesystem IDs and power-modes EAS/battery-scoped balanced/opt-in secondary cluster offlining).",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
