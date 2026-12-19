@@ -36,15 +36,32 @@ common_flags += \
 	-DCMAKE_ASM_COMPILER_TARGET=$(DEB_HOST_GNU_TYPE)
 endif
 
-# FEXConfig (fex-emu-config) needs Qt 6, which does not cross-build here.
+# FEXConfig (fex-emu-config) needs Qt 6, and the Steam Vulkan thunks need
+# native LLVM/Clang development packages plus the x86-64 cross C/C++ runtime,
+# none of which cross-build here. CI builds fex-emu natively on arm64.
 ifneq (,$(filter cross,$(DEB_BUILD_PROFILES)))
 FEXCONFIG = OFF
+BUILD_VULKAN_THUNKS = OFF
+else ifneq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+FEXCONFIG = OFF
+BUILD_VULKAN_THUNKS = OFF
 else
 FEXCONFIG = ON
+BUILD_VULKAN_THUNKS = ON
+endif
+
+ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+NUMJOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+else
+NUMJOBS = 1
 endif
 
 %:
 	dh $@ --buildsystem=cmake+ninja --builddirectory=build
+
+override_dh_auto_clean:
+	dh_auto_clean
+	rm -rf steam-build thunkgen-src thunkgen-build host-thunks-src host-thunks-build guest-thunks-build
 
 override_dh_auto_configure:
 	dh_auto_configure -- $(common_flags) -DENABLE_LTO=ON \
@@ -52,10 +69,72 @@ override_dh_auto_configure:
 	# The Steam compatibility tool also bundles xxHash.
 	dh_auto_configure --builddirectory=steam-build -- $(common_flags) \
 		-DBUILD_STEAM_SUPPORT=ON -DBUILD_FEXCONFIG=OFF
+ifeq ($(BUILD_VULKAN_THUNKS),ON)
+	# Build standalone thunkgen and the 64-bit Vulkan host/guest thunk pair
+	# for fex-emu-steam so SteamLinuxRuntime_4 Vulkan thunking and
+	# aurora-fex-vk --check find both libraries at ConfigTemplate.json paths.
+	mkdir -p thunkgen-src
+	printf '%s\n' \
+		'cmake_minimum_required(VERSION 3.14)' \
+		'project(aurora-thunkgen C CXX)' \
+		'set(CMAKE_CXX_STANDARD 20)' \
+		'set(FMT_INSTALL OFF)' \
+		'add_subdirectory("$(CURDIR)/External/fmt" fmt)' \
+		'add_subdirectory("$(CURDIR)/ThunkLibs/Generator" generator)' \
+		> thunkgen-src/CMakeLists.txt
+	cmake -S thunkgen-src -B thunkgen-build -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_C_COMPILER=clang \
+		-DCMAKE_CXX_COMPILER=clang++ \
+		-DFMT_MODULE=OFF \
+		-DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+	mkdir -p host-thunks-src
+	printf '%s\n' \
+		'cmake_minimum_required(VERSION 3.14)' \
+		'project(aurora-host-thunks C CXX)' \
+		'set(CMAKE_CXX_STANDARD 20)' \
+		'if (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")' \
+		'  add_compile_definitions(ARCHITECTURE_arm64=1)' \
+		'elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")' \
+		'  add_compile_definitions(ARCHITECTURE_x86_64=1)' \
+		'endif()' \
+		'set(FEX_PROJECT_SOURCE_DIR "$(CURDIR)")' \
+		'set(X86_DEV_ROOTFS "/")' \
+		'set(ENABLE_CLANG_THUNKS ON)' \
+		'set(HOSTLIBS_DATA_DIRECTORY "/usr/lib/$(DEB_HOST_MULTIARCH)/fex-emu")' \
+		'add_executable(thunkgen IMPORTED GLOBAL)' \
+		'set_target_properties(thunkgen PROPERTIES IMPORTED_LOCATION "$(CURDIR)/thunkgen-build/generator/thunkgen")' \
+		'add_library(FEX INTERFACE)' \
+		'add_subdirectory("$(CURDIR)/ThunkLibs/HostLibs" hostlibs)' \
+		> host-thunks-src/CMakeLists.txt
+	dh_auto_configure --sourcedirectory=host-thunks-src --builddirectory=host-thunks-build -- \
+		-DCMAKE_C_COMPILER=clang \
+		-DCMAKE_CXX_COMPILER=clang++ \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+	# Unset arm64 dpkg-buildflags (e.g. -mbranch-protection=standard) before
+	# cross-compiling the x86-64 guest Vulkan thunk library.
+	env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS \
+		cmake -S ThunkLibs/GuestLibs -B guest-thunks-build -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_TOOLCHAIN_FILE=$(CURDIR)/Data/CMake/toolchain_x86_64.cmake \
+		-DENABLE_CLANG_THUNKS=ON \
+		-DCCACHE_PROGRAM=CCACHE_PROGRAM-NOTFOUND \
+		-DBITNESS=64 \
+		-DFEX_PROJECT_SOURCE_DIR=$(CURDIR) \
+		-DX86_DEV_ROOTFS=/ \
+		-DGENERATOR_EXE=$(CURDIR)/thunkgen-build/generator/thunkgen \
+		-DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+endif
 
 override_dh_auto_build:
 	dh_auto_build
 	dh_auto_build --builddirectory=steam-build
+ifeq ($(BUILD_VULKAN_THUNKS),ON)
+	cmake --build thunkgen-build --target thunkgen -j $(NUMJOBS)
+	cmake --build host-thunks-build --target vulkan-host-64 -j $(NUMJOBS)
+	cmake --build guest-thunks-build --target vulkan-guest -j $(NUMJOBS)
+endif
 
 # alarm-aurora's check: the tools report the fork's identity.
 override_dh_auto_test:
@@ -71,10 +150,32 @@ override_dh_auto_install:
 	grep -qaF /run/fex-emu/Config.json debian/tmp/usr/bin/FEX
 	# The Steam tool's depot.
 	set -e; for f in FEXCompatTool usr/bin/FEX usr/bin/FEXServerManager \
+		ConfigTemplate.json usr/share/fex-emu/ThunksDB.json \
 		toolmanifest.vdf emulator.json VERSIONS.txt; do \
 		test -e debian/fex-emu-steam/$(STEAM_TOOL)/$$f; \
 	done
 	grep -qF '$(FEX_DESCRIBE)' debian/fex-emu-steam/$(STEAM_TOOL)/VERSIONS.txt
+ifeq ($(BUILD_VULKAN_THUNKS),ON)
+	# Install self-contained real files matching ConfigTemplate.json so
+	# pressure-vessel exposes both libraries inside SteamLinuxRuntime_4.
+	install -D -m755 host-thunks-build/HostLibs_64/libvulkan-host.so \
+		debian/fex-emu-steam/$(STEAM_TOOL)/usr/lib/aarch64-linux-gnu/fex-emu/HostThunks/libvulkan-host.so
+	install -D -m755 guest-thunks-build/libvulkan-guest.so \
+		debian/fex-emu-steam/$(STEAM_TOOL)/usr/share/fex-emu/GuestThunks/libvulkan-guest.so
+	grep -qF '@FEX_COMPAT_TOOL@/usr/lib/aarch64-linux-gnu/fex-emu/HostThunks' \
+		debian/fex-emu-steam/$(STEAM_TOOL)/ConfigTemplate.json
+	grep -qF '@FEX_COMPAT_TOOL@/usr/share/fex-emu/GuestThunks' \
+		debian/fex-emu-steam/$(STEAM_TOOL)/ConfigTemplate.json
+	# Verify both Vulkan thunks are regular ELF64 files for their target
+	# architectures (183 = AArch64 host, 62 = x86-64 guest) and that the
+	# guest library carries the libvulkan.so.1 SONAME.
+	python3 -c 'import os, struct, sys; \
+assert all(not os.path.islink(p) and os.path.isfile(p) and (h := open(p, "rb").read(20))[:6] == b"\x7fELF\x02\x01" and struct.unpack("<H", h[18:20])[0] == m for p, m in ((sys.argv[1], 183), (sys.argv[2], 62)))' \
+		debian/fex-emu-steam/$(STEAM_TOOL)/usr/lib/aarch64-linux-gnu/fex-emu/HostThunks/libvulkan-host.so \
+		debian/fex-emu-steam/$(STEAM_TOOL)/usr/share/fex-emu/GuestThunks/libvulkan-guest.so
+	readelf -d debian/fex-emu-steam/$(STEAM_TOOL)/usr/share/fex-emu/GuestThunks/libvulkan-guest.so \
+		| grep -qF 'Library soname: [libvulkan.so.1]'
+endif
 	install -m644 debian/compatibilitytool.vdf debian/fex-emu-steam/$(STEAM_TOOL)/
 	# toolmanifest.vdf starts /fex-compat-tool in the tool's root.
 	ln -s FEXCompatTool debian/fex-emu-steam/$(STEAM_TOOL)/fex-compat-tool
@@ -91,6 +192,18 @@ override_dh_installsystemd:
 
 # dwz does not handle all of clang's DWARF 5.
 override_dh_dwz:
+
+# GuestThunks contains a foreign x86-64 ELF inside the arm64 fex-emu-steam
+# package; exclude it from arm64 strip/shlibdeps and keep private Steam thunks
+# out of shlibs.
+override_dh_strip:
+	dh_strip -XGuestThunks
+
+override_dh_makeshlibs:
+	dh_makeshlibs -XGuestThunks -XHostThunks
+
+override_dh_shlibdeps:
+	dh_shlibdeps -XGuestThunks
 
 # Report files nothing installs instead of failing the long build.
 override_dh_missing:
