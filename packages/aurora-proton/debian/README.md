@@ -1,20 +1,22 @@
 # Aurora Proton for native ARM64 Steam on Debian
 
-`aurora-proton` ships rebuilt ARM64 `ntdll.so` and `winepulse.so`, the matching
+`aurora-proton` ships rebuilt ARM64 `ntdll.so`, `winepulse.so` and `win32u.so`, the matching
 Aurora FEX Wine libraries (`libarm64ecfex.{dll,so}` and `libwow64fex.{dll,so}`)
 built purely from the pinned `fex-emu` fork sources, ARM64X `d3d12.dll` and
 `d3d12core.dll` built from vkd3d-proton with Aurora's Borealis patches, the
 attributed LGPL SVE/SME signal-record guard, licences and pinned GE-Proton11-9
-metadata. It rebuilds `ntdll.so` and `winepulse.so` after GE's complete
-Wine-Staging and Wine patch preparation, and builds the FEX Wine DLL + Unix
+metadata. It rebuilds `ntdll.so`, `winepulse.so` and `win32u.so` after GE's complete
+Wine-Staging and Wine patch preparation (including the `win32u` Vulkan VR
+extension NULL-`getenv` guard from `aurora-steam-native`), and builds the FEX Wine DLL + Unix
 library pairs from the same FEX commit and submodule pins as the host `fex-emu`
 package.
 
 The build verifies every replacement against GE's original libraries before
 packaging:
-- `ntdll.so` and `winepulse.so`: refuses exported-symbol changes, additional
+- `ntdll.so`, `winepulse.so` and `win32u.so`: refuses exported-symbol changes, additional
   NEEDED libraries or a GLIBC requirement above GE's original library, and
-  retains its RPATH/RUNPATH.
+  retains its RPATH/RUNPATH (`win32u.so` also verifies all GE runtime dlopen
+  SONAMEs).
 - `libarm64ecfex.dll` and `libwow64fex.dll`: verifies PE export names and
   ordinals match GE's originals and every imported symbol resolves against GE's
   provider DLLs.
@@ -37,7 +39,7 @@ The package is small: GE's full runtime is downloaded on first use, not included
 in the `.deb`. Before starting Steam or Aurora Play, the launcher takes a shared
 use lease, verifies the pinned archive SHA-256, extracts safely in a private
 staging directory, verifies every packaged replacement digest against
-`manifest.json`, replaces `ntdll.so`, `winepulse.so`, `libarm64ecfex.{dll,so}`,
+`manifest.json`, replaces `ntdll.so`, `winepulse.so`, `win32u.so`, `libarm64ecfex.{dll,so}`,
 `libwow64fex.{dll,so}`, vkd3d-proton's `d3d12.dll` and `d3d12core.dll`, and the
 compatibility-tool identifier, patches ARM64X import thunks, and atomically
 publishes a writable revision. GE's other release files and bundled licences

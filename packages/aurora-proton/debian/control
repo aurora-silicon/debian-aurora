@@ -15,9 +15,14 @@ Build-Depends:
  gawk,
  glslang-tools,
  libasound2-dev,
+ libdbus-1-dev,
+ libegl-dev,
+ libfontconfig-dev,
+ libfreetype-dev,
  libpulse-dev,
  libsystemd-dev,
  libudev-dev,
+ libvulkan-dev,
  lld:native,
  llvm:native,
  meson,
@@ -50,7 +55,8 @@ Recommends:
  libnotify-bin
 Description: Native ARM64 Proton Wine, FEX Wine and Borealis vkd3d-proton fixes
  Aurora's rebuilt native AArch64 Wine ntdll (handling SME-only SVE signal
- records), WinePulse (standard layouts up to 7.1), matching Aurora FEX Wine
+ records), WinePulse (standard layouts up to 7.1), win32u (guarding Vulkan VR
+ extension parsers against NULL getenv results), matching Aurora FEX Wine
  libraries (libarm64ecfex.{dll,so} and libwow64fex.{dll,so}) built from the
  pinned FEX fork sources aligned with fex-emu, and ARM64X vkd3d-proton
  (d3d12.dll and d3d12core.dll) built with Aurora's Borealis patches.

@@ -28,6 +28,10 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
             'source': 'winepulse.so',
             'sha256': digest(destination / 'winepulse.so'),
         },
+        'files/lib/wine/aarch64-unix/win32u.so': {
+            'source': 'win32u.so',
+            'sha256': digest(destination / 'win32u.so'),
+        },
         'files/lib/wine/aarch64-unix/libarm64ecfex.so': {
             'source': 'fex/aarch64-unix/libarm64ecfex.so',
             'sha256': digest(destination / 'fex/aarch64-unix/libarm64ecfex.so'),

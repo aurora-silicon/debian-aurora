@@ -141,6 +141,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                     'GE-Proton11-9-aarch64/compatibilitytool.vdf': (b'"GE-Proton11-9-aarch64"\n', 0o644),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/ntdll.so': (b'orig-ntdll', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/winepulse.so': (b'orig-pulse', 0o755),
+                    'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/win32u.so': (b'orig-win32u', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/libarm64ecfex.so': (b'orig-ec-so', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/libwow64fex.so': (b'orig-w64-so', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-windows/libarm64ecfex.dll': (b'orig-ec-dll', 0o755),
@@ -157,10 +158,11 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             ge_archive = inputs_dir / 'GE-Proton11-9-aarch64.tar.gz'
             ge_archive.write_bytes(ge_bytes)
 
-            # Write all 8 replacement payloads.
+            # Write all 9 replacement payloads.
             payloads = {
                 'ntdll.so': b'new-ntdll',
                 'winepulse.so': b'new-pulse',
+                'win32u.so': b'new-win32u',
                 'fex/aarch64-unix/libarm64ecfex.so': b'new-ec-so',
                 'fex/aarch64-unix/libwow64fex.so': b'new-w64-so',
                 'fex/aarch64-windows/libarm64ecfex.dll': b'new-ec-dll',
@@ -178,11 +180,11 @@ class AuroraProtonRecipeTests(unittest.TestCase):
 
             manifest = write_manifest.build_manifest(source_dir, test_spec, inputs_dir, PROTON_DIR / 'debian', {})
             self.assertEqual(manifest['schema'], 2)
-            self.assertEqual(len(manifest['replacements']), 8)
+            self.assertEqual(len(manifest['replacements']), 9)
             self.assertEqual(len(manifest['vkd3d_patches']['order']), 18)
             self.assertEqual(manifest['fex_commit'], real_spec['fex_commit'])
 
-            # Prepare with schema 1 so we exercise full extraction, 8-file replacement, and lease-based pruning.
+            # Prepare with schema 1 so we exercise full extraction, 9-file replacement, and lease-based pruning.
             manifest['schema'] = 1
             (source_dir / 'manifest.json').write_text(json.dumps(manifest))
 
@@ -209,6 +211,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual((target / 'files/lib/wine/vkd3d-proton/aarch64-windows/d3d12.dll').read_bytes(), b'new-d3d12')
             self.assertEqual((target / 'files/lib/wine/vkd3d-proton/aarch64-windows/d3d12core.dll').read_bytes(), b'new-d3d12core')
             self.assertEqual((target / 'files/lib/wine/aarch64-unix/ntdll.so').read_bytes(), b'new-ntdll')
+            self.assertEqual((target / 'files/lib/wine/aarch64-unix/win32u.so').read_bytes(), b'new-win32u')
             self.assertIn('Aurora-Proton11-9', (target / 'compatibilitytool.vdf').read_text())
             self.assertFalse(old_rev.exists(), 'uninstalled old revision should be pruned under exclusive lease')
             self.assertEqual((target / 'user_settings.py').read_text(), 'user_settings = {"PROTON_LOG": "1"}\n')
