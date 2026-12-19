@@ -10,6 +10,7 @@ Three kinds of recipe exist (docs/packaging.md):
 import argparse
 import datetime
 import email.utils
+import fcntl
 import hashlib
 import json
 import os
@@ -277,18 +278,31 @@ def copy_tree(source, destination, skip=()):
 def debian_source(recipe, base, work, cache):
     """Download and unpack the pinned Debian source package with apt, which checks the archive signature."""
     apt = work / 'apt'
-    for directory in ('lists/partial', 'archives/partial', 'etc/preferences.d', 'etc/apt.conf.d'):
+    for directory in ('archives/partial', 'etc/preferences.d', 'etc/apt.conf.d'):
         (apt / directory).mkdir(parents=True, exist_ok=True)
     snapshot = recipe['debian'].get('snapshot')
     mirror = f'https://snapshot.debian.org/archive/debian/{snapshot}' if snapshot else base['mirror']
-    (apt / 'etc/sources.list').write_text(
+    sources_list = (
         f'deb-src [signed-by={base["keyring"]} check-valid-until=no] {mirror} '
         f'{recipe["debian"].get("suite", base["suite"])} '
-        + ' '.join(base['components']) + '\n')
-    options = ['-o', f'Dir::Etc={apt / "etc"}', '-o', f'Dir::State::Lists={apt / "lists"}',
+        + ' '.join(base['components']) + '\n'
+    )
+    (apt / 'etc/sources.list').write_text(sources_list)
+    # Reuse verified apt lists across recipes sharing the exact same sources.list,
+    # locking per lists_dir so parallel recipe.py prepare calls run apt-get update
+    # at most once per snapshot/suite without racing.
+    lists_key = hashlib.sha256(sources_list.encode()).hexdigest()[:16]
+    lists_dir = cache / 'apt-lists' / lists_key
+    (lists_dir / 'partial').mkdir(parents=True, exist_ok=True)
+    options = ['-o', f'Dir::Etc={apt / "etc"}', '-o', f'Dir::State::Lists={lists_dir}',
                '-o', f'Dir::Cache={apt}', '-o', 'Dir::Etc::SourceParts=-', '-o', 'APT::Sandbox::User=root',
                '-o', 'Acquire::Check-Valid-Until=false', '-o', 'Debug::NoLocking=1']
-    subprocess.run(['apt-get', *options, '-qq', 'update'], check=True)
+    ready = lists_dir / '.ready'
+    with open(lists_dir / '.lock', 'w') as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        if not ready.is_file():
+            subprocess.run(['apt-get', *options, '-qq', 'update'], check=True)
+            ready.touch()
     download_dir = cache / 'debian' / recipe['debian']['source']
     download_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run(['apt-get', *options, '-qq', 'source', '--download-only',
