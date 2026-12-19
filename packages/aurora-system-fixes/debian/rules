@@ -26,6 +26,8 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'DefaultTimeoutStopSec=10s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutAbortSec=5s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'ManagerEnvironment=SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=50' 90-aurora-mount-ratelimit.conf
+	grep -Fqx 'SUBSYSTEM=="accel", KERNEL=="accel[0-9]*", GROUP="accel", MODE="0660", TAG+="uaccess"' 70-aurora-accel.rules
+	grep -Fqx 'g accel -' aurora-accel.sysusers
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -41,6 +43,8 @@ override_dh_auto_install:
 	install -Dm644 63-aurora-wake-usb-hid.rules $(UDEV)/rules.d/63-aurora-wake-usb-hid.rules
 	install -Dm644 64-aurora-trackpad-clicks.rules $(UDEV)/rules.d/64-aurora-trackpad-clicks.rules
 	install -Dm644 66-aurora-ddc-i2c.rules $(UDEV)/rules.d/66-aurora-ddc-i2c.rules
+	install -Dm644 70-aurora-accel.rules $(UDEV)/rules.d/70-aurora-accel.rules
+	install -Dm644 aurora-accel.sysusers $(PKG)/usr/lib/sysusers.d/aurora-accel.conf
 	install -Dm644 60_aurora-apple-keys.gschema.override $(PKG)/usr/share/glib-2.0/schemas/60_aurora-apple-keys.gschema.override
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
 	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb

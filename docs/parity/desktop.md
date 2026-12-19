@@ -8,8 +8,8 @@ ones was a cross build (`build-package --cross`) on amd64.
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-2+aurora2 | recipe (source prepared + Qt6 AmbientPolicyTest 8/8 passed; native arm64 CI build pending) |
-| kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-1+aurora1 | built (cross) |
+| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora1 | recipe (synced to Forky 4:6.7.4-3; native arm64 CI build) |
+| kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
@@ -35,7 +35,12 @@ scanout device has no render device (DisplayLink). It is **not needed on
 cross-GPU direct scanout check from `backends/drm` into the compositor in 6.8.
 6.7.4 still checks in `EglGbmLayer::importScanoutBuffer()`
 (`src/backends/drm/drm_egl_layer.cpp`), with the null check on
-`gpu()->renderDevice()`.
+`gpu()->renderDevice()`. Likewise, `EglGbmLayerSurface::createSurface()`
+(`src/backends/drm/drm_egl_layer_surface.cpp`, lines 425-439) in Forky
+`4:6.7.4-3` already guards `doTestFormats(sortedFormats, MultiGpuImportMode::None)`
+with `if (auto surface = ...)` and falls through to `MultiGpuImportMode::GpuCopy`
+and `MultiGpuImportMode::DumbBuffer`, so the Plasma 6.8 `DumbBuffer` fallback
+patch is not needed on 6.7.4.
 
 Build: the one cross attempt failed at 11 % in Debian's packaging, before the
 patched files were compiled. `debian/rules` passes

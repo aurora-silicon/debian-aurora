@@ -18,7 +18,6 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 override_dh_auto_install:
-	install -Dm644 debian/70-omarchy-ane.rules $(PKG)/usr/lib/udev/rules.d/70-omarchy-ane.rules
 	install -Dm755 tools/ane-run $(PKG)/usr/bin/omarchy-ane-run
 	install -Dm755 -t $(PKG)/usr/bin packaging/omarchy-ane-smoke packaging/omarchy-ane-firmware-fetch
 	# omarchy-ane-smoke looks for its programs here.
