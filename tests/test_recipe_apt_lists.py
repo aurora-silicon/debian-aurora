@@ -27,36 +27,57 @@ def make_recipe(source, version='1.0-1', **debian_extra):
     return {'source': source, 'version': f'{version}+aurora1', 'debian': debian}
 
 
+def simulate_apt_list_cleanup(lists_dir):
+    """Simulate apt-get update's pkgAcquire::Clean(Dir::State::Lists)."""
+    for child in lists_dir.iterdir():
+        if child.name not in ('partial', 'auxfiles') and not child.is_dir():
+            child.unlink()
+
+
 class DebianSourceAptListsCacheTests(unittest.TestCase):
-    def test_concurrent_recipes_with_same_sources_list_update_once(self):
+    def test_concurrent_and_staggered_recipes_update_once_across_list_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             cache = root / 'cache'
             updates = []
             lock = threading.Lock()
+            cleaned = threading.Event()
 
             def fake_run(cmd, cwd=None, check=False, stdout=None):
                 if cmd[0] == 'apt-get' and 'update' in cmd:
-                    time.sleep(0.05)
                     lists_opt = next(a for a in cmd if a.startswith('Dir::State::Lists='))
+                    lists_dir = Path(lists_opt.split('=', 1)[1])
+                    simulate_apt_list_cleanup(lists_dir)
+                    cleaned.set()
+                    time.sleep(0.05)
                     with lock:
-                        updates.append(lists_opt)
+                        updates.append(lists_dir)
                 elif cmd[0] == 'dpkg-source':
                     Path(cmd[-1]).mkdir(parents=True, exist_ok=True)
                 return subprocess.CompletedProcess(cmd, 0)
 
             with mock.patch.object(recipe.subprocess, 'run', side_effect=fake_run):
                 with ThreadPoolExecutor(max_workers=4) as pool:
+                    # First wave races on the initial lock; second wave arrives
+                    # strictly after apt-get update's List-Cleanup has run.
                     futures = [
                         pool.submit(recipe.debian_source, make_recipe(f'pkg{i}'), BASE, root / f'work{i}', cache)
-                        for i in range(4)
+                        for i in range(2)
                     ]
+                    self.assertTrue(cleaned.wait(timeout=5))
+                    futures.extend(
+                        pool.submit(recipe.debian_source, make_recipe(f'pkg{i}'), BASE, root / f'work{i}', cache)
+                        for i in range(2, 4)
+                    )
                     for future in futures:
                         future.result()
 
             self.assertEqual(len(updates), 1)
-            lists_dir = Path(updates[0].split('=', 1)[1])
-            self.assertTrue((lists_dir / '.ready').is_file())
+            lists_dir = updates[0]
+            self.assertTrue((lists_dir.parent / '.lock').is_file())
+            self.assertTrue((lists_dir.parent / '.ready').is_file())
+            self.assertFalse((lists_dir / '.lock').exists())
+            self.assertFalse((lists_dir / '.ready').exists())
 
     def test_distinct_snapshot_or_suite_uses_separate_lists_dir(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -67,7 +88,9 @@ class DebianSourceAptListsCacheTests(unittest.TestCase):
             def fake_run(cmd, cwd=None, check=False, stdout=None):
                 if cmd[0] == 'apt-get' and 'update' in cmd:
                     lists_opt = next(a for a in cmd if a.startswith('Dir::State::Lists='))
-                    updates.append(lists_opt)
+                    lists_dir = Path(lists_opt.split('=', 1)[1])
+                    simulate_apt_list_cleanup(lists_dir)
+                    updates.append(lists_dir)
                 elif cmd[0] == 'dpkg-source':
                     Path(cmd[-1]).mkdir(parents=True, exist_ok=True)
                 return subprocess.CompletedProcess(cmd, 0)
@@ -92,6 +115,8 @@ class DebianSourceAptListsCacheTests(unittest.TestCase):
 
             def fake_run(cmd, cwd=None, check=False, stdout=None):
                 if cmd[0] == 'apt-get' and 'update' in cmd:
+                    lists_opt = next(a for a in cmd if a.startswith('Dir::State::Lists='))
+                    simulate_apt_list_cleanup(Path(lists_opt.split('=', 1)[1]))
                     attempts.append(cmd)
                     if len(attempts) == 1:
                         raise subprocess.CalledProcessError(100, cmd)
@@ -106,6 +131,30 @@ class DebianSourceAptListsCacheTests(unittest.TestCase):
                 recipe.debian_source(make_recipe('pkg-b'), BASE, root / 'w3', cache)
 
             self.assertEqual(len(attempts), 2)
+
+    def test_moving_mirror_uses_private_lists_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root / 'cache'
+            moving_base = {**BASE, 'mirror': 'https://deb.debian.org/debian'}
+            updates = []
+
+            def fake_run(cmd, cwd=None, check=False, stdout=None):
+                if cmd[0] == 'apt-get' and 'update' in cmd:
+                    lists_opt = next(a for a in cmd if a.startswith('Dir::State::Lists='))
+                    lists_dir = Path(lists_opt.split('=', 1)[1])
+                    simulate_apt_list_cleanup(lists_dir)
+                    updates.append(lists_dir)
+                elif cmd[0] == 'dpkg-source':
+                    Path(cmd[-1]).mkdir(parents=True, exist_ok=True)
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with mock.patch.object(recipe.subprocess, 'run', side_effect=fake_run):
+                recipe.debian_source(make_recipe('pkg-a'), moving_base, root / 'w1', cache)
+                recipe.debian_source(make_recipe('pkg-b'), moving_base, root / 'w2', cache)
+
+            self.assertEqual(updates, [root / 'w1/apt/lists', root / 'w2/apt/lists'])
+            self.assertFalse((cache / 'apt-lists').exists())
 
 
 if __name__ == '__main__':
