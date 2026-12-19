@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612182215.e5b26cafd88-1",
+  "version": "1:0+git202612190508.c8b15d0dcf9-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Update aurora-steam-native to e5b26cafd88 (PRs #53-#57): install aurora-fex-vk, aurora-core-pin and aurora-core-pinner, Apple Silicon UMA/SLR4/Proton launch defaults, and fail-closed install-script skipping.\nWire optional aurora-proton preparation (Recommends: aurora-proton, prepare-proton, proton-env with shared use-lease pruning, and native-proton.patch) into both steam and aurora-play so Steam and Aurora Play prepare and use aurora-proton automatically when installed.\nsteam: Aurora's `steam` launcher, which registers the processes Steam tracks for a game with GameMode.",
+  "changes": "Update aurora-steam-native to c8b15d0dcf9 (PRs #53-#58): install aurora-fex-vk (with Debian unqualified aurora_icd.json and multiarch bare-soname libvulkan_aurora.so resolution), aurora-core-pin and aurora-core-pinner, Apple Silicon UMA/SLR4/Proton launch defaults, and fail-closed install-script skipping.\nWire optional aurora-proton preparation (Recommends: aurora-proton, prepare-proton, proton-env with shared use-lease pruning, and native-proton.patch) into both steam and aurora-play so Steam and Aurora Play prepare and use aurora-proton automatically when installed.\nsteam: Aurora's `steam` launcher, which registers the processes Steam tracks for a game with GameMode.",
   "alarm": [
     "aurora-steam-native",
     "steam"
