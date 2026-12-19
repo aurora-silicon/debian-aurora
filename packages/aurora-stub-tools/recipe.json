@@ -1,12 +1,12 @@
 {
   "source": "aurora-stub-tools",
-  "version": "0.1.0-2",
+  "version": "0.1.0-3",
   "kind": "upstream",
   "upstream": {
     "pin": "apfs"
   },
   "network": true,
-  "changes": "New package: the Linux tools for upgrading an existing Aurora or Asahi boot stub in place. aurora-upgrade (aurora-installer ae7008f0, tools/upgrade) with aurora-esp-check, the owner module and the Stage 1 enrol and password helpers; aurora-stub and apfuse built from apfs ceffd9e0 with cargo --locked; aurora-stub-finish.service, enabled, which verifies the first Linux boot after an upgrade; the beta Stage 1 metadata keys and /etc/aurora/channel (beta) through install-beta.",
+  "changes": "New package: the Linux tools for upgrading an existing Aurora or Asahi boot stub in place. aurora-upgrade (aurora-installer ae7008f0, tools/upgrade) with aurora-esp-check, the owner module and the Stage 1 enrol and password helpers; aurora-stub and apfuse built from apfs f7444325 with cargo --locked; aurora-stub-finish.service, enabled, which verifies the first Linux boot after an upgrade; the beta Stage 1 metadata keys and /etc/aurora/channel (beta) through install-beta.",
   "alarm": [
     "aurora-upgrade"
   ],
