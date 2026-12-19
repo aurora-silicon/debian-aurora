@@ -130,7 +130,8 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/levels.py" <<'PY'
-          import json, re, subprocess, sys
+          from concurrent.futures import ThreadPoolExecutor
+          import json, os, re, subprocess, sys
           from pathlib import Path
 
           from recipe import dsc_binary_architectures
@@ -153,13 +154,19 @@ jobs:
                       found.add(alternative.split(':')[0])
               return found
 
-          recipes = sorted(path.parent.name for path in Path('packages').glob('*/recipe.json'))
-          built, needs, identities = {}, {}, {}
-          for name in recipes:
+          def prepare_one(name):
               # recipe.py prints the .dsc last; patch output may come before it.
               output = subprocess.run([sys.executable, 'scripts/recipe.py', 'prepare', name, f'out/work/{name}'],
                                       stdout=subprocess.PIPE, text=True, check=True).stdout
-              source = fields(Path(output.splitlines()[-1]))
+              return name, Path(output.splitlines()[-1])
+
+          recipes = sorted(path.parent.name for path in Path('packages').glob('*/recipe.json'))
+          workers = max(1, min(8, os.cpu_count() or 4, len(recipes)))
+          with ThreadPoolExecutor(max_workers=workers) as pool:
+              prepared = dict(pool.map(prepare_one, recipes))
+          built, needs, identities = {}, {}, {}
+          for name in recipes:
+              source = fields(prepared[name])
               for binary in source['Binary'].split(','):
                   binary = binary.strip()
                   if binary in built:
