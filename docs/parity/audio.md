@@ -12,7 +12,7 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
-| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.9-2 | 1.6.9-2+aurora1 | built (cross) |
+| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+aurora1 | recipe (synced to Forky 1.6.12-1) |
 | lsp-plugins-lv2 | lsp-plugins → lsp-plugins-lv2, … | rebuild of 1.2.37-1 | 1.2.37-1+aurora1 | built (cross) |
 | bankstown | bankstown-lv2 | debian | 1.1.0-3+b10 | debian |
 | triforce-lv2 | triforce-lv2 | debian | 0.4.0-1 | debian |

@@ -1,14 +1,15 @@
 {
   "source": "upower",
-  "version": "1.91.5-1+aurora3",
+  "version": "1.91.6-1+aurora1",
   "kind": "rebuild",
   "debian": {
     "source": "upower",
-    "version": "1.91.5-1"
+    "version": "1.91.6-1",
+    "snapshot": "20261219T022952Z"
   },
-  "changes": "Build without libimobiledevice (-Didevice=disabled) so upower does not depend on libplist-2.0-4 (removed by Debian testing's libplist 2.8 transition to libplist-2.0-12) and installs on both the pinned 20261120T000000Z image snapshot and live Debian testing (#56).\nReport the macsmc battery's own time estimates, including at a zero instantaneous rate, with the rate-based estimate as fallback (aurora-silicon/upower).\nUpstream bb7af5f1 and a6d72c77: expose the composite KbdBacklight object only while a keyboard backlight device is present.\nUpstream c2e6e110: destroy the keyboard backlight I/O watch before closing its fd.\nHand a charge limit saved by asahi-scripts' macsmc-battery units to UPower once, before upowerd starts (upower-charge-limit-migrate, as alarm-aurora and fedora-aurora ship it).\nMatch batteries on DMI-less systems in 60-upower-battery.hwdb and compute battery health Capacity from charge_full_nominal when present (aurora-silicon/upower#7, #8).",
+  "changes": "Sync rebuild base to Debian testing 1.91.6-1 to clear apt-pin-995 holdback (drop upstreamed c2e6e110 keyboard backlight I/O watch patch and rebase 0001/0006 onto 1.91.6).\nBuild without libimobiledevice (-Didevice=disabled) so upower does not depend on libplist-2.0-4 (removed by Debian testing's libplist 2.8 transition to libplist-2.0-12) and installs on both the pinned 20261120T000000Z image snapshot and live Debian testing (#56).\nReport the macsmc battery's own time estimates, including at a zero instantaneous rate, with the rate-based estimate as fallback (aurora-silicon/upower).\nUpstream bb7af5f1 and a6d72c77: expose the composite KbdBacklight object only while a keyboard backlight device is present.\nHand a charge limit saved by asahi-scripts' macsmc-battery units to UPower once, before upowerd starts (upower-charge-limit-migrate, as alarm-aurora and fedora-aurora ship it).\nMatch batteries on DMI-less systems in 60-upower-battery.hwdb and compute battery health Capacity from charge_full_nominal when present (aurora-silicon/upower#7, #8).",
   "alarm": [
     "upower-aurora"
   ],
-  "notes": "patches/ is aurora-silicon/upower eb458c81 (the sources.json pin) against upstream v1.91.5, one patch per commit with the merges and the GitHub workflow left out; the patched tree is identical to the pinned commit. packaging.patch adds the migration helper and its unit (pulled in by a static upower.service.wants link as on alarm-aurora) and disables idevice support (-Didevice=disabled, dropping libimobiledevice-dev) while images/base.json remains on 20261120T000000Z across Debian testing's libplist 2.8 transition; iOS battery reporting can be re-enabled once images/base.json moves past that transition. Debian's binary package names are kept."
+  "notes": "patches/ carries aurora-silicon/upower eb458c81 (the sources.json pin) rebased onto Debian testing 1.91.6-1: upstream c2e6e110 (0005) is merged in 1.91.6 and dropped; 0001 and 0006 are rebased cleanly at --fuzz=0 onto 1.91.6 (matching 1.91.6's UpBatteryValues.charge_strategy field and 60-upower-battery.hwdb CHARGE_LIMIT=70,80 default). packaging.patch adds the migration helper and its unit (pulled in by a static upower.service.wants link as on alarm-aurora) and disables idevice support (-Didevice=disabled, dropping libimobiledevice-dev) while images/base.json remains on 20261120T000000Z across Debian testing's libplist 2.8 transition; iOS battery reporting can be re-enabled once images/base.json moves past that transition. Debian's binary package names are kept."
 }

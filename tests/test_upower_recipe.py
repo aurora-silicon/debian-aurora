@@ -11,10 +11,13 @@ class UpowerRecipeTests(unittest.TestCase):
         recipe = json.loads((UPOWER / 'recipe.json').read_text())
         self.assertEqual(recipe['source'], 'upower')
         self.assertEqual(recipe['kind'], 'rebuild')
-        self.assertEqual(recipe['debian'], {'source': 'upower', 'version': '1.91.5-1'})
-        suffix = recipe['version'].removeprefix('1.91.5-1+aurora')
+        self.assertEqual(
+            recipe['debian'],
+            {'source': 'upower', 'version': '1.91.6-1', 'snapshot': '20261219T022952Z'},
+        )
+        suffix = recipe['version'].removeprefix('1.91.6-1+aurora')
         self.assertNotEqual(suffix, recipe['version'])
-        self.assertGreaterEqual(int(suffix), 2)
+        self.assertGreaterEqual(int(suffix), 1)
 
     def test_packaging_patch_disables_idevice_and_keeps_charge_limit_migration(self):
         patch = (UPOWER / 'packaging.patch').read_text()
