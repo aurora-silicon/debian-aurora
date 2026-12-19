@@ -14,14 +14,76 @@ on:
         type: choice
         options: [testing, stable, edge]
         default: testing
+  workflow_run:
+    workflows: [Debian Aurora packages]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 defaults:
   run:
     shell: bash
 jobs:
+  resolve:
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.channel != 'edge' ||
+        (github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main'))) ||
+      (vars.AUTO_BUILD_IMAGES == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      should-build: ${{ steps.resolve.outputs.should-build }}
+      profiles: ${{ steps.resolve.outputs.profiles }}
+      release-tag: ${{ steps.resolve.outputs.release-tag }}
+      channel: ${{ steps.resolve.outputs.channel }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - id: resolve
+        name: Resolve image build matrix and snapshot tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_RELEASE_TAG: ${{ inputs.release-tag }}
+          INPUT_CHANNEL: ${{ inputs.channel || 'testing' }}
+          PACKAGES_RUN_ID: ${{ github.event.workflow_run.id }}
+          PACKAGES_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          PACKAGES_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [[ $EVENT_NAME == workflow_dispatch ]]; then
+            {
+              echo "should-build=true"
+              printf 'profiles=["%s"]\n' "$INPUT_PROFILE"
+              echo "release-tag=$INPUT_RELEASE_TAG"
+              echo "channel=$INPUT_CHANNEL"
+            } >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/resolve-chained-run.py images \
+              --repository "$GITHUB_REPOSITORY" \
+              --run-id "$PACKAGES_RUN_ID" \
+              --run-number "$PACKAGES_RUN_NUMBER" \
+              --head-sha "$PACKAGES_HEAD_SHA" \
+              --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
   image:
-    if: inputs.channel != 'edge' || (github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main')
+    needs: resolve
+    if: >-
+      needs.resolve.outputs.should-build == 'true' &&
+      (needs.resolve.outputs.channel != 'edge' ||
+       (github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main'))
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJson(needs.resolve.outputs.profiles) }}
     runs-on: ubuntu-24.04-arm
     # The Debian base and the desktop come from snapshot.debian.org.
     timeout-minutes: 240
@@ -39,8 +101,8 @@ jobs:
       - name: Fetch and check the signed package snapshot
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-          CHANNEL: ${{ inputs.channel }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.release-tag }}
+          CHANNEL: ${{ needs.resolve.outputs.channel }}
         run: |
           set -euo pipefail
           [[ $RELEASE_TAG =~ ^(testing|stable|edge)-[0-9]{8}\.[0-9]+$ ]]
@@ -65,9 +127,9 @@ jobs:
       # includes aurora-platform's Debian support.
       - name: Build and seal the distribution image
         env:
-          PROFILE: ${{ inputs.profile }}
-          CHANNEL: ${{ inputs.channel }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
+          PROFILE: ${{ matrix.profile }}
+          CHANNEL: ${{ needs.resolve.outputs.channel }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.release-tag }}
         run: |
           set -euo pipefail
           snapshot=()
@@ -83,17 +145,18 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/*-filesystems.tar.zst
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        if: inputs.channel == 'edge'
+      - name: Attest Edge image proof
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: needs.resolve.outputs.channel == 'edge'
         with:
-          subject-path: out/${{ inputs.profile }}-installer/edge-image-proof.json
+          subject-path: out/${{ matrix.profile }}-installer/edge-image-proof.json
       # aurora-distributions' build-payload.yml downloads this artifact by
       # name and reads out/<profile>-filesystems.tar.zst{,.sha256}; the log at
       # the top level keeps the out/ prefix in the artifact.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: ${{ inputs.profile }}-candidate
+          name: ${{ matrix.profile }}-candidate
           compression-level: 0
           path: |
             image-build.log
