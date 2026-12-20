@@ -7,6 +7,18 @@ if [ "$1" = configure ] && [ -f /boot/grub/grub.cfg ] && command -v update-grub 
     update-grub
 fi
 
+# Images built before 20261018.12 applied the presets in full without a line
+# for polkit-agent-helper.socket, which turned it off: Debian's polkitd runs
+# its agent helper only through that socket, so no graphical authentication
+# prompt worked. Turn it on once on those installs.
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 20261018.12 \
+    && [ -f /usr/lib/systemd/system/polkit-agent-helper.socket ]; then
+    systemctl --quiet enable polkit-agent-helper.socket || true
+    if [ -d /run/systemd/system ]; then
+        systemctl --quiet start polkit-agent-helper.socket || true
+    fi
+fi
+
 #DEBHELPER#
 
 exit 0
