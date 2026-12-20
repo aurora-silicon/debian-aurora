@@ -14,6 +14,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
+| aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 1 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
 | plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-2+aurora1 | recipe (synced to Forky 26.134.222-2) |
 | plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |

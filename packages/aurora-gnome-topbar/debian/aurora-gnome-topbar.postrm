@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    if [ -z "${DPKG_ROOT:-}" ] \
+        && [ -x /usr/share/gdm/generate-config ] \
+        && id -u Debian-gdm >/dev/null 2>&1; then
+        /usr/share/gdm/generate-config || true
+    fi
+fi
+
+exit 0

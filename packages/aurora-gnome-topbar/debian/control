@@ -1,0 +1,22 @@
+Source: aurora-gnome-topbar
+Section: gnome
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/fedora-aurora
+Rules-Requires-Root: no
+
+Package: aurora-gnome-topbar
+Architecture: all
+Multi-Arch: foreign
+Depends: gnome-shell (>= 50), dconf-cli, libglib2.0-bin, python3, ${misc:Depends}
+Description: Split GNOME top bar around Apple silicon display cutouts
+ GNOME Shell extension (aurora-topbar@aurorasilicon.org) that splits the
+ top-bar date and time around the display notch or camera cutout using the
+ panel's real aperture geometry, keeping the clock clear of the cutout and
+ privacy indicator.
+ .
+ Notchless displays, notch-hidden (cropped) mode, and external primary
+ monitors keep GNOME's standard centred clock. Also enables the extension on
+ the GDM login screen and syncs user monitors.xml into GDM's greeter config.
