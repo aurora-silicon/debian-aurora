@@ -1,12 +1,12 @@
 {
   "source": "aurora-flatpak-gl",
-  "version": "27.0.0~devel.202612200109.8cbfbe740bd-1",
+  "version": "27.0.0~devel.202612200926.ff856dd1b10-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora"
   },
   "network": true,
-  "changes": "Update Mesa to 8cbfbe740bd (aurora-wip, 27.0.0 aurora-agx) with aurora-silicon/mesa#3083 (keep display fd when no other GPU preferred) and GPU memory/performance improvements (#3052-#3084).\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
+  "changes": "Update Mesa to ff856dd1b10 (aurora-wip) with HDR WSI: separate Wayland alpha/opaque modifiers and direct-display HDR alpha fallbacks (mesa#3207), plus the AGX3, Borealis and compiler work merged on 2026-12-20 (mesa#3086-#3218).\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
   "alarm": [
     "aurora-flatpak-gl"
   ],
