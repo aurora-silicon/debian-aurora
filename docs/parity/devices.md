@@ -16,7 +16,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-xart | aurora-xart | aurora-xart (all) | upstream | 0.2.0-1 | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-4 | built on amd64 |
-| aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | source tested, arm64 package pending |
+| aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | source tested, arm64 package pending |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
@@ -246,6 +246,8 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
 
 ### aurora-kbd-light (upstream, 0.1.0-6)
 
+- The arm64 cross build compiled and ran the display-light checks with the target compiler. A clean installation and upgrades from the signed Testing package `0.1.0-5` passed in a container.
+- Debian uses upstream's `install-core` target. It retains the unlock helper and omits the mkinitcpio hook and configuration. On upgrade, dpkg saves an edited `/etc/mkinitcpio.conf.d/95-aurora-kbd-light.conf` as `.dpkg-bak` and removes an unmodified copy.
 - At `919b003d`, eight synthetic input cases passed on two Arm Macs. They covered key presses and releases, touch, mouse buttons, pointer movement, sync events and the lid switch.
 
 - alarm's udev rule is installed as /usr/lib/udev/rules.d/90-aurora-kbd-light.rules.

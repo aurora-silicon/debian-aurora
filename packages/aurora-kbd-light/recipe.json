@@ -5,7 +5,7 @@
   "upstream": {
     "pin": "aurora-kbd-light"
   },
-  "changes": "Refresh keyboard backlight input handling and build the display-light tests with the target compiler.",
+  "changes": "Refresh keyboard backlight input handling and build the display-light tests with the target compiler. Stop installing mkinitcpio hooks on Debian.",
   "alarm": [
     "aurora-kbd-light"
   ]

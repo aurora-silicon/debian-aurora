@@ -5,8 +5,9 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 %:
 	dh $@
 
+# dh_auto_install would also invoke install, which adds mkinitcpio hooks.
 override_dh_auto_install:
-	dh_auto_install -- install-core PREFIX=/usr UNITDIR=/usr/lib/systemd/system USERUNITDIR=/usr/lib/systemd/user
+	$(MAKE) install-core DESTDIR="$(CURDIR)/debian/aurora-kbd-light" PREFIX=/usr UNITDIR=/usr/lib/systemd/system USERUNITDIR=/usr/lib/systemd/user
 
 # The check target compiles its own test binary with the package CFLAGS.
 override_dh_auto_test:
