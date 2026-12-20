@@ -7,8 +7,8 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | --- | --- | --- | --- | --- |
 | aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-1 | built (cross) |
 | speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-22 | source package checked, arm64 pending |
-| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-25 | built (all on amd64) |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-23 | source package checked, arm64 pending |
+| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-26 | recipe moved, package build pending |
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
@@ -206,15 +206,17 @@ uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
-Revision 22 uses [d08c18e3](https://github.com/aurora-silicon/speakerguardd/commit/d08c18e319de955667de75700a77b5943127c8aa).
-Named capture streams return to the processed microphone when the lid
-reopens. PreRoll keeps the start of a sound even if it begins partway
-through a held block. Live verification checks real-time scheduling before
-and after the silent pilots and rejects a new protection grant after the
-initial wake. The source package built on amd64. Of 485 session and
-provisioning tests, 484 passed, including the private WirePlumber test
-for microphone recovery. The device-tree integration test was skipped.
-An arm64 package build and live verification on a Mac are pending.
+Revision 23 uses [6fd616d1](https://github.com/aurora-silicon/speakerguardd/commit/6fd616d16ca2fcf7158f622b0f06fd45bcc95bb6)
+(speakerguardd main 83396b9f plus speakerguardd#451). With no user yet (a
+fresh install's first boot), provisioning is recorded as deferred instead of
+failed: nothing is granted, the self-check and the supervisor are skipped
+instead of failing by dependency, and the first login on seat0 provisions
+with every check. It also brings in speakerguardd#442, #444 (SELinux, not
+used by Debian) and #445 (a developer tool, not installed). Upstream's
+session and provisioning suites pass at 6fd616d1 (216 provisioning tests).
+No Debian package was built for this revision on a Debian host; the arm64
+package build and live verification on a Mac are pending, as for
+revision 22 (d08c18e3, which built as a source package on amd64).
 
 The package includes four crates built with `cargo --locked` and Debian's toolchain,
 the session helpers, gate.json, parity.json, the reference graphs, the sgv2
@@ -229,7 +231,7 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-Revision 25 pins the same d08c18e3 source as the v2 daemon. The package
+Revision 26 pins the same 6fd616d1 source as the v2 daemon (revision 25, d08c18e3, built on amd64). The package
 installs the unit for the next boot with `dh_installsystemd --no-start`.
 The image builder checks for the link in `multi-user.target.wants`.
 
