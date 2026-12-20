@@ -1,11 +1,11 @@
 {
   "source": "aurora-camera-denoise",
-  "version": "0.1.0-9",
+  "version": "0.1.0-10",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-camera-denoise"
   },
-  "changes": "PipeWire filter that denoises the built-in camera of Apple silicon laptops, with its video-encoder and Neural Engine backends; the user service is enabled for every user, as alarm-aurora's user preset does. Revision 6 updates to 9c404ec6 and ships the Center Stage face framing plugin and YuNet model in aurora-camera-denoise-framing.",
+  "changes": "PipeWire filter that denoises the built-in camera of Apple silicon laptops, with its video-encoder and Neural Engine backends; the user service is enabled for every user, as alarm-aurora's user preset does. Revision 10 updates to 3e8792dd for low-light filtering and WirePlumber portal isolation. The Center Stage plugin and YuNet model remain in aurora-camera-denoise-framing.",
   "alarm": [
     "aurora-camera-denoise",
     "aurora-camera-denoise-framing"

@@ -1,0 +1,1 @@
+rm_conffile /etc/mkinitcpio.conf.d/95-aurora-kbd-light.conf 0.1.0-6~ aurora-kbd-light
