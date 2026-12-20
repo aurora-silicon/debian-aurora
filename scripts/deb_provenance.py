@@ -12,6 +12,10 @@ from recipe import SOURCE, sha256
 
 NAMESPACE_LABEL = 'namespace-profile-linux-arm64-8x16'
 NAMESPACE_AMD64_LABEL = 'namespace-profile-linux-amd64-build'
+# Ubicloud registers single-use repository-level runners in the Default group,
+# named by their Ubicloud id. Only arm64 recipes go there.
+UBICLOUD_LABELS = frozenset({'ubicloud-standard-16-arm', 'ubicloud-standard-30-arm'})
+UBICLOUD_RUNNER_NAME = re.compile(r'gr[0-9a-z]{24}')
 RECEIPT_TITLE = 'Debian package provenance'
 LEVELS = ('level0', 'level1', 'level2', 'level3')
 
@@ -26,7 +30,7 @@ def _execution_identity(job):
             job.get('status'), job.get('conclusion'))
 
 
-def effective_job(jobs, run, level, package, runner, allow_namespace):
+def effective_job(jobs, run, level, package, runner, allow_namespace, allow_ubicloud=False):
     name = f'{level} / build ({package})'
     matching = [job for job in jobs if job['name'] == name and job['run_id'] == run]
     attempt = max((job['run_attempt'] for job in matching), default=0)
@@ -43,6 +47,11 @@ def effective_job(jobs, run, level, package, runner, allow_namespace):
                   and (job.get('runner_name') or '').startswith('nsc-runner-')
                   and ((runner == 'ubuntu-24.04-arm' and labels == [NAMESPACE_LABEL])
                        or (runner == 'ubuntu-24.04' and labels == [NAMESPACE_AMD64_LABEL]))):
+                environment = 'self-hosted'
+            elif (allow_ubicloud and runner == 'ubuntu-24.04-arm'
+                  and job['runner_group_name'] == 'Default' and job.get('runner_group_id') == 1
+                  and UBICLOUD_RUNNER_NAME.fullmatch(job.get('runner_name') or '')
+                  and len(labels) == 1 and labels[0] in UBICLOUD_LABELS):
                 environment = 'self-hosted'
             if environment is not None:
                 # On a partial rerun GitHub copies untouched successful matrix
@@ -98,7 +107,8 @@ def resolve_artifacts(plan, before_level, repository, run):
     selected = []
     for level, recipe in recipes:
         package = recipe['name']
-        job, environment = effective_job(jobs, run, level, package, recipe['runner'], plan['allow-namespace'] == 'true')
+        job, environment = effective_job(jobs, run, level, package, recipe['runner'], plan['allow-namespace'] == 'true',
+                                         plan.get('allow-ubicloud') == 'true')
         # GitHub records this receipt on the producing check run. The Sigstore
         # certificate's run-attempt URI alone is shared by all matrix siblings.
         receipts = [annotation['message'] for page in gh_pages(

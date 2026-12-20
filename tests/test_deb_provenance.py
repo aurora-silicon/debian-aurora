@@ -67,7 +67,36 @@ class NamespaceGateTests(unittest.TestCase):
                     output.write_text('')
                     subprocess.run(['bash', '-e', '-c', step['run']], check=True,
                                    env={**os.environ, **valid, **changes, 'GITHUB_OUTPUT': str(output)})
-                    self.assertEqual(output.read_text(), f'namespace-allowed={expected}\n')
+                    self.assertEqual(output.read_text(), f'namespace-allowed={expected}\nubicloud-allowed=false\n')
+
+    def test_ubicloud_route_is_off_by_default_and_needs_the_same_trusted_context(self):
+        workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
+        gate, build = (workflow['jobs'][name] for name in ('gate', 'build'))
+        for label in sorted(provenance.UBICLOUD_LABELS):
+            self.assertIn(label, build['runs-on'])
+        self.assertTrue(build['runs-on'].startswith("${{ needs.gate.outputs.ubicloud-allowed == 'true' &&"))
+        self.assertEqual(gate['outputs']['ubicloud-allowed'], '${{ steps.route.outputs.ubicloud-allowed }}')
+        step = next(step for step in gate['steps'] if step.get('id') == 'route')
+        self.assertEqual(step['env']['UBICLOUD_OPT_IN'], '${{ vars.AURORA_UBICLOUD_ARM64 }}')
+        self.assertEqual(step['env']['UBICLOUD_REQUESTED'], '${{ inputs.allow-ubicloud }}')
+        valid = {'UBICLOUD_REQUESTED': 'true', 'UBICLOUD_OPT_IN': 'on', 'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REF': REF,
+                 'GITHUB_WORKFLOW_REF': f'{REPOSITORY}/.github/workflows/packages.yml@{REF}',
+                 'GITHUB_EVENT_NAME': 'push'}
+        cases = [({}, 'true'), ({'GITHUB_EVENT_NAME': 'workflow_dispatch'}, 'true'),
+                 ({'UBICLOUD_OPT_IN': ''}, 'false'), ({'UBICLOUD_OPT_IN': 'On'}, 'false'),
+                 ({'UBICLOUD_REQUESTED': 'false'}, 'false'), ({'GITHUB_REF': 'refs/heads/Main'}, 'false'),
+                 ({'GITHUB_REPOSITORY': 'Aurora-Silicon/debian-aurora'}, 'false'),
+                 ({'GITHUB_WORKFLOW_REF': valid['GITHUB_WORKFLOW_REF'].replace('packages.yml', 'Packages.yml')}, 'false'),
+                 ({'GITHUB_EVENT_NAME': 'pull_request'}, 'false')]
+        with tempfile.TemporaryDirectory() as scratch:
+            output = Path(scratch) / 'output'
+            for changes, expected in cases:
+                with self.subTest(changes=changes):
+                    output.write_text('')
+                    env = {k: v for k, v in os.environ.items() if not k.startswith(('NAMESPACE_', 'UBICLOUD_'))}
+                    subprocess.run(['bash', '-e', '-c', step['run']], check=True,
+                                   env={**env, **valid, **changes, 'GITHUB_OUTPUT': str(output)})
+                    self.assertEqual(output.read_text(), f'namespace-allowed=false\nubicloud-allowed={expected}\n')
 
     def test_dependency_inputs_use_only_resolved_artifacts_and_verify_before_build(self):
         workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
@@ -228,6 +257,38 @@ class ArtifactSelectionTests(unittest.TestCase):
         self.plan['allow-namespace'] = 'false'
         with self.assertRaisesRegex(ValueError, 'eligible runner'):
             self.resolve(before=4)
+
+    def test_ubicloud_runner_is_accepted_only_when_allowed_and_exact(self):
+        job = self.jobs[-1] | {'runner_group_name': 'Default', 'runner_group_id': 1,
+                               'runner_name': 'gr' + 'a1b2c3d4e5f6g7h8i9j0k1l2', 'labels': ['ubicloud-standard-30-arm']}
+        arm = dict(job, name='level1 / build (linux-aurora)')
+        self.assertEqual(provenance.effective_job([arm], RUN, 'level1', 'linux-aurora', 'ubuntu-24.04-arm', False, True)[1],
+                         'self-hosted')
+        small = arm | {'labels': ['ubicloud-standard-16-arm']}
+        self.assertEqual(provenance.effective_job([small], RUN, 'level1', 'linux-aurora', 'ubuntu-24.04-arm', False, True)[1],
+                         'self-hosted')
+        # Flag off (default): a Ubicloud job is not an eligible producer, with or without Namespace.
+        for allow_namespace in (False, True):
+            with self.assertRaisesRegex(ValueError, 'eligible runner'):
+                provenance.effective_job([arm], RUN, 'level1', 'linux-aurora', 'ubuntu-24.04-arm', allow_namespace)
+        for delta in ({'runner_group_id': 2}, {'runner_group_name': 'GitHub Actions'},
+                      {'labels': ['ubicloud-standard-16']}, {'labels': ['ubicloud-standard-30-arm', 'self-hosted']},
+                      {'labels': [provenance.NAMESPACE_LABEL]}, {'runner_name': 'gr' + 'A1b2c3d4e5f6g7h8i9j0k1l2'},
+                      {'runner_name': 'gr' + 'a1b2c3d4e5f6g7h8i9j0k1l'}, {'runner_name': 'nsc-runner-example'},
+                      {'runner_name': 'xgr' + 'a1b2c3d4e5f6g7h8i9j0k1l2'}, {'runner_name': None}):
+            with self.subTest(delta=delta), self.assertRaisesRegex(ValueError, 'eligible runner'):
+                provenance.effective_job([arm | delta], RUN, 'level1', 'linux-aurora', 'ubuntu-24.04-arm', False, True)
+        # amd64 recipes never go to Ubicloud.
+        amd = dict(job, name='level0 / build (fex-guest)')
+        with self.assertRaisesRegex(ValueError, 'eligible runner'):
+            provenance.effective_job([amd], RUN, 'level0', 'fex-guest', 'ubuntu-24.04', False, True)
+        # resolve() reads the plan's allow-ubicloud output.
+        self.jobs[-1].update(runner_group_name='Default', runner_group_id=1,
+                             runner_name='gr' + 'a1b2c3d4e5f6g7h8i9j0k1l2', labels=['ubicloud-standard-16-arm'])
+        with self.assertRaisesRegex(ValueError, 'eligible runner'):
+            self.resolve(before=4)
+        self.plan['allow-ubicloud'] = 'true'
+        self.assertEqual(self.resolve(before=4)[-1]['runner_environment'], 'self-hosted')
 
     def test_wrong_runner_group_is_rejected_and_hosted_fallback_works(self):
         self.jobs[0]['runner_group_name'] = 'other'

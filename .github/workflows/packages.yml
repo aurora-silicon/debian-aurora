@@ -49,6 +49,7 @@ jobs:
           'namespace-profile-linux-amd64-build' || 'ubuntu-24.04' }}
     outputs:
       allow-namespace: ${{ steps.route.outputs.allow-namespace }}
+      allow-ubicloud: ${{ steps.route.outputs.allow-ubicloud }}
       level0: ${{ steps.plan.outputs.level0 }}
       level1: ${{ steps.plan.outputs.level1 }}
       level2: ${{ steps.plan.outputs.level2 }}
@@ -62,16 +63,25 @@ jobs:
         id: route
         env:
           NAMESPACE_OPT_IN: ${{ vars.AURORA_NAMESPACE_CI }}
+          UBICLOUD_OPT_IN: ${{ vars.AURORA_UBICLOUD_ARM64 }}
         run: |
-          allow_namespace=false
-          if [ "$NAMESPACE_OPT_IN" = on ] &&
-             [ "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora ] &&
+          trusted=false
+          if [ "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora ] &&
              [ "$GITHUB_REF" = refs/heads/main ] &&
              [ "$GITHUB_WORKFLOW_REF" = aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main ] &&
              { [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; }; then
+            trusted=true
+          fi
+          allow_namespace=false
+          if [ "$trusted" = true ] && [ "$NAMESPACE_OPT_IN" = on ]; then
             allow_namespace=true
           fi
+          allow_ubicloud=false
+          if [ "$trusted" = true ] && [ "$UBICLOUD_OPT_IN" = on ]; then
+            allow_ubicloud=true
+          fi
           echo "allow-namespace=$allow_namespace" >> "$GITHUB_OUTPUT"
+          echo "allow-ubicloud=$allow_ubicloud" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
@@ -260,6 +270,7 @@ jobs:
       level: 0
       packages: ${{ needs.plan.outputs.level0 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
+      allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level1:
     needs: [plan, level0]
@@ -270,6 +281,7 @@ jobs:
       level: 1
       packages: ${{ needs.plan.outputs.level1 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
+      allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level2:
     needs: [plan, level0, level1]
@@ -280,6 +292,7 @@ jobs:
       level: 2
       packages: ${{ needs.plan.outputs.level2 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
+      allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level3:
     needs: [plan, level0, level1, level2]
@@ -290,6 +303,7 @@ jobs:
       level: 3
       packages: ${{ needs.plan.outputs.level3 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
+      allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
 
   # The signing key is only in the testing-signing environment, and it signs
