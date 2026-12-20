@@ -67,6 +67,22 @@ class DebianLayout(unittest.TestCase):
         self.assertEqual(self.backup.read_bytes(), b'OLDER-STAGE2')
         self.assertFalse((self.root / 'boot/dtb').exists())
 
+    def test_missing_target_checks_sep_before_creating_it(self):
+        self.kernel('7.3.0-1-aurora')
+        self.target.unlink()
+        self.put('/proc/cmdline', b'apple_sep.os_uuid_hi=1 apple_sep.os_uuid_lo=2\n')
+        with self.assertRaisesRegex(bootchain.Refused, 'no SEP diag/os_identity'):
+            self.apply()
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.backup.read_bytes(), b'OLDER-STAGE2')
+
+    def test_missing_target_without_pin_still_installs(self):
+        self.kernel('7.3.0-1-aurora')
+        self.target.unlink()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA'))
+        self.assertEqual(self.backup.read_bytes(), b'OLDER-STAGE2')
+
     def test_newest_kernel_trees_are_written_with_a_backup_and_no_boot_dtb(self):
         self.kernel('7.3.0-1-aurora')
         blob = self.kernel('7.3.0-2-aurora', 5).read_bytes()
@@ -345,6 +361,32 @@ class DebianTrial(unittest.TestCase):
             self.commit()
         self.assertEqual(self.target.read_bytes(), b'GOOD-STAGE2')
         self.assertFalse(self.prev.exists())
+
+    def live_sep_pin(self):
+        self.put('/proc/cmdline', b'apple_sep.os_uuid_hi=1 apple_sep.os_uuid_lo=2\n')
+
+    def test_direct_write_checks_sep_before_replacing_target_or_backup(self):
+        self.trial_setup()
+        self.put('/proc/device-tree/chosen/aura,stage1-version', b'1.0.0b3\0')
+        self.live_sep_pin()
+        with self.assertRaisesRegex(bootchain.Refused, 'no SEP diag/os_identity'):
+            self.apply()
+        self.unchanged()
+        self.assertFalse(self.marker.exists())
+        self.assertFalse(self.candidate.exists())
+
+    def test_retry_checks_sep_before_rearming_spent_trial(self):
+        self.trial_setup()
+        self.apply()
+        payload = self.candidate.read_bytes()
+        spent = b'spent\nm1n1/boot.bin.next\n'
+        self.marker.write_bytes(spent)
+        self.live_sep_pin()
+        with self.assertRaisesRegex(bootchain.Refused, 'no SEP diag/os_identity'):
+            debian.DebianUpdate(self.root, self.env).retry_trial()
+        self.assertEqual(self.marker.read_bytes(), spent)
+        self.assertEqual(self.candidate.read_bytes(), payload)
+        self.unchanged()
 
     def test_stage1_without_aura_try_replaces_directly(self):
         self.trial_setup()

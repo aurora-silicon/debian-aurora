@@ -5,7 +5,7 @@
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
 | aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora16-1 |
-| update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-5 |
+| update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-15 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-16 |
@@ -15,7 +15,7 @@
 ## Deviations from alarm-aurora, and why
 
 - **Kernel packaging.** Debian's conventions instead of Arch's single in-place package: versioned `linux-image-<release>`/`linux-headers-<release>` with `linux-image-aurora`/`linux-headers-aurora` meta packages, so an upgrade installs the new kernel beside the running one (the Stage 2 updater's DT ABI guard is built for several kernels, as on Fedora). The release is `7.3.0-10-aurora` (`ABINUM` in debian/rules and the package names in debian/control must agree) instead of Arch's `-ARCH` suffix, which only Arch's DTB discovery needed. Image in `/boot/vmlinuz-<release>` (where update-grub looks), device trees in `/usr/lib/modules/<release>/dtb/apple` with `dtb-abi` (the layout the shared updater reads by default). The base configuration comes from the matching ALARM kernel. Debian resolves it with clang-23, Rust 1.99.0 and the kernel's private bindgen, then checks CTXR, Rust and the required desktop options. Maintainer scripts run `/etc/kernel/{preinst,postinst,prerm,postrm}.d`, which drive dracut, update-grub, update-aura and aurora-secboot. Headers carry host tools, so they build only natively (`<!cross>`).
-- **Stage 2 updater.** alarm-aurora's `bootchain.py` and shared tests, unchanged; `bootchain_debian.py` replaces `bootchain_arch.py` and only drops the `/boot/dtb` link and names `apt remove`. fedora-aurora's bootchain.py has moved on (Stage 2 signing in `apply()`, a T6050 device-tree node fix); the Arch-style `apply()` override is written against alarm-aurora's copy, so Debian follows alarm-aurora's and moves with it. Triggered by `/etc/kernel/postinst.d` and `postrm.d` (`zz-aurora-update-aura`, like Fedora's kernel-install plugin) and by a dpkg trigger on `/usr/lib/aurora-boot` (with legacy `/usr/lib/asahi-boot`, for aura and U-Boot updates). A refusal keeps Stage 2 and does not fail the apt transaction, as alarm-aurora's pacman hook does not. Like Fedora's wrapper, update-aura leaves Stage 2 to the image builder when there is no device tree.
+- **Stage 2 updater.** Debian uses the shared updater from fedora-aurora `8159c8d9` with the retry check and tests from `106ff6b3`. The Debian adapter keeps the kernel package layout, omits the `/boot/dtb` link and names `apt remove`. Triggered by `/etc/kernel/postinst.d` and `postrm.d` (`zz-aurora-update-aura`, like Fedora's kernel-install plugin) and by a dpkg trigger on `/usr/lib/aurora-boot` (with legacy `/usr/lib/asahi-boot`, for aura and U-Boot updates). A refusal keeps Stage 2 and does not fail the apt transaction, as alarm-aurora's pacman hook does not. Like Fedora's wrapper, update-aura leaves Stage 2 to the image builder when there is no device tree.
 - **Initrd.** dracut, so the initrd follows fedora-aurora's modules (update-aura's `91kernel-modules-aurora` and `99aurora-firmware`, `98aurora-peripherals`, `91aurora-usb4`, `91aurora-early-kms`, aurora-platform's `97aurora-root`), with alarm-aurora's module lists where they are newer (the T6040 USB2, T6050 DP and DPTX PHYs and the SPMI SN201202x PD controllers in early KMS, with fedora-aurora's coldplug patterns, and a `91aurora-display` module for alarm-aurora's display-chain hook). Packages that change initrd contents activate Debian dracut's `update-initramfs` trigger. dracut skips a module it cannot find without a word, so `build-image` fails an image whose initrd lacks one of early KMS's display-chain modules.
 - **GRUB.** `grub-efi-arm64-bin` and `grub2-common` only: the full `grub-efi-arm64` package reinstalls GRUB on every update, which would replace aurora-platform's hardened core image. The console drop-in recognises Debian's default 5 s menu (no `GRUB_TIMEOUT_STYLE`).
 - **Presets.** `80-aurora-image.preset` with Debian's ssh unit names, plus `99-aurora-default.preset` (`disable *`): Debian ships no catch-all, and the first boot's enable-only preset pass would otherwise enable every installed unit.
@@ -27,6 +27,16 @@
 ## aurora-platform 0.1.13-15 and aurora-cec 0.1.13-3
 
 Both recipes use the same archive at `8f0cabe3247b`. On Debian testing amd64, `dpkg-buildpackage -A` built all five architecture-independent packages. The container prevented `scripts/build-package --cross` from creating its mount namespace. All seven Root UUID tests passed against the scripts extracted from `aurora-firstboot`, including recovery from interrupted `-M` and `-U` changes on Btrfs images. The HDMI-CEC files were unchanged and all 23 CEC tests passed.
+
+## update-aura 20261023-15
+
+Before writing Stage 2 directly or arming a trial, including a retry, the updater checks the SEP identity mirror. A running kernel with an explicit identity override and no SEP identity diagnostics cannot confirm the mirror. The updater then leaves the boot files alone. The package excludes installed versions of aurora-sep older than 1.29. This does not install a missing helper.
+
+On Debian testing amd64, the container could not create the mount namespace for the cross-build. `dpkg-buildpackage -A` built update-aura and the transitional asahi-scripts package. All 305 bootchain tests passed against the extracted modules, including the real U-Boot fixtures. A packaged reboot on hardware remains pending.
+
+## update-aura 20261023-14
+
+Built both architecture-independent packages on Debian testing amd64. The dracut hooks discard a partial firmware extraction and skip the copy when the vendor tmpfs mount fails. Temporary-root tests cover both failures and a successful handoff. Boot validation is pending.
 
 ## Linux 7.3.0-17
 

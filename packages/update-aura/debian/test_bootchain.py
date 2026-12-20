@@ -4388,6 +4388,46 @@ class SepIdentityMirrorGuardTests(unittest.TestCase):
                 self.apply()
         self.assertFalse(self.marker.exists())
 
+    def retry(self):
+        bootchain.Update(self.root, self.env).retry_trial()
+
+    def test_retry_rechecks_a_live_pin_without_sep_diag(self):
+        # Armed while no pin was live; the pin appears before the retry.
+        self.trial_setup()
+        with self.mock_modprobe(b''):
+            self.apply()
+        self.marker.write_bytes(b'spent\nm1n1/boot.bin.next\n')
+        self.live_cmdline()
+        with self.mock_modprobe(self.MODPROBE_OK):
+            with self.assertRaisesRegex(bootchain.Refused, 'no SEP diag/os_identity'):
+                self.retry()
+        self.assertEqual(self.marker.read_bytes(), b'spent\nm1n1/boot.bin.next\n')
+        self.assertEqual(self.target.read_bytes(), b'GOOD-STAGE2')
+
+    def test_retry_rechecks_a_mirror_removed_since_arming(self):
+        self.trial_setup()
+        self.sep_diag('explicit')
+        mirror = self.put('/esp/aurora/sep-os-identity', self.WANT)
+        with self.mock_modprobe(self.MODPROBE_OK):
+            self.apply()
+        self.marker.write_bytes(b'spent\nm1n1/boot.bin.next\n')
+        mirror.unlink()
+        self.write_helper('import sys\nsys.exit(0)\n')
+        with self.mock_modprobe(self.MODPROBE_OK):
+            with self.assertRaisesRegex(bootchain.Refused, 'missing on the Stage 1 ESP'):
+                self.retry()
+        self.assertEqual(self.marker.read_bytes(), b'spent\nm1n1/boot.bin.next\n')
+
+    def test_retry_with_a_valid_mirror_rearms(self):
+        self.trial_setup()
+        self.sep_diag('explicit')
+        self.put('/esp/aurora/sep-os-identity', self.WANT)
+        with self.mock_modprobe(self.MODPROBE_OK):
+            self.apply()
+            self.marker.write_bytes(b'spent\nm1n1/boot.bin.next\n')
+            self.retry()
+        self.assertEqual(self.marker.read_bytes(), b'armed\nm1n1/boot.bin.next\n')
+
     def test_offline_image_assembly_env_skips_live_pin_check(self):
         self.trial_setup()
         self.live_cmdline()

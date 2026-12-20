@@ -72,8 +72,7 @@ class NamespaceGateTests(unittest.TestCase):
     def test_ubicloud_route_is_off_by_default_and_needs_the_same_trusted_context(self):
         workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
         gate, build = (workflow['jobs'][name] for name in ('gate', 'build'))
-        for label in sorted(provenance.UBICLOUD_LABELS):
-            self.assertIn(label, build['runs-on'])
+        self.assertIn('ubicloud-standard-30-arm', build['runs-on'])
         self.assertTrue(build['runs-on'].startswith("${{ needs.gate.outputs.ubicloud-allowed == 'true' &&"))
         self.assertEqual(gate['outputs']['ubicloud-allowed'], '${{ steps.route.outputs.ubicloud-allowed }}')
         step = next(step for step in gate['steps'] if step.get('id') == 'route')

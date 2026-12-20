@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612200618.3c5f21ff0b8-1",
+  "version": "1:0+git202612202008.048670c2edc-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Enable Steam Vulkan shader pre-caching for Borealis and preserve runtime symlinks (3c5f21ff0b8).",
+  "changes": "Restore execute permissions on shader replay and driver query helpers in existing Steam installations (048670c2edc).",
   "alarm": [
     "aurora-steam-native",
     "steam"

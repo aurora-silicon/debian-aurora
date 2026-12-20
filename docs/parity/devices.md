@@ -6,7 +6,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| aurora-sep | aurora-sep | aurora-sep (all) | native | 1.31 | built |
+| aurora-sep | aurora-sep | aurora-sep (all) | native | 1.34 | built |
 | aurora-sep-luks | aurora-sep-luks | aurora-sep-luks | upstream | 0.3.0-1 | built |
 | aurora-sep-sk | aurora-sep-sk | aurora-sep-sk | upstream | 0.1.0-1 | built |
 | aurora-fido | aurora-fido | aurora-fido | upstream | 0.2.0-2 | built |
@@ -301,6 +301,8 @@ and cold boots remain to be checked.
 - **Native test run.** libfprint and fprintd passed their tests in emulated native builds. The other packages' compiled tests (cargo test, meson test, touchid-rearm, sep-sk, fido and luks checks) have not run yet; the native CI will run them.
 
 ## Build notes
+
+On Debian testing amd64, `dpkg-buildpackage -A` built aurora-sep 1.34 after the container denied the cross-build mount namespace. The extracted readiness script matched the tested source. A refused restore now points to the identity mirror service and advises against re-enrolment. Debian hardware verification remains pending.
 
 - **Arch-all Build-Depends-Indep in cross builds.** `--cross --arch-all` resolves Build-Depends-Indep for the host architecture. An arch-all -doc package without Multi-Arch: foreign that depends on a -dev package (libgusb-doc) cannot be installed beside the host's -dev package.
 - **Meson cross builds.**
