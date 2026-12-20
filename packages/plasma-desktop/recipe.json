@@ -1,0 +1,12 @@
+{
+  "source": "plasma-desktop",
+  "version": "4:6.7.4-2+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "plasma-desktop",
+    "version": "4:6.7.4-2",
+    "snapshot": "20261219T022952Z"
+  },
+  "changes": "Offer Click Level, optional Silent Click and a per-user Force Click shortcut on the Touchpad page for host-controlled pressure pads.",
+  "alarm": ["plasma-desktop"]
+}
