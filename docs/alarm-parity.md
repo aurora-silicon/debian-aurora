@@ -94,7 +94,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | --- | --- | --- | --- |
 | networkmanager-aurora | network-manager | rebuild | built |
 | iwd-aurora | iwd | rebuild | built |
-| udisks2 | udisks2 | debian | debian (Forky 2.12.0-1 carries upstream f032f09cc760) |
+| udisks2 | udisks2 | rebuild | built |
 | docker | docker.io | rebuild | built |
 | firefox | firefox | rebuild (unstable's 162.0) | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | debian |
