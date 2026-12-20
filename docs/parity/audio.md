@@ -12,7 +12,7 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
-| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+aurora1 | recipe (synced to Forky 1.6.12-1) |
+| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+aurora2 | source patches and GStreamer format tests checked, package build pending |
 | lsp-plugins-lv2 | lsp-plugins → lsp-plugins-lv2, … | rebuild of 1.2.37-1 | 1.2.37-1+aurora1 | built (cross) |
 | bankstown | bankstown-lv2 | debian | 1.1.0-3+b10 | debian |
 | triforce-lv2 | triforce-lv2 | debian | 0.4.0-1 | debian |
@@ -267,11 +267,9 @@ unmutes mixer controls is masked under systemd and never touches
 
 ### pipewire (rebuild)
 
-Aurora's 16 patches (1000-1015), written against 1.6.11, apply to Debian's
-1.6.9-2 (after Debian's CVE patch) unchanged at `--fuzz=0` (1013-1014 with
-small line offsets); none needed a rebase. Between 1.6.9 and 1.6.11 the
-files they touch differ in a single cast in alsa-pcm.c, and the tests they
-add build from the same test/meson.build. `packaging.patch` adds `Provides:
+Patches 1000–1016 and 1018 apply to 1.6.12 with `--fuzz=0`. Patch 1018
+lets GStreamer screen recorders move to a fallback pipeline when the
+source and encoder cannot agree on a format. `packaging.patch` adds `Provides:
 pipewire-speaker-graph (= 3)` to libspa-0.2-modules (alarm-aurora: on
 pipewire-audio, Arch's split with the SPA plugins). A cross build runs no
 tests.
