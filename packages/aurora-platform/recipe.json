@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-15",
+  "version": "0.1.13-16",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Update aurora-platform to 8f0cabe3247b. Use btrfstune -M to assign the Root UUID on first boot without rewriting every Btrfs tree block. Resume interrupted UUID changes.",
+  "changes": "Update aurora-platform to 661f308941e2. Rebuild the initrd for the install IDs after the greeter starts instead of before it (aurora-platform#129).",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
