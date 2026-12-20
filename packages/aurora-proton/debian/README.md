@@ -3,13 +3,22 @@
 `aurora-proton` ships rebuilt ARM64 `ntdll.so`, `winepulse.so` and `win32u.so`, the matching
 Aurora FEX Wine libraries (`libarm64ecfex.{dll,so}` and `libwow64fex.{dll,so}`)
 built purely from the pinned `fex-emu` fork sources, ARM64X `d3d12.dll` and
-`d3d12core.dll` built from vkd3d-proton with Aurora's Borealis patches, the
-attributed LGPL SVE/SME signal-record guard, licences and pinned GE-Proton11-9
+`d3d12core.dll` built from vkd3d-proton with Aurora's Borealis patches, patched
+ARM64X DXVK, the attributed LGPL SVE/SME signal-record guard, licences and pinned GE-Proton11-9
 metadata. It rebuilds `ntdll.so`, `winepulse.so` and `win32u.so` after GE's complete
 Wine-Staging and Wine patch preparation (including the `win32u` Vulkan VR
 extension NULL-`getenv` guard from `aurora-steam-native`), and builds the FEX Wine DLL + Unix
 library pairs from the same FEX commit and submodule pins as the host `fex-emu`
 package.
+
+DXVK is built at GE-Proton11-9's commit `71ec7b5be6c5`. After GE's ten
+patches, the build applies `dxvk-event-query-routing.patch` and
+`dxvk-storage-oom.patch` from `aurora-steam-native` in that order. These
+route D3D11 event queries and report storage allocation failures to games.
+The build checks PE machine type, exports including ordinal-only entries,
+and imports before replacing `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`,
+`d3d11.dll` and `dxgi.dll` under `files/lib/wine/dxvk/aarch64-windows`.
+GE's i386 libraries and OpenVR bridge stay unchanged.
 
 The build verifies every replacement against GE's original libraries before
 packaging:
@@ -28,7 +37,7 @@ packaging:
   symbol resolves against GE's Wine DLLs (API sets through `ucrtbase.dll` and
   `kernelbase.dll`).
 
-All source hashes and exact GE, Wine, Wine-Staging, FEX and vkd3d-proton commits
+All source hashes and exact GE, Wine, Wine-Staging, FEX, DXVK and vkd3d-proton commits
 are recorded in `sources.json`, `debian/inputs.json`, and the installed
 `manifest.json`.
 
@@ -40,7 +49,8 @@ in the `.deb`. Before starting Steam or Aurora Play, the launcher takes a shared
 use lease, verifies the pinned archive SHA-256, extracts safely in a private
 staging directory, verifies every packaged replacement digest against
 `manifest.json`, replaces `ntdll.so`, `winepulse.so`, `win32u.so`, `libarm64ecfex.{dll,so}`,
-`libwow64fex.{dll,so}`, vkd3d-proton's `d3d12.dll` and `d3d12core.dll`, and the
+`libwow64fex.{dll,so}`, the five ARM64X DXVK DLLs,
+vkd3d-proton's `d3d12.dll` and `d3d12core.dll`, and the
 compatibility-tool identifier, patches ARM64X import thunks, and atomically
 publishes a writable revision. GE's other release files and bundled licences
 remain. Preparation never writes into the system package tree.

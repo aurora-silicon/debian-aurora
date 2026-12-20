@@ -1,10 +1,10 @@
 {
   "source": "aurora-proton",
-  "version": "11.9+aurora2",
+  "version": "11.9+aurora3",
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Package aurora-proton 11.9: ABI-matched ARM64 Wine ntdll.so (SME/SVE signal-record guard), winepulse.so (standard layouts up to 7.1), and win32u.so (Vulkan VR extension parser NULL getenv guard from aurora-steam-native 88e471cfc88 / PR #59), matching Aurora FEX Wine libraries (libarm64ecfex.{dll,so} and libwow64fex.{dll,so}) built from aurora-silicon/fex d1e30b9a904, and ARM64X Borealis vkd3d-proton (d3d12.dll and d3d12core.dll) built with all 18 Borealis patches from aurora-steam-native 88e471cfc88 plus GE's swapchain-drain patch.\nShip prepare-proton.py (schema 2 with ARM64X import thunk hotpatching and lease-based pruning of uninstalled revisions) and verify every replacement against GE-Proton11-9's original exports, imports, runtime libraries and symbol version floor at build time.",
+  "changes": "Build and verify the five ARM64X DXVK libraries from GE-Proton11-9's pinned sources with GE's ten patches and Aurora's D3D11 event-query routing and storage allocation fixes. Preserve GE's i386 DLLs and OpenVR bridge.",
   "alarm": [
     "aurora-proton"
   ],

@@ -105,6 +105,33 @@ def prepare_trees(spec, inputs_dir, build_dir):
             check=True,
         )
 
+    prepare_dxvk(spec, inputs_dir, build_dir)
+
+
+def prepare_dxvk(spec, inputs_dir, build_dir):
+    source = build_dir / 'dxvk-src'
+    ge_patches = build_dir / 'ge-dxvk-patches'
+    for path in (source, ge_patches):
+        if path.exists():
+            shutil.rmtree(path)
+    untar_strip1(inputs_dir / f"dxvk-{spec['dxvk_commit']}.tar.gz", source)
+    for sub in spec['dxvk_submodules']:
+        untar_strip1(inputs_dir / sub['filename'], source / sub['dest'])
+
+    ge_patches.mkdir()
+    version = spec['ge_version']
+    subprocess.run(['tar', '-xzf', inputs_dir / f'GE-Proton{version}.tar.gz',
+                    '-C', ge_patches, '--strip-components=3',
+                    f'proton-ge-custom-GE-Proton{version}/patches/dxvk'], check=True)
+    patches = [ge_patches / name for name in spec['ge_dxvk_patches']]
+    patches.extend(build_dir / 'steam-native/proton' / f'dxvk-{name}.patch' for name in spec['dxvk_patches'])
+    for patch in patches:
+        with patch.open('rb') as stream:
+            subprocess.run(['patch', '-d', source, '-Np1', '-F0', '--no-backup-if-mismatch'],
+                           stdin=stream, check=True)
+    header = source / 'version.h.in'
+    header.write_text(header.read_text().replace('@VCS_TAG@', spec['dxvk_commit'][:15] + '-aurora'))
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

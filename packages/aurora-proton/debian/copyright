@@ -4,7 +4,8 @@ Source: https://github.com/GloriousEggroll/proton-ge-custom
 Comment: aurora-proton packages rebuilt native ARM64 Wine ntdll.so and
  winepulse.so (LGPL-2.1+), Aurora FEX Wine DLLs and Unix libraries (MIT and
  bundled submodule licenses), Borealis ARM64X vkd3d-proton d3d12.dll and
- d3d12core.dll (LGPL-2.1+ with dxil-spirv and dxbc-spirv, MIT), and Aurora's
+ d3d12core.dll (LGPL-2.1+ with dxil-spirv and dxbc-spirv, MIT), DXVK
+ (Zlib with libdisplay-info and dxbc-spirv, MIT), and Aurora's
  preparation helpers (MIT). GE-Proton11-9's own runtime is downloaded per user
  on first launch and is not redistributed in the binary package.
 
@@ -35,6 +36,17 @@ License: MIT and Apache-2.0 and BSL-1.0 and BSD-2-clause and BSD-3-clause and GP
  On Debian systems, the full texts of the Apache License version 2.0 and the
  GNU General Public License version 2 can be found in
  /usr/share/common-licenses/Apache-2.0 and /usr/share/common-licenses/GPL-2.
+
+Files: dxvk/*
+Copyright: 2017 Philip Rebohle
+           2019 Joshua Ashton
+           2019 Robin Kertels
+           2023 Jeffrey Ellison
+           2022 The libdisplay-info Contributors
+           2025 Philip Rebohle
+License: Zlib and MIT
+ The package includes the full notices in DXVK-LICENSE,
+ libdisplay-info-LICENSE and dxvk-dxbc-spirv-LICENSE.
 
 Files: vkd3d-proton/*
 Copyright: 2016-2026 Hans-Kristian Arntzen and the vkd3d-proton contributors
