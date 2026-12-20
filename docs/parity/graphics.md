@@ -10,9 +10,9 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | aurora-flatpak-gl | aurora-flatpak-gl → same | upstream (mesa-aurora pin, network) | 26.3.0~devel.202612070125.73256d5c5e0-3 | native Flatpak extension build pending |
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
-| fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612180327.d1e30b9a904-2 | recipe updated (PRs #100-#106; Vulkan host/guest thunks in fex-emu-steam) |
+| fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612200153.8b495979316-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
 | aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612200618.3c5f21ff0b8-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
-| aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora4 | All eight ntdll patches applied with zero fuzz on x86-64, native arm64 build pending |
+| aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora5 | FEX archive and submodule pins match fex-emu, native arm64 build pending |
 
 ## mesa
 
@@ -239,9 +239,9 @@ coprocessor, not host code (linux-aurora depends on it by this name).
 
 ## fex-emu
 
-Aurora's FEX fork at d1e30b9a904 with its submodules, alarm-aurora's three
+Aurora's FEX fork at 8b495979316 with its submodules, alarm-aurora's three
 patches (all apply unchanged), built with clang and lld, LTO,
-`-DTUNE_CPU=none`, OVERRIDE_VERSION `FEX-2610-aurora-gd1e30b9`,
+`-DTUNE_CPU=none`, OVERRIDE_VERSION `FEX-2610-aurora-g8b49597`,
 plus the separate Steam compatibility tool build ("FEX (Aurora)",
 fex-emu-steam, in `/usr/share/steam/compatibilitytools.d/fex-aurora`).
 Native arm64 builds also compile standalone `thunkgen` and the 64-bit Vulkan

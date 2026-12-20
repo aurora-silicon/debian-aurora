@@ -17,12 +17,17 @@ X86_64_ELF = b'\x7fELF\x02\x01\x01' + bytes(9) + b'\x03\x00\x3e\x00'
 
 
 class FexSteamVulkanThunksTests(unittest.TestCase):
-    def test_recipe_revision_bumped(self):
+    def test_recipe_version_matches_fex_pin(self):
         recipe = json.loads(RECIPE.read_text())
         self.assertEqual(recipe['source'], 'fex-emu')
         upstream, _, rev = recipe['version'].rpartition('-')
-        self.assertEqual(upstream, '2610+git202612180327.d1e30b9a904')
-        self.assertGreaterEqual(int(rev), 2)
+        pin = json.loads((ROOT / 'sources.json').read_text())['fex-emu']
+        release, _, snapshot = upstream.partition('+git')
+        self.assertEqual(release, pin['version'])
+        stamp, _, commit = snapshot.partition('.')
+        self.assertRegex(stamp, r'^[0-9]{12}$')
+        self.assertEqual(commit, pin['commit'][:11])
+        self.assertGreaterEqual(int(rev), 1)
 
     def test_control_declares_native_thunk_build_depends(self):
         control = CONTROL.read_text()

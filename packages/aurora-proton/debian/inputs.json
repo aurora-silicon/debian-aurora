@@ -3,7 +3,7 @@
   "ge_commit": "01bfbf67b35418fdd705f2be09e0bfb43eece24b",
   "wine_commit": "981e2f0b9007fd70a6e0ed6119cb18f4164e26f9",
   "staging_commit": "6cc805ea57132eeaf44764e9213823c9b8d0d300",
-  "fex_commit": "d1e30b9a90442f36cf687978000d1bd865f16bc5",
+  "fex_commit": "8b495979316d04e75e8879c54867dd29cb2424b9",
   "vkd3d_commit": "bfdb811c6d7ccd8c6151f19532654b063a6631f2",
   "steam_native_commit": "44e93652cd067c9ba32f9c7c5479eaf88146ebf5",
   "llvm_mingw_archive": "llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64.tar.xz",
@@ -195,9 +195,9 @@
       "sha256": "6d9442ead9ace3b3e4c3389bfef69f93f873305e0705e6cc60978ac895320872"
     },
     {
-      "filename": "fex-d1e30b9a90442f36cf687978000d1bd865f16bc5.tar.gz",
-      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/d1e30b9a90442f36cf687978000d1bd865f16bc5",
-      "sha256": "d6ee024122490beeb0eac263a5581b217be00dae71cd13341a680c15d60b4c5e"
+      "filename": "fex-8b495979316d04e75e8879c54867dd29cb2424b9.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/8b495979316d04e75e8879c54867dd29cb2424b9",
+      "sha256": "a7af025f87931bc9c04a4cb5238fcf264d4d52a9f2d884b9172e3671e85f2a72"
     },
     {
       "filename": "cpp-optparse-9f94388a339fcbb0bc95c17768eb786c85988f6e.tar.gz",

@@ -108,6 +108,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
 
         # FEX main archive and every FEX submodule must match fex-emu in sources.json.
         fex_archive = f"fex-{fex_pin['commit']}.tar.gz"
+        self.assertEqual(by_name[fex_archive]['url'], fex_pin['source_url'])
         self.assertEqual(by_name[fex_archive]['sha256'], fex_pin['sha256'])
         for sub_name, sub_pin in fex_pin['extra_sources'].items():
             expected_file = f"{sub_name}-{sub_pin['commit']}.tar.gz"
