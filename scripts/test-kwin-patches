@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Apply the Debian quilt series first, then the sorted patches used by recipe.py.
+set -euo pipefail
+export LC_ALL=C
+pkg=$(cd "$(dirname "$0")/../packages/kwin" && pwd)
+version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["debian"]["version"].split(":")[-1])' "$pkg/recipe.json")
+pool=$(realpath "${1:?usage: test-kwin-patches directory-with-Debian-source-archives}")
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+tar -xf "$pool/kwin_${version%-*}.orig.tar.xz" -C "$work"
+cd "$work/kwin-${version%-*}"
+tar -xf "$pool/kwin_$version.debian.tar.xz"
+while read -r file options; do
+    [[ -z $file || $file == '#'* ]] && continue
+    [[ -z $options ]] || { echo "Unexpected quilt options for $file" >&2; exit 1; }
+    patch --batch --fuzz=0 -Np1 -i "debian/patches/$file"
+done < debian/patches/series
+for file in "$pkg"/patches/*.patch; do
+    patch --batch --fuzz=0 -Np1 -i "$file"
+done
+grep -q '^void DrmTest::testPresentationRepair()' autotests/drm/mockDrmTest.cpp

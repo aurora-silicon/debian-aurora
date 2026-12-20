@@ -8,7 +8,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora2 | patches applied with zero fuzz, native arm64 build pending |
+| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora4 | patches applied with zero fuzz, native arm64 build pending |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
 | plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora1 | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
@@ -21,6 +21,13 @@ ones was a cross build (`build-package --cross`) on amd64.
 | upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora1 | recipe (synced to Forky 1.91.6-1) |
 
 ## kwin
+
+The DRM presentation repair patch coalesces failed layer and modeset
+retries on each GPU. The 6.7.4 backport retains the existing exemption
+for a pending frame. Its mock DRM test covers coalescing, independent
+render loop inhibitions and hotplug cancellation. The Debian and Aurora
+patches apply with zero fuzz. A native arm64 build and HDMI recovery
+test are still pending.
 
 The two fractional-scale patches from [fedora-aurora#900](https://github.com/aurora-silicon/fedora-aurora/pull/900)
 preserve the viewport size and keep windows confined to an adjacent display
