@@ -16,6 +16,14 @@ override_dh_auto_configure:
 		-Dcodec_vp9=enabled \
 		-Dcodec_av1=enabled
 
+# concurrent-tsan builds and runs its own native Meson project. Keep the
+# target hardening flags on the driver and use build flags for the test.
+ifneq ($(DEB_BUILD_GNU_TYPE),$(DEB_HOST_GNU_TYPE))
+override_dh_auto_test: export CFLAGS := $(CFLAGS_FOR_BUILD)
+override_dh_auto_test: export CPPFLAGS := $(CPPFLAGS_FOR_BUILD)
+override_dh_auto_test: export LDFLAGS := $(LDFLAGS_FOR_BUILD)
+endif
+
 override_dh_auto_test:
 	dh_auto_test -- --print-errorlogs
 
