@@ -20,7 +20,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise | upstream | 0.1.0-1 | built |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
-| aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.2-1 | built |
+| aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-10 | source and staged install checked |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
 
 ## Touch ID PAM policy
@@ -269,13 +269,19 @@ contacts and gesture recognition when a finger is replaced.
 
 - Keep the NetworkManager settings. Drop the J700 palm override from older source pins.
 
-### aurora-wifi-firmware (upstream, 0.2-1, all)
+### aurora-wifi-firmware (upstream, 0.3-10, all)
 
-- **Source.** tools/wifi-firmware of the pinned aurora-installer.
-- **Depends:** python3, util-linux, mount and systemd. Recommends: liblzfse1 (alarm's optdepends lzfse).
-- **Units.** The service is enabled, not started, and not stopped on upgrade; it runs at the next boot, as on alarm.
-- **Rules.** debian/rules overrides dh_auto_configure and dh_auto_clean, because the repository's top-level setup.py would otherwise select the removed python_distutils buildsystem.
-- Host tests: 41 passed.
+The enabled service runs after `multi-user.target` on the next boot. It asks
+systemd for `network-online.target` only when it needs to read a restore image
+or check a pending Wi-Fi association. Upgrades leave the service alone.
+The helper requires python3, python3-cryptography, util-linux, mount and
+systemd. It recommends liblzfse1.
+
+The same boot ordering change ships in `aurora-speaker-upgrade` 0.1-23,
+paired with `speakerguardd-v2` 1.0.0~alpha.2-20. All three source packages
+passed `recipe.py prepare`. Both staged boot units omit the unconditional
+network wait. The Wi-Fi helper passed 156 host tests. Arm64 package builds
+and cold boots remain to be checked.
 
 ### aurora-m5-platform-config (native, 1, all)
 

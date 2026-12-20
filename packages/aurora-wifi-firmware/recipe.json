@@ -1,11 +1,11 @@
 {
   "source": "aurora-wifi-firmware",
-  "version": "0.3-9",
+  "version": "0.3-10",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-wifi-firmware"
   },
-  "changes": "Ignore AppleDouble and Finder metadata during radio firmware conversion. Document the restore image source.",
+  "changes": "Wait for the network only for restore image reads and pending association checks.\nIgnore AppleDouble and Finder metadata during radio firmware conversion. Document the restore image source.",
   "alarm": [
     "aurora-wifi-firmware"
   ],
