@@ -1,0 +1,8 @@
+{
+  "source": "plasma-login-manager",
+  "version": "6.7.4-3+aurora1",
+  "kind": "rebuild",
+  "debian": {"source": "plasma-login-manager", "version": "6.7.4-3"},
+  "changes": "Preserve the shared user selection when one greeter temporarily loses its current item. Keep password focus and reject empty login requests.",
+  "alarm": ["plasma-login-manager"]
+}

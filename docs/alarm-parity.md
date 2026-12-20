@@ -54,6 +54,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | --- | --- | --- | --- |
 | kwin-aurora | kwin | rebuild | recipe (needs a native arm64 build) |
 | kinfocenter | kinfocenter | rebuild | built |
+| plasma-login-manager | plasma-login-manager | rebuild | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | upstream | built |
 | mutter-aurora | mutter | rebuild | built |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | rebuild | built |

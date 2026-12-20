@@ -1,0 +1,176 @@
+--- a/debian/control
++++ b/debian/control
+@@ -30,4 +30,13 @@
+                qt6-base-dev (>= 6.10.0~),
+                qt6-declarative-dev (>= 6.10.0~),
++               qt6-declarative-dev-tools <!nocheck>,
++               qt6-qpa-plugins <!nocheck>,
++               qml6-module-qtqml-workerscript <!nocheck>,
++               qml6-module-qtquick <!nocheck>,
++               qml6-module-qtquick-controls <!nocheck>,
++               qml6-module-qtquick-layouts <!nocheck>,
++               qml6-module-qtquick-templates <!nocheck>,
++               qml6-module-qtquick-window <!nocheck>,
++               qml6-module-qttest <!nocheck>,
+                qt6-shadertools-dev (>= 6.10.0~),
+                qt6-tools-dev (>= 6.10.0~),
+--- a/debian/rules
++++ b/debian/rules
+@@ -22,2 +22,10 @@
+ 	# dh_fixperms strips the executable bit from files below /etc
+ 	chmod +x debian/plasma-login-manager/etc/plasmalogin/Xsession
++
++execute_after_dh_auto_test:
++ifneq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
++	@:
++else
++	sh debian/selection/run-selection.sh debian/selection/SessionManagementScreen.qml \
++		debian/selection/tst_selection.qml /usr/lib/qt6/bin/qmltestrunner
++endif
+--- /dev/null
++++ b/debian/selection/SessionManagementScreen.qml
+@@ -0,0 +1,26 @@
++import QtQuick
++
++FocusScope {
++    property bool showUserList: true
++    property alias userList: users
++    property var submitted
++    signal userSelected()
++    function i18nd(domain, text) { return text; }
++    function i18n(text) { return text; }
++
++    ListView {
++        id: users
++        width: 300
++        height: 100
++        model: ["first", "second"]
++        readonly property string selectedUser: currentItem ? currentItem.userName : ""
++        delegate: Item {
++            required property int index
++            required property string modelData
++            width: 100
++            height: 50
++            property string userName: modelData
++            property bool needsPassword: index !== 0
++        }
++    }
++}
+--- /dev/null
++++ b/debian/selection/tst_selection.qml
+@@ -0,0 +1,97 @@
++// Run Login.qml with two real Qt views sharing one selection, without PAM or KWin.
++import QtQuick
++import QtTest
++
++Item {
++    width: 640
++    height: 480
++
++    QtObject {
++        id: shared
++        property int userListIndex: 1
++        property string userListPassword
++        property string userPromptPassword
++        property string userPromptUsername
++        property string lastLoggedInUser
++        property bool showPassword
++        signal loginFailed()
++    }
++    Item { id: mainStack }
++    Item { id: footer }
++
++    Component {
++        id: view
++        Login {
++            id: userListComponent
++            width: 300
++            height: 300
++            loginScreenUiVisible: true
++            onLoginRequest: (username, password) => submitted = username
++        }
++    }
++
++    TestCase {
++        name: "Selection"
++        when: windowShown
++        property var panel
++        property var external
++
++        function init() {
++            mainStack.enabled = footer.enabled = true;
++            shared.userListIndex = 1;
++            shared.userListPassword = "";
++            panel = createTemporaryObject(view, parent);
++            external = createTemporaryObject(view, parent);
++            shared.userListIndex = 1;
++            tryCompare(panel.userList, "currentIndex", 1);
++            tryCompare(external.userList, "currentIndex", 1);
++        }
++
++        function test_transientDeselect() {
++            external.focusFirstVisibleFormControl();
++            tryCompare(external.mainPasswordBox, "activeFocus", true);
++            external.userList.currentIndex = -1;
++            compare(shared.userListIndex, 1);
++            compare(panel.userList.currentIndex, 1);
++            tryCompare(external.userList, "currentIndex", 1);
++            tryCompare(external.mainPasswordBox, "activeFocus", true);
++            keyClick(Qt.Key_X);
++            compare(panel.mainPasswordBox.text, "x");
++        }
++
++        function test_outOfRange() {
++            external.userList.currentIndex = external.userList.count;
++            compare(shared.userListIndex, 1);
++            tryCompare(external.userList, "currentIndex", 1);
++        }
++
++        function test_noEmptyLogin() {
++            panel.userList.currentIndex = -1;
++            panel.startLogin();
++            verify(mainStack.enabled && footer.enabled);
++            compare(panel.submitted, undefined);
++            tryCompare(panel.userList, "currentIndex", 1);
++            panel.startLogin();
++            compare(panel.submitted, "second");
++        }
++
++        function test_selectionWhileRestoring() {
++            external.userList.currentIndex = -1;
++            panel.userList.currentIndex = 0;
++            wait(0);
++            compare(external.userList.currentIndex, 0);
++            verify(!external.mainPasswordBox.visible);
++            external.startLogin();
++            compare(external.submitted, "first");
++        }
++
++        function test_manualPrompt() {
++            panel.showUsernamePrompt = true;
++            panel.userList.currentIndex = -1;
++            shared.userPromptUsername = "manual";
++            panel.startLogin();
++            compare(panel.submitted, "manual");
++            compare(shared.userListIndex, 1);
++        }
++    }
++}
+--- /dev/null
++++ b/debian/selection/run-selection.sh
+@@ -0,0 +1,15 @@
++#!/bin/sh
++# Keep the greeter logic and Qt controls, substitute the desktop services.
++set -eu
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++cp "$1" "$work/SessionManagementScreen.qml"
++cp "$2" "$work/tst_selection.qml"
++sed -e '/^import org.kde/d' \
++    -e 's/PlasmaLogin\.\(Authenticator\|StateConfig\|GreeterState\)/shared/g' \
++    -e 's/PlasmaComponents3\./QQC2./g' \
++    -e 's/PlasmaExtras.PasswordField {/QQC2.TextField { property bool showPassword: false/' \
++    -e 's/Kirigami.Theme.defaultFont.pointSize/12/g; s/Kirigami.Units.smallSpacing/4/g' \
++    -e 's/SessionButton {/Item {/' \
++    src/frontend/greeter/qml/Login.qml > "$work/Login.qml"
++QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$3" -input "$work"
