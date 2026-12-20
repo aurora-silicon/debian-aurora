@@ -1,0 +1,41 @@
+#!/usr/bin/make -f
+PKG := debian/aurora-gnome-topbar
+EXTDIR := $(PKG)/usr/share/gnome-shell/extensions/aurora-topbar@aurorasilicon.org
+SYSTEMD := $(PKG)/usr/lib/systemd
+
+%:
+	dh $@
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -B -c 'import ast, sys; [ast.parse(open(p, encoding="utf-8").read(), p) for p in sys.argv[1:]]' aurora-gnome-topbar-enable aurora-gdm-monitors-sync
+	sh -n debian/aurora-gnome-topbar.postinst
+	sh -n debian/aurora-gnome-topbar.postrm
+	grep -qx 'ExecStart=/usr/libexec/aurora-gnome-topbar-enable' aurora-gnome-topbar-enable.service
+	grep -qx 'ExecStartPre=-/usr/libexec/aurora-gdm-monitors-sync' 60-aurora-gdm-monitors-sync-gdm.conf
+endif
+
+override_dh_auto_install:
+	install -Dm644 aurora-topbar-extension.js $(EXTDIR)/extension.js
+	install -Dm644 aurora-topbar-geometry.js $(EXTDIR)/geometry.js
+	install -Dm644 aurora-topbar-stylesheet.css $(EXTDIR)/stylesheet.css
+	install -Dm644 aurora-topbar-metadata.json $(EXTDIR)/metadata.json
+	install -Dm644 aurora-topbar-prefs.js $(EXTDIR)/prefs.js
+	install -Dm644 60_aurora-topbar.gschema.override $(PKG)/usr/share/glib-2.0/schemas/60_aurora-topbar.gschema.override
+	install -Dm644 org.gnome.shell.extensions.aurora-topbar.gschema.xml $(PKG)/usr/share/glib-2.0/schemas/org.gnome.shell.extensions.aurora-topbar.gschema.xml
+	install -Dm755 aurora-gnome-topbar-enable $(PKG)/usr/libexec/aurora-gnome-topbar-enable
+	install -Dm644 aurora-gnome-topbar-enable.service $(SYSTEMD)/user/aurora-gnome-topbar-enable.service
+	install -d $(SYSTEMD)/user/graphical-session-pre.target.wants
+	ln -s ../aurora-gnome-topbar-enable.service $(SYSTEMD)/user/graphical-session-pre.target.wants/aurora-gnome-topbar-enable.service
+	install -Dm644 60-aurora-topbar-gdm.dconf $(PKG)/usr/share/gdm/dconf/60-aurora-topbar
+	install -Dm644 60-aurora-topbar-gdm.locks $(PKG)/usr/share/gdm/dconf/locks/60-aurora-topbar
+	install -Dm755 aurora-gdm-monitors-sync $(PKG)/usr/libexec/aurora-gdm-monitors-sync
+	install -Dm644 60-aurora-gdm-monitors-sync-gdm.conf $(SYSTEMD)/system/gdm.service.d/60-aurora-gdm-monitors-sync.conf
+	install -Dm644 60-aurora-gdm-monitors-sync-user.conf $(SYSTEMD)/system/user@.service.d/60-aurora-gdm-monitors-sync.conf
+
+# Enabled statically under graphical-session-pre.target.wants; no deb-systemd-helper
+# user autoscripts needed.
+override_dh_installsystemduser:
+
+# The schema and override are compiled by libglib2.0-0t64's dpkg trigger.
+override_dh_installgsettings:

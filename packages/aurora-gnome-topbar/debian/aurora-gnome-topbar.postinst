@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# Recompile Debian GDM's greeter dconf database so 60-aurora-topbar and its
+# locks take effect immediately on install or upgrade when gdm3 is present.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] \
+    && [ -x /usr/share/gdm/generate-config ] \
+    && id -u Debian-gdm >/dev/null 2>&1; then
+    /usr/share/gdm/generate-config || true
+fi
+
+exit 0
