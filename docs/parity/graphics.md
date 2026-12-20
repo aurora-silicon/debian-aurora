@@ -11,7 +11,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612180327.d1e30b9a904-2 | recipe updated (PRs #100-#106; Vulkan host/guest thunks in fex-emu-steam) |
-| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612200409.b7ab8f1ec01-1 | cross-built both packages on Debian forky, host launcher and Remote Play software checks passed, live streaming pending |
+| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612200618.3c5f21ff0b8-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
 | aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora4 | All eight ntdll patches applied with zero fuzz on x86-64, native arm64 build pending |
 
 ## mesa
@@ -329,6 +329,12 @@ The arm64 launcher ships `remote-play.so` and `remote-play-va.so` beside the
 launch loop. The backend uses the host FFmpeg and VA-API libraries. The build
 checks probe isolation, preference for stateful H.264 and driver failure with
 `make -C remote-play check`. Live decoding requires a Mac with AVD.
+
+The launcher also ships `steam-shader-cache.so` in the same directory so
+Steam can find Borealis single-file caches for Vulkan shader replay. The
+launch loop registers `aurora-steamfossilize_arm64.json` per user when the
+capture library is available and Steam lacks its own manifest.
+`make -C shader-cache check` tests cache detection and preload isolation.
 
 ## aurora-proton
 
