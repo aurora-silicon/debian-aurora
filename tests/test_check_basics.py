@@ -151,6 +151,10 @@ class CheckBasicsTests(unittest.TestCase):
         write(u / 'lib/dbus-1.0/dbus-daemon-launch-helper', mode=0o4754)
         if profile != 'minimal':
             logos(u)
+            for unit, target in (('cups.socket', 'sockets.target.wants'), ('cups.path', 'multi-user.target.wants'),
+                                 ('avahi-daemon.service', 'multi-user.target.wants')):
+                write(u / 'lib/systemd/system' / unit, '[Install]\nWantedBy=multi-user.target\n')
+                link(e / 'systemd/system' / target / unit, f'/usr/lib/systemd/system/{unit}')
             write(u / 'lib/polkit-1/polkit-agent-helper-1', mode=0o755)
             write(u / 'lib/systemd/system/polkit-agent-helper.socket', '[Socket]\nListenStream=/run/polkit/agent-helper.socket\n')
             link(e / 'systemd/system/sockets.target.wants/polkit-agent-helper.socket',
@@ -415,6 +419,26 @@ class CheckBasicsTests(unittest.TestCase):
         self.assertIn('ssh: ok', result.stdout)
 
     # Unit modes
+
+    # Printing
+
+    def test_cups_or_avahi_off_fails(self):
+        # The 2026-12-20 Debian GNOME image: the full preset pass turned
+        # CUPS and Avahi off; GNOME Settings showed "No Print Service".
+        for unit, target in (('cups.socket', 'sockets.target.wants'), ('cups.path', 'multi-user.target.wants'),
+                             ('avahi-daemon.service', 'multi-user.target.wants')):
+            for profile in ('gnome', 'kde'):
+                with self.subTest(unit=unit, profile=profile):
+                    self.fresh()
+                    self.assert_fails(profile, lambda root: (root / 'etc/systemd/system' / target / unit).unlink(),
+                                      f'{unit} is installed but not enabled')
+
+    def test_desktop_without_cups_passes(self):
+        def mutate(root):
+            for unit, target in (('cups.socket', 'sockets.target.wants'), ('cups.path', 'multi-user.target.wants')):
+                (root / 'etc/systemd/system' / target / unit).unlink()
+                (root / 'usr/lib/systemd/system' / unit).unlink()
+        self.assert_passes('gnome', mutate)
 
     # Network time
 

@@ -13,6 +13,9 @@ with Debian's file names:
   wallpaper  GNOME's backgrounds and default picture; Plasma's wallpapers
   logos      Aurora's icons and About logo are present and valid
   network    NetworkManager is enabled; desktops ship its settings UI
+  printing   desktops with CUPS installed keep it enabled (cups.socket,
+             cups.path) and Avahi on (printer and .local discovery), as
+             Debian's packages enable them
   time       a network time service is installed and enabled
              (systemd-timesyncd, as Debian's systemd recommends, or chrony
              or ntpsec), so the clock is set over the network and GNOME's
@@ -243,6 +246,26 @@ def check_time(root):
     if installed:
         return f'{installed[0]} is installed but not enabled'
     return 'no network time service (systemd-timesyncd, chrony or ntpsec) is installed'
+
+
+# Units Debian's packages enable on a desktop, which a full preset pass with
+# 99-aurora-default.preset turns off unless 81-aurora-image-enable.preset
+# names them: without them GNOME Settings shows "No Print Service".
+PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
+                  ('cups.path', 'multi-user.target.wants'),
+                  ('avahi-daemon.service', 'multi-user.target.wants'))
+
+
+def check_printing(root, profile):
+    if profile == 'minimal':
+        return None
+    for unit, target in PRINTING_UNITS:
+        if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
+            continue
+        wants = root.path(f'/etc/systemd/system/{target}') / unit
+        if not (wants.is_symlink() or wants.exists()):
+            return f'{unit} is installed but not enabled'
+    return None
 
 
 def logind_files(root):
@@ -807,6 +830,7 @@ def main():
             checks.append(('logos', check_logos(root)))
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('time', check_time(root)))
+        checks.append(('printing', check_printing(root, args.profile)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
