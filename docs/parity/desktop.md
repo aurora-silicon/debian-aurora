@@ -333,7 +333,7 @@ matched the amd64 build byte for byte. Under QEMU, 17 arm64 plugin
 tests passed and the two replay screenshots matched the amd64 runs.
 The arm64 tests used extracted packages and a Debian runtime root.
 
-The current recipes build fwupd 2.1.10-1+aurora2 and
+The Device Security checks below used fwupd 2.1.10-1+aurora2 and
 gnome-control-center 1:51.1-2+aurora6. Both source packages were
 extracted with dpkg-source and cross-built with
 `dpkg-buildpackage -b -aarm64 -Pcross,nocheck -uc -us -j5`.
@@ -353,3 +353,23 @@ active. Three control screenshots were unchanged.
 
 Native arm64 builds, signed publication and installed desktop
 checks on both Macs are still pending.
+
+## Built-in trackpad clicks
+
+GNOME Settings 1:51.1-2+aurora7 depends on aurora-trackpad-click.
+The helper from aurora-platform 4814bff7 checks for a pressure pad with
+host feedback and a sibling actuator. The active local user can set
+Click Level (Light, Medium, Firm) and Force Click Key (No Key, Info, F13)
+for all users. Each row stays hidden if its probe fails.
+
+The helper restores /var/lib/aurora-trackpad/level at boot and on HID
+add or bind. The key in /etc/modprobe.d/90-aurora-trackpad.conf takes
+effect on the next driver load. Drivers loaded in the initramfs may
+require a refreshed image. Remove both files and regenerate any affected
+initramfs before rebooting to restore defaults.
+
+Both source packages unpacked on amd64. The architecture-independent
+helper package built and passed 13 tests. The patched Mouse & Touchpad
+Blueprint compiled and both rows passed an Xvfb exercise with simulated
+authorization and synthetic input devices. The arm64 Settings build,
+installed authorization, boot and rebind still need verification.

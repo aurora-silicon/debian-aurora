@@ -1,0 +1,11 @@
+{
+  "source": "aurora-trackpad-click",
+  "version": "0.1+git20261220.4814bff-1",
+  "kind": "upstream",
+  "upstream": {
+    "url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/4814bff71842679f32e72a0dbe576a9dc3a5e5aa",
+    "sha256": "61b05f5eb2e13198e239182a1b829928e7a8091dbc765b638bd441c484f3a4af"
+  },
+  "changes": "Install the host trackpad click helper, active-session policy, and boot and rebind replay for GNOME Settings.",
+  "alarm": ["gnome-control-center-aurora"]
+}
