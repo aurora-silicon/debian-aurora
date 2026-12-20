@@ -15,7 +15,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | fprintd-aurora | fprintd | fprintd, libpam-fprintd, fprintd-doc | rebuild | 1.94.5-4+aurora2 | patched source tested, arm64 pending |
 | aurora-xart | aurora-xart | aurora-xart (all) | upstream | 0.2.0-1 | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
-| aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-4 | built on amd64 |
+| aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
 | aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | source tested, arm64 package pending |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
@@ -235,14 +235,14 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
   - aurora-panel-nits.service is static and is try-restarted on upgrade. pacman never restarts it; this is a minor deviation.
 - **Tests.** cargo test runs only in native builds.
 
-### aurora-diag (upstream, 0.6.0-4, all)
+### aurora-diag (upstream, 0.6.0-5, all)
 
 - Depends: python3.
-- alarm's optdepends become Suggests: python3-textual, alsa-utils, vulkan-tools, mesa-utils, iw, smartmontools, bluez and libglib2.0-bin.
-- Built the architecture-independent package with `dpkg-buildpackage -A` on
-  amd64. The package includes the GPU suite for `drm_aurora`, `agx_stats`
-  and `aurora-gpu-ready`. The upstream host suite ran 427 tests with two
-  skips. Device checks on a Mac remain pending.
+- alarm's optdepends become Suggests: python3-textual, alsa-utils, vulkan-tools, wayland-utils, mesa-utils, iw, smartmontools, bluez and libglib2.0-bin.
+- At `7b8c1ab2`, the host suite ran 443 tests with two skips. The amd64
+  build of the architecture-independent package ran the same suite with
+  seven skips. The optional
+  Wayland utility reports color management support for the HDR section.
 
 ### aurora-kbd-light (upstream, 0.1.0-6)
 
