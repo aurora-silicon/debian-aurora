@@ -1,12 +1,12 @@
 {
   "source": "linux-aurora",
-  "version": "7.3.0-23",
+  "version": "7.3.0-24",
   "kind": "upstream",
   "upstream": {
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Pin aurora-silicon/linux main cd1edf5a5154 with drm/aurora M3+ default alongside drm/asahi (CONFIG_DRM_AURORA=m + CONFIG_DRM_ASAHI=m, linux#6910), fw27 external swap latch (#6997), T8152 S2R (#7023), #7025, and drm/aurora agx_stats sysfs telemetry (#7026).\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
+  "changes": "Pin aurora-silicon/linux main c0afbd055f33. Accept low DCP firmware IOVAs in high DMA windows so apple-dart no longer rejects the MacBook Neo (J700) display mapping with -ERANGE, blocking appledrm and backlight registration (linux#7053).\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
