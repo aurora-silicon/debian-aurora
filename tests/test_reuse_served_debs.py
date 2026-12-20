@@ -235,6 +235,28 @@ class IncrementalPlanAndStageTests(unittest.TestCase):
                          [['libfprint', 'speakersafetyd'], ['fprintd']])
         self.assertEqual([r['name'] for r in reused], ['firefox', 'gnome-settings-daemon', 'mutter'])
 
+    def test_partial_source_rebuilds_with_its_dependents(self):
+        del self.served_records['libfprint-2-dev', 'arm64', '1:1.94.100-1+aurora3']
+        levels, reused = reuse.plan_reusable(
+            self.levels, self.depends, self.served_records, COMMIT, known=self.known,
+            unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+        )
+        self.assertEqual([[item['name'] for item in level] for level in levels],
+                         [['libfprint'], ['fprintd']])
+        self.assertIn('firefox', [item['name'] for item in reused])
+
+    def test_staging_rechecks_arch_all_siblings(self):
+        firefox = dict(self.levels[0][0], source='firefox', level=0)
+        del self.served_records['firefox-l10n-de', 'all', firefox['version']]
+        out = self.root / 'candidate'
+        with self.assertRaisesRegex(SystemExit, 'firefox is missing or mismatched'):
+            reuse.stage_reused(
+                out, [firefox], self.served_records, COMMIT, self.pool.get, known=self.known,
+                unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+                read=lambda deb: ('firefox', 'arm64', firefox['version'], 'firefox'),
+            )
+        self.assertFalse(out.exists())
+
     def test_served_package_records_parses_source_and_rejects_conflicting_indexes(self):
         arm64_index = (b'Package: asahi-scripts\nSource: update-aura (20261023-13)\nArchitecture: all\n'
                        b'Version: 20261023-13\nFilename: pool/main/asahi-scripts_20261023-13_all.deb\n'

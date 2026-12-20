@@ -189,17 +189,16 @@ def _group_served_by_source(served_records):
 
 
 def served_entries_for_recipe(recipe, source, served_by_source):
-    """Return sorted served entries for recipe when every served binary for source
-    matches recipe's declared binaries, version and Debian filename, else None."""
+    """Reuse a source only if its complete planned binary set is served."""
     entries = served_by_source.get(source) or []
     if not entries:
         return None
     version = recipe['version']
     binaries = recipe['binaries']
+    if {(package, arch) for package, arch, *_ in entries} != binaries.items():
+        return None
     for package, arch, served_version, _, filename in entries:
         if served_version != version:
-            return None
-        if binaries.get(package) != arch:
             return None
         expected_name = f'{package}_{version.split(":", 1)[-1]}_{arch}.deb'
         if Path(filename).name != expected_name:
