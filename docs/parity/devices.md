@@ -17,7 +17,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
 | aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
-| aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | source tested, arm64 package pending |
+| aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | both arm64 packages built and checked |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-10 | source and staged install checked |
@@ -256,7 +256,7 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
 ### aurora-camera-denoise (upstream, 0.1.0-10)
 
 - The Debian and Arch recipes enable the daemon and framing plugin and disable the GPU backend. The optional framing package contains the plugin and YuNet model.
-- At `3e8792dd`, the host Meson suite passed 18 tests without framing and 17 with OpenCV 4.13 on Fedora 45. The staged install included both WirePlumber scripts and the model. The Debian arm64 package build and live camera test are pending.
+- At `3e8792dd`, the host Meson suite passed 18 tests without framing and 17 with OpenCV 4.13 on Fedora 45. The staged install included both WirePlumber scripts and the model. The Debian arm64 build under emulation passed all 17 tests with OpenCV 4.10. The built packages matched the source copies of both WirePlumber scripts and the YuNet model. Live camera quality remains untested.
 - The user unit is enabled globally by dh_installsystemduser. Installation leaves it stopped.
 - Backends use Debian's multiarch directory `/usr/lib/aarch64-linux-gnu/aurora-camera-denoise`. Arch uses `/usr/lib/aurora-camera-denoise`. Debian also installs README.md and docs/.
 - [Upstream documents the ANE model source](https://github.com/aurora-silicon/camera-denoise/blob/3e8792dd1c8042f0e2c314a45330b892f3b6f052/docs/ane-backend.md). The project trained the weights on its own clips and uses `tools/ane/build-model.py` and vane to compile the programs.
