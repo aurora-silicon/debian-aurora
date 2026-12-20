@@ -6,12 +6,17 @@ Standards-Version: 4.7.2
 Build-Depends:
  debhelper-compat (= 13),
  desktop-file-utils <!nocheck>,
+ libavcodec-dev,
+ libavutil-dev,
+ libgbm-dev <!nocheck>,
+ libva-dev,
+ pkgconf:native,
  python3:native <!nocheck>
 Rules-Requires-Root: no
 Homepage: https://github.com/aurora-silicon/aurora-steam-native
 
 Package: aurora-steam-native
-Architecture: all
+Architecture: arm64
 Depends:
  aurora-userpages,
  fex-emu,
@@ -21,7 +26,8 @@ Depends:
  lsof,
  python3,
  util-linux,
- ${misc:Depends}
+ ${misc:Depends},
+ ${shlibs:Depends}
 Recommends:
  aurora-proton,
  gir1.2-adw-1,

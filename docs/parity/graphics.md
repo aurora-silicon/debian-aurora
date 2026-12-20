@@ -11,7 +11,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612180327.d1e30b9a904-2 | recipe updated (PRs #100-#106; Vulkan host/guest thunks in fex-emu-steam) |
-| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native, steam (Architecture: all) | upstream (aurora-steam-native pin) | 1:0+git202612192215.88e471cfc83-1 | runtime links and ARM64 Steam overlay registration verified with a mock client, all 7 launcher suites pass on host |
+| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612200409.b7ab8f1ec01-1 | cross-built both packages on Debian forky, host launcher and Remote Play software checks passed, live streaming pending |
 | aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora4 | All eight ntdll patches applied with zero fuzz on x86-64, native arm64 build pending |
 
 ## mesa
@@ -324,6 +324,11 @@ the `.desktop` files, all five upstream tests (`test-steam-native4k-launch-env.p
 `test-offline-installer.py`, `test-aurora-play-settings.py`,
 `test-aurora-core-pinner.py`, `test-aurora-fex-vk.py`), and `debian/test-play.py`
 and `debian/test-installer.py`.
+
+The arm64 launcher ships `remote-play.so` and `remote-play-va.so` beside the
+launch loop. The backend uses the host FFmpeg and VA-API libraries. The build
+checks probe isolation, preference for stateful H.264 and driver failure with
+`make -C remote-play check`. Live decoding requires a Mac with AVD.
 
 ## aurora-proton
 

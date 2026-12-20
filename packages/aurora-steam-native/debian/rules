@@ -1,5 +1,12 @@
 #!/usr/bin/make -f
 
+include /usr/share/dpkg/architecture.mk
+
+# Upstream invokes pkg-config directly, including for the codec RPATH.
+ifneq ($(DEB_BUILD_GNU_TYPE),$(DEB_HOST_GNU_TYPE))
+export PKG_CONFIG_LIBDIR = /usr/lib/$(DEB_HOST_MULTIARCH)/pkgconfig:/usr/share/pkgconfig
+endif
+
 LIB = /usr/lib/aurora-steam-native
 PROTON = /usr/share/aurora-proton/current
 USER4K_HINT = aurora-userpages adds user4k=on to GRUB_CMDLINE_LINUX unless /etc/default/grub sets user4k=; remove user4k=off there, run sudo update-grub and reboot
@@ -8,6 +15,7 @@ USER4K_HINT = aurora-userpages adds user4k=on to GRUB_CMDLINE_LINUX unless /etc/
 	dh $@
 
 override_dh_auto_build:
+	dh_auto_build --sourcedirectory=remote-play
 	sed -e 's,@LIBDIR@,$(LIB),' -e 's,@USERPAGES@,/usr/bin/userpages,' \
 		-e 's|@USER4K_HINT@|$(USER4K_HINT)|' debian/steam.in > debian/steam.aurora
 	sed -e 's,@LIBDIR@,$(LIB),' debian/aurora-play.in > debian/aurora-play.aurora
@@ -23,6 +31,7 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) -C remote-play check
 	desktop-file-validate debian/steam.desktop share/applications/org.aurorasilicon.Play.desktop
 	set -e; for t in tests/test-steam-native4k-launch-env.py tests/test-offline-installer.py \
 		tests/test-aurora-play-settings.py tests/test-aurora-core-pinner.py \
@@ -34,6 +43,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 endif
 
 override_dh_auto_install:
+	$(MAKE) -C remote-play install DESTDIR=$(CURDIR)/debian/aurora-steam-native libexecdir=$(LIB)/libexec
 	install -D -m755 install-steam-arm64.py debian/aurora-steam-native$(LIB)/install-steam-arm64.py
 	install -D -m755 bin/steam-native4k debian/aurora-steam-native$(LIB)/bin/steam-native4k
 	install -D -m755 bin/aurora-play debian/aurora-steam-native$(LIB)/bin/aurora-play
@@ -63,4 +73,5 @@ override_dh_auto_install:
 	install -D -m644 debian/steam.desktop debian/steam/usr/share/applications/steam.desktop
 
 override_dh_auto_clean:
+	$(MAKE) -C remote-play clean
 	rm -f debian/steam.aurora debian/aurora-play.aurora debian/prepare-proton.aurora

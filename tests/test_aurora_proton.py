@@ -310,6 +310,18 @@ class AuroraProtonRecipeTests(unittest.TestCase):
 
 
 class AuroraSteamNativeWiringTests(unittest.TestCase):
+    def test_remote_play_is_in_the_arm64_launcher(self):
+        control = (STEAM_DIR / 'debian/control').read_text()
+        source, native, wrapper = control.strip().split('\n\n')
+        for dep in ('libavcodec-dev', 'libavutil-dev', 'libva-dev', 'libgbm-dev', 'pkgconf'):
+            self.assertIn(dep, source)
+        self.assertIn('Architecture: arm64', native)
+        self.assertIn('${shlibs:Depends}', native)
+        self.assertIn('Architecture: all', wrapper)
+        rules = (STEAM_DIR / 'debian/rules').read_text()
+        self.assertIn('$(MAKE) -C remote-play check', rules)
+        self.assertIn('DESTDIR=$(CURDIR)/debian/aurora-steam-native libexecdir=$(LIB)/libexec', rules)
+
     def test_steam_native_wires_proton_and_tools(self):
         control = (STEAM_DIR / 'debian/control').read_text()
         self.assertIn('aurora-proton', control)
