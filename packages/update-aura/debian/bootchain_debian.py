@@ -11,8 +11,14 @@ default paths, so this file only changes what differs from Fedora:
   /usr/lib/modules/<release>/{dtb/apple/,dtb-abi};
 - GRUB boots with the device tree U-Boot hands it, so there is no /boot/dtb
   link or /boot/dtb-<release> copy to keep (as on Arch);
-- apt removes packages, so the refusal names `apt remove`.
+- apt removes packages, so the refusal names `apt remove`;
+- GRUB boots the newest Aurora kernel (*-aurora) first even when a kernel
+  of another flavour, such as an Asahi kernel kept for recovery after an
+  upgrade from Asahi Debian or Ubuntu, has a higher version
+  (/etc/default/grub.d/49-aurora-kernel-first.cfg sets GRUB_TOP_LEVEL), so
+  the menu that picks the device trees puts it first too.
 """
+import functools
 import importlib.util
 import os
 from pathlib import Path
@@ -29,6 +35,93 @@ Refused = bootchain.Refused
 
 # The shared refusal names Fedora's command and its /boot/dtb link.
 _DNF = re.compile(r"`sudo dnf remove ((?:'[^']*'(?: |(?=`)))+)`")
+_GRUB_DROPIN_NAME = '49-aurora-kernel-first.cfg'
+_SHIPPED_AURORA_DROPIN_LINES = (
+    'if [ -z "${GRUB_TOP_LEVEL-}" ]; then',
+    'for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do',
+    'GRUB_TOP_LEVEL=$aurora_kernel',
+    'done',
+    'unset aurora_kernel',
+    'fi',
+)
+_SHELL_ASSIGN = re.compile(
+    r"""^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(?:'([^']*)'|"([^"]*)"|([^\s#"'`]*))(?:\s*(?:#.*)?)?$"""
+)
+_SHELL_UNSET = re.compile(r'^\s*unset\s+(.+?)(?:\s*(?:#.*)?)?$')
+_DYNAMIC_TOP_LEVEL = re.compile(r'(?:^|[\s;|&])GRUB_TOP_LEVEL=')
+_CONTROL_FLOW = re.compile(r'^(?:if|elif|else|for|while|until|case)\b')
+
+
+def _is_shipped_aurora_dropin(path):
+    """Return True when path's active lines match the shipped 49-aurora-kernel-first.cfg."""
+    if not path.is_file():
+        return False
+    active = tuple(
+        stripped
+        for raw in path.read_text(errors='replace').splitlines()
+        if (stripped := raw.strip()) and not stripped.startswith('#')
+    )
+    return active == _SHIPPED_AURORA_DROPIN_LINES
+
+
+def _apply_grub_config_file(path, state):
+    """Apply literal GRUB_DEFAULT and GRUB_TOP_LEVEL assignments from a config file."""
+    if not path.is_file():
+        return
+    active_lines = [
+        (raw, stripped)
+        for raw in path.read_text(errors='replace').splitlines()
+        if (stripped := raw.strip()) and not stripped.startswith('#')
+    ]
+    has_control_flow = any(_CONTROL_FLOW.match(stripped) for _, stripped in active_lines)
+    if has_control_flow and any(
+        _DYNAMIC_TOP_LEVEL.search(stripped)
+        or (_SHELL_UNSET.match(raw) and 'GRUB_TOP_LEVEL' in stripped.split())
+        for raw, stripped in active_lines
+    ):
+        raise Refused(
+            f'dynamic GRUB_TOP_LEVEL in {path.name} cannot be evaluated; '
+            'set a literal kernel path or remove it'
+        )
+    for raw, stripped in active_lines:
+        unset_match = _SHELL_UNSET.match(raw)
+        if unset_match:
+            for name in unset_match[1].split():
+                if name in ('GRUB_DEFAULT', 'GRUB_TOP_LEVEL'):
+                    state[name] = ''
+            continue
+        assign = _SHELL_ASSIGN.match(raw)
+        if assign:
+            name = assign[1]
+            if name not in ('GRUB_DEFAULT', 'GRUB_TOP_LEVEL'):
+                continue
+            single_q, double_q, bare = assign[2], assign[3], assign[4]
+            if single_q is not None:
+                value = single_q
+            elif double_q is not None:
+                if '$' in double_q or '`' in double_q:
+                    if name == 'GRUB_TOP_LEVEL':
+                        raise Refused(
+                            f'dynamic GRUB_TOP_LEVEL in {path.name} cannot be evaluated; '
+                            'set a literal kernel path or remove it'
+                        )
+                    continue
+                value = double_q
+            else:
+                if '$' in bare or '`' in bare:
+                    if name == 'GRUB_TOP_LEVEL':
+                        raise Refused(
+                            f'dynamic GRUB_TOP_LEVEL in {path.name} cannot be evaluated; '
+                            'set a literal kernel path or remove it'
+                        )
+                    continue
+                value = bare
+            state[name] = value
+        elif _DYNAMIC_TOP_LEVEL.search(stripped):
+            raise Refused(
+                f'dynamic GRUB_TOP_LEVEL in {path.name} cannot be evaluated; '
+                'set a literal kernel path or remove it'
+            )
 
 
 class DebianUpdate(bootchain.Update):
@@ -36,6 +129,82 @@ class DebianUpdate(bootchain.Update):
         super().__init__(root, env, allow_downgrade)
         if self.env.get('AURORA_STAGE2_ALLOW_DOWNGRADE') == '1':
             self.allow_downgrade = True
+
+    def _grub_config(self):
+        """Evaluate /etc/default/grub and /etc/default/grub.d/*.cfg in grub-mkconfig order.
+
+        Returns (grub_default, top_level) where top_level is:
+        - None when 49-aurora-kernel-first.cfg promotes the newest *-aurora kernel;
+        - '' when no top-level promotion applies (plain reverse-version order);
+        - a literal kernel path string when GRUB_TOP_LEVEL was explicitly set.
+        """
+        state = {}
+        _apply_grub_config_file(self.path('/etc/default/grub'), state)
+        dropin_dir = self.path('/etc/default/grub.d')
+        dropins = sorted(dropin_dir.glob('*.cfg')) if dropin_dir.is_dir() else []
+        aurora_promoted = False
+        for path in dropins:
+            if path.name == _GRUB_DROPIN_NAME:
+                if _is_shipped_aurora_dropin(path):
+                    if not state.get('GRUB_TOP_LEVEL'):
+                        aurora_promoted = True
+                else:
+                    _apply_grub_config_file(path, state)
+            else:
+                after_state = {}
+                _apply_grub_config_file(path, after_state)
+                if 'GRUB_DEFAULT' in after_state:
+                    state['GRUB_DEFAULT'] = after_state['GRUB_DEFAULT']
+                if 'GRUB_TOP_LEVEL' in after_state:
+                    state['GRUB_TOP_LEVEL'] = after_state['GRUB_TOP_LEVEL']
+                    aurora_promoted = False
+
+        top_level = None if aurora_promoted else state.get('GRUB_TOP_LEVEL', '')
+        return state.get('GRUB_DEFAULT'), top_level
+
+    def grub_default(self):
+        for directory in ('/boot/grub2', '/boot/grub'):
+            custom = self.path(directory + '/custom.cfg')
+            if custom.is_file():
+                value = self.custom_default(custom.read_text(errors='replace'))
+                if value is not None:
+                    return value, str(custom.relative_to(self.root))
+        configured, _ = self._grub_config()
+        if configured is None:
+            configured = 'saved'
+        if configured != 'saved':
+            return (configured, 'GRUB_DEFAULT') if configured else None
+        for name in ('/boot/grub2/grubenv', '/boot/grub/grubenv', '/boot/efi/EFI/fedora/grubenv'):
+            entry = self.shell_assignments(self.path(name)).get('saved_entry')
+            if entry:
+                return entry, 'saved_entry'
+        return None
+
+    def boot_menu(self, images):
+        # Debian's /etc/grub.d/10_linux sorts /boot/vmlinuz-* directly by
+        # version_sort -r (grub_vercmp), without BLS <machine-id> prefixes or
+        # RPM last-two-dashes splitting.
+        versions = list(images)
+        if self.action == 'add' and self.version not in images:
+            versions.append(self.version)
+        order = sorted(versions, key=functools.cmp_to_key(bootchain.grub_vercmp), reverse=True)
+        menu = [(version, version, '') for version in order]
+        _, top_level = self._grub_config()
+        if top_level is None:
+            aurora = [entry for entry in menu if entry[1].endswith('-aurora')]
+            if aurora and menu[0] is not aurora[0]:
+                menu.remove(aurora[0])
+                menu.insert(0, aurora[0])
+        elif top_level:
+            norm = os.path.normpath(top_level)
+            matched = [
+                entry for entry in menu
+                if norm in (f'/boot/vmlinuz-{entry[1]}', f'/vmlinuz-{entry[1]}')
+            ]
+            if matched and menu[0] is not matched[0]:
+                menu.remove(matched[0])
+                menu.insert(0, matched[0])
+        return menu
 
     def plan(self):
         try:
