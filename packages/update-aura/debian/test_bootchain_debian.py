@@ -80,6 +80,56 @@ class DebianLayout(unittest.TestCase):
         self.apply()
         self.assertTrue(self.target.read_bytes().startswith(b'AURA' + newer))
 
+    def test_explicit_grub_top_level_override_wins_for_asahi_and_aurora(self):
+        # With GRUB_DEFAULT=0 and an explicit GRUB_TOP_LEVEL override,
+        # 49-aurora-kernel-first.cfg leaves GRUB_TOP_LEVEL untouched; Stage 2
+        # must select DTBs from the same kernel GRUB puts at index 0.
+        asahi = self.kernel('7.3.8+deb14-asahi', 3, generation=None).read_bytes()
+        aurora_old = self.kernel('7.3.0-9-aurora', 4).read_bytes()
+        aurora_new = self.kernel('7.3.0-10-aurora', 5).read_bytes()
+
+        # Explicit Asahi override in /etc/default/grub with GRUB_DEFAULT=0.
+        self.put('/etc/default/grub',
+                 b'GRUB_DEFAULT=0\nGRUB_TOP_LEVEL=/boot/vmlinuz-7.3.8+deb14-asahi\n')
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + asahi))
+
+        # Explicit Aurora override (even an older Aurora kernel) wins over newer Aurora.
+        self.put('/etc/default/grub',
+                 b'GRUB_DEFAULT=0\nGRUB_TOP_LEVEL="/boot/vmlinuz-7.3.0-9-aurora"\n')
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + aurora_old))
+
+        # Explicit override in a drop-in before 49-aurora-kernel-first.cfg wins too,
+        # including GRUB_DEFAULT=0 set in a drop-in.
+        self.put('/etc/default/grub', b'GRUB_DEFAULT=saved\n')
+        self.put('/etc/default/grub.d/10-local.cfg',
+                 b'GRUB_DEFAULT=0\nGRUB_TOP_LEVEL=/boot/vmlinuz-7.3.8+deb14-asahi\n')
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + asahi))
+
+        # A later drop-in clearing GRUB_TOP_LEVEL after 49-aurora-kernel-first.cfg
+        # restores plain reverse-version order (Asahi > Aurora).
+        (self.root / 'etc/default/grub.d/10-local.cfg').unlink()
+        self.put('/etc/default/grub', b'GRUB_DEFAULT=0\n')
+        self.put('/etc/default/grub.d/99-plain-order.cfg', b'GRUB_TOP_LEVEL=""\n')
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + asahi))
+
+        # Removing the override restores 49-aurora-kernel-first.cfg (newest Aurora).
+        (self.root / 'etc/default/grub.d/99-plain-order.cfg').unlink()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + aurora_new))
+
+    def test_dynamic_grub_top_level_refuses(self):
+        self.kernel('7.3.8+deb14-asahi', 3, generation=None)
+        self.kernel('7.3.0-10-aurora', 5)
+        self.put('/etc/default/grub',
+                 b'GRUB_DEFAULT=0\nGRUB_TOP_LEVEL=$(ls /boot/vmlinuz-* | head -n1)\n')
+        with self.assertRaisesRegex(bootchain.Refused, 'dynamic GRUB_TOP_LEVEL'):
+            self.apply()
+        self.unchanged()
+
     def test_newest_kernel_trees_are_written_with_a_backup_and_no_boot_dtb(self):
         self.kernel('7.3.0-1-aurora')
         blob = self.kernel('7.3.0-2-aurora', 5).read_bytes()
