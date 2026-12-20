@@ -37,7 +37,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	desktop-file-validate debian/steam.desktop share/applications/org.aurorasilicon.Play.desktop
 	set -e; for t in tests/test-steam-native4k-launch-env.py tests/test-offline-installer.py \
 		tests/test-aurora-play-settings.py tests/test-aurora-core-pinner.py \
-		tests/test-aurora-fex-vk.py; do \
+		tests/test-aurora-fex-vk.py tests/test-steam-helper-modes.py; do \
 		python3 -I -B $$t; \
 	done
 	python3 -I -B debian/test-play.py bin/aurora-play
