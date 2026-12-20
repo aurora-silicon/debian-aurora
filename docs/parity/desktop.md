@@ -367,7 +367,7 @@ checks on both Macs are still pending.
 ## Built-in trackpad clicks
 
 GNOME Settings 1:51.1-2+aurora7 depends on aurora-trackpad-click.
-The helper from aurora-platform 4814bff7 checks for a pressure pad with
+The helper from aurora-platform 24709251 checks for a pressure pad with
 host feedback and a sibling actuator. The active local user can set
 Click Level (Light, Medium, Firm) and Force Click Key (No Key, Info, F13)
 for all users. Each row stays hidden if its probe fails.

@@ -172,6 +172,22 @@ jobs:
         with:
           path: cache/sources
           key: deb-sources-v1-${{ steps.source.outputs.key }}
+      - name: Reuse mmdebstrap build root for the pinned snapshot
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: cache/build-root-*
+          key: deb-buildroot-v1-${{ matrix.package.runner }}-${{ hashFiles('images/base.json') }}
+      - name: Prepare kernel ccache directories
+        if: matrix.package.name == 'linux-aurora'
+        run: mkdir -p "$RUNNER_TEMP/aurora-kernel-ccache" "$RUNNER_TEMP/aurora-kernel-stats"
+      - name: Restore persistent kernel ccache
+        if: matrix.package.name == 'linux-aurora'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/aurora-kernel-ccache
+          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
+          restore-keys: |
+            deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-
       - name: Build natively in a Debian testing container
         # Longest observed build step: 101 min (firefox, run 49793579255). A build
         # that hangs after sbuild starts (run 49731004593 sat 6 h) fails here, not
@@ -180,6 +196,7 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package.name }}
           CROSS: ${{ matrix.package.runner == 'ubuntu-24.04' && '--cross' || '' }}
+          AURORA_KERNEL_TOOLCHAIN: ${{ matrix.package.name == 'linux-aurora' && hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') || '' }}
         run: |
           set -euo pipefail
           mkdir -p out/packages
@@ -189,12 +206,30 @@ jobs:
           if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
-          docker run --rm --privileged -v "$PWD:/src" -w /src -e PACKAGE -e CROSS -e BUILDER_UID="$(id -u)" \
+          docker_args=()
+          if [[ $PACKAGE == linux-aurora ]]; then
+            mkdir -p "$RUNNER_TEMP/aurora-kernel-ccache" "$RUNNER_TEMP/aurora-kernel-stats"
+            docker_args+=(
+              -v "$RUNNER_TEMP/aurora-kernel-ccache:/var/cache/aurora-kernel"
+              -v "$RUNNER_TEMP/aurora-kernel-stats:/run/aurora-kernel-ccache"
+              -e AURORA_KERNEL_TOOLCHAIN
+            )
+          fi
+          docker run --rm --privileged -v "$PWD:/src" -w /src -e PACKAGE -e CROSS \
+            -e BUILDER_UID="$(id -u)" -e BUILDER_GID="$(id -g)" "${docker_args[@]}" \
             debian:testing bash -euo pipefail -c '
+              cleanup_cache_perms() {
+                if [[ $PACKAGE == linux-aurora ]]; then
+                  chown -R "$BUILDER_UID:$BUILDER_GID" /var/cache/aurora-kernel /run/aurora-kernel-ccache 2>/dev/null || true
+                fi
+              }
+              trap cleanup_cache_perms EXIT
               apt-get update -qq
               extra_pkgs=()
               if [[ $PACKAGE == aurora-flatpak-gl ]]; then
                 extra_pkgs=(binutils bubblewrap dbus-daemon elfutils flatpak flatpak-builder libarchive-tools ostree zstd)
+              elif [[ $PACKAGE == linux-aurora ]]; then
+                extra_pkgs=(ccache)
               fi
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
                 debian-archive-keyring dpkg-dev git mmdebstrap patch python3 sbuild uidmap xz-utils \
@@ -202,7 +237,17 @@ jobs:
               # The unshare backend runs as an ordinary user with subordinate IDs.
               useradd --create-home --uid "$BUILDER_UID" builder
               usermod --add-subuids 100000-165535 --add-subgids 100000-165535 builder
-              runuser -u builder -- env AURORA_BUILD_JOBS="$(nproc)" scripts/build-package $CROSS "$PACKAGE"
+              build_env=(AURORA_BUILD_JOBS="$(nproc)")
+              if [[ $PACKAGE == linux-aurora ]]; then
+                build_env+=(SBUILD_CONFIG=/src/.github/ci/kernel.sbuildrc AURORA_KERNEL_TOOLCHAIN="$AURORA_KERNEL_TOOLCHAIN")
+              fi
+              runuser -u builder -- env "${build_env[@]}" scripts/build-package $CROSS "$PACKAGE"
+              if [[ $PACKAGE == linux-aurora && -f /run/aurora-kernel-ccache/job/stats.log ]]; then
+                echo "=== Kernel ccache stats ==="
+                CCACHE_DIR=/var/cache/aurora-kernel/objects \
+                  CCACHE_STATSLOG=/run/aurora-kernel-ccache/job/stats.log \
+                  ccache --show-log-stats || true
+              fi
             ' 2>&1 | tee build.log
           # Only this recipe's own results go into its artifact. Exclude sbuild's
           # timestamped *.build logs whose ISO-8601 colons actions/upload-artifact rejects.
@@ -210,6 +255,12 @@ jobs:
           find out/packages -maxdepth 1 -type f ! -name '*.build' -printf '%f\n' | sort |
             comm -13 "$RUNNER_TEMP/inputs" - | while read -r file; do mv "out/packages/$file" out/built/; done
           ls -l out/built
+      - name: Save persistent kernel ccache
+        if: success() && matrix.package.name == 'linux-aurora' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/aurora-kernel-ccache
+          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
       - name: Hash the binary packages for provenance
         working-directory: out/built
         env:

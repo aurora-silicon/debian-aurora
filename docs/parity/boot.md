@@ -5,7 +5,7 @@
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
 | aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora16-1 |
-| update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-15 |
+| update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-16 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-16 |
@@ -28,11 +28,11 @@
 
 Both recipes use the same archive at `8f0cabe3247b`. On Debian testing amd64, `dpkg-buildpackage -A` built all five architecture-independent packages. The container prevented `scripts/build-package --cross` from creating its mount namespace. All seven Root UUID tests passed against the scripts extracted from `aurora-firstboot`, including recovery from interrupted `-M` and `-U` changes on Btrfs images. The HDMI-CEC files were unchanged and all 23 CEC tests passed.
 
-## update-aura 20261023-15
+## update-aura 20261023-16
 
-Before writing Stage 2 directly or arming a trial, including a retry, the updater checks the SEP identity mirror. A running kernel with an explicit identity override and no SEP identity diagnostics cannot confirm the mirror. The updater then leaves the boot files alone. The package excludes installed versions of aurora-sep older than 1.29. This does not install a missing helper.
+The updater retains the kernel selection from 20261023-15. It puts the Aurora kernel first even when a newer Asahi kernel is installed for recovery. Before writing Stage 2 directly or arming a trial, including a retry, the updater checks the SEP identity mirror. A running kernel with an explicit identity override and no SEP identity diagnostics cannot confirm the mirror. The updater then leaves the boot files alone. The package excludes installed versions of aurora-sep older than 1.29. This does not install a missing helper.
 
-On Debian testing amd64, the container could not create the mount namespace for the cross-build. `dpkg-buildpackage -A` built update-aura and the transitional asahi-scripts package. All 305 bootchain tests passed against the extracted modules, including the real U-Boot fixtures. A packaged reboot on hardware remains pending.
+On Debian testing amd64, the container could not create the mount namespace for the cross-build. `dpkg-buildpackage -A` built update-aura and the transitional asahi-scripts package. All 309 bootchain tests passed against the extracted modules, including the real U-Boot fixtures. A packaged reboot on hardware remains pending.
 
 ## update-aura 20261023-14
 

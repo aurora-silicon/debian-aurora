@@ -20,7 +20,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise | upstream | 0.1.0-1 | built |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
-| aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-10 | source and staged install checked |
+| aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-11 | source and staged install checked |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
 
 ## Touch ID PAM policy
@@ -269,8 +269,10 @@ contacts and gesture recognition when a finger is replaced.
 
 - Keep the NetworkManager settings. Drop the J700 palm override from older source pins.
 
-### aurora-wifi-firmware (upstream, 0.3-10, all)
+### aurora-wifi-firmware (upstream, 0.3-11, all)
 
+The helper ignores the temporary ESP mount at `/run/.system-efi` so
+update-aura can unmount it when the Stage 2 commit finishes.
 The enabled service runs after `multi-user.target` on the next boot. It asks
 systemd for `network-online.target` only when it needs to read a restore image
 or check a pending Wi-Fi association. Upgrades leave the service alone.

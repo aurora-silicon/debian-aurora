@@ -1,11 +1,11 @@
 {
   "source": "aurora-wifi-firmware",
-  "version": "0.3-10",
+  "version": "0.3-11",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-wifi-firmware"
   },
-  "changes": "Wait for the network only for restore image reads and pending association checks.\nIgnore AppleDouble and Finder metadata during radio firmware conversion. Document the restore image source.",
+  "changes": "Leave update-aura's temporary ESP mount to its owner so the first boot can finish the Stage 2 commit.",
   "alarm": [
     "aurora-wifi-firmware"
   ],
