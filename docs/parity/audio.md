@@ -5,9 +5,9 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 
 | alarm-aurora | Debian source → binaries | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-1 | built (cross) |
+| aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-16 | built (cross) |
 | speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-23 | source package checked, arm64 pending |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-24 | source package checked, arm64 pending |
 | aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-26 | recipe moved, package build pending |
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
@@ -25,8 +25,8 @@ The dependency chain is alarm-aurora's, each dependency mapped to its
 Debian name:
 
 - `aurora-audio` depends on `alsa-ucm-conf-aurora`, `pipewire-audio`,
-  `wireplumber (>= 0.5.16)`, `bankstown-lv2`, `triforce-lv2`,
-  `lsp-plugins-lv2`, `speakersafetyd`, `speakerguardd`,
+  `libspa-0.2-modules-extra`, `wireplumber (>= 0.5.16)`, `bankstown-lv2`,
+  `triforce-lv2`, `lsp-plugins-lv2`, `speakersafetyd`, `speakerguardd`,
   `alsa-utils (>= 1.2.16-1+aurora1)` (alarm-aurora: `alsa-utils-aurora`),
   `speakerguardd-v2 (>= 1.0.0~alpha.2-1)` and
   `aurora-speaker-upgrade (>= 0.1-1)`. It provides, conflicts with and
@@ -35,11 +35,13 @@ Debian name:
   `asahi-platform-audio`) is satisfied by aurora-audio instead of pulling
   Debian's.
 - `speakerguardd-v2` depends on `python3`, `alsa-utils`, `pipewire`,
-  `pipewire-speaker-graph (>= 3)`, `systemd` and
+  `pipewire-speaker-graph (>= 3)`, `libspa-0.2-modules-extra`, `systemd` and
   `aurora-audio (>= 4.1.aurora2-1)`. Only Aurora's PipeWire provides
   `pipewire-speaker-graph` (on `libspa-0.2-modules`, which carries the
   patched ALSA and filter-graph plugins), so Debian's stock PipeWire can
-  never satisfy it, whatever its version. aurora-audio and speakerguardd-v2
+  never satisfy it, whatever its version. `libspa-0.2-modules-extra` carries
+  the SPA LV2 filter-graph plugin split out of `libspa-0.2-modules` in
+  PipeWire 1.6.11+. aurora-audio and speakerguardd-v2
   depend on each other, as in alarm-aurora; neither has a maintainer script
   that needs the other configured.
 - `speakersafetyd-aurora-profiles` depends on
