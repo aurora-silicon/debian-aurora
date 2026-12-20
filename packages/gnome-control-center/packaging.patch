@@ -18,6 +18,14 @@
   meson,
   pkexec,
   python3-dbusmock <!nocheck>,
+@@ -67,6 +67,7 @@
+ Architecture: any
+ Depends:
+  accountsservice (>= 26.27.3),
++ aurora-trackpad-click,
+  colord,
+  desktop-base,
+  desktop-file-utils,
 --- a/debian/rules
 +++ b/debian/rules
 @@ -10,6 +10,11 @@

@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+
+dest := $(CURDIR)/debian/aurora-trackpad-click
+units := $(dest)/usr/lib/systemd/system
+
+%:
+	dh $@
+
+override_dh_auto_build:
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -B -m unittest discover -s tests -p test_trackpad.py
+endif
+
+override_dh_auto_install:
+	$(MAKE) -C trackpad install DESTDIR=$(dest)
+	# Let debhelper manage enablement instead of shipping a static wants link.
+	rm $(units)/multi-user.target.wants/aurora-trackpad-restore.service
+	rmdir $(units)/multi-user.target.wants
+	printf '\n[Install]\nWantedBy=multi-user.target\n' >> $(units)/aurora-trackpad-restore.service
+	install -Dm644 debian/90-aurora-trackpad.preset $(dest)/usr/lib/systemd/system-preset/90-aurora-trackpad.preset
+
+override_dh_installsystemd:
+	dh_installsystemd --no-start

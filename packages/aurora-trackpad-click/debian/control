@@ -1,0 +1,16 @@
+Source: aurora-trackpad-click
+Section: admin
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), python3:native
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/aurora-platform
+Rules-Requires-Root: no
+
+Package: aurora-trackpad-click
+Architecture: all
+Depends: aurora-system-fixes, pkexec, polkitd, python3, systemd, udev, ${misc:Depends}
+Description: Apple trackpad click settings for Aurora
+ Lets the active local user choose a click level and Force Click key on
+ a host-controlled Apple pressure pad. Restores the saved click level
+ at boot and when the driver binds.
