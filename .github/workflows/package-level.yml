@@ -15,6 +15,10 @@ on:
       allow-namespace:
         type: boolean
         default: false
+      allow-ubicloud:
+        description: Trusted main run with AURORA_UBICLOUD_ARM64 on (packages.yml plan)
+        type: boolean
+        default: false
       package-plan:
         description: JSON plan containing the earlier levels and their expected binary identities
         type: string
@@ -33,6 +37,7 @@ jobs:
       contents: read
     outputs:
       namespace-allowed: ${{ steps.route.outputs.namespace-allowed }}
+      ubicloud-allowed: ${{ steps.route.outputs.ubicloud-allowed }}
       artifact-ids: ${{ steps.dependencies.outputs.artifact-ids }}
       producers: ${{ steps.dependencies.outputs.producers }}
       has-reused: ${{ steps.dependencies.outputs.has-reused }}
@@ -42,16 +47,26 @@ jobs:
         env:
           NAMESPACE_OPT_IN: ${{ vars.AURORA_NAMESPACE_CI }}
           NAMESPACE_REQUESTED: ${{ inputs.allow-namespace }}
+          UBICLOUD_OPT_IN: ${{ vars.AURORA_UBICLOUD_ARM64 }}
+          UBICLOUD_REQUESTED: ${{ inputs.allow-ubicloud }}
         run: |
-          allowed=false
-          if [ "$NAMESPACE_REQUESTED" = true ] && [ "$NAMESPACE_OPT_IN" = on ] &&
-             [ "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora ] &&
+          trusted=false
+          if [ "$GITHUB_REPOSITORY" = aurora-silicon/debian-aurora ] &&
              [ "$GITHUB_REF" = refs/heads/main ] &&
              [ "$GITHUB_WORKFLOW_REF" = aurora-silicon/debian-aurora/.github/workflows/packages.yml@refs/heads/main ] &&
              { [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; }; then
+            trusted=true
+          fi
+          allowed=false
+          if [ "$trusted" = true ] && [ "$NAMESPACE_REQUESTED" = true ] && [ "$NAMESPACE_OPT_IN" = on ]; then
             allowed=true
           fi
+          ubicloud=false
+          if [ "$trusted" = true ] && [ "$UBICLOUD_REQUESTED" = true ] && [ "$UBICLOUD_OPT_IN" = on ]; then
+            ubicloud=true
+          fi
           printf 'namespace-allowed=%s\n' "$allowed" >> "$GITHUB_OUTPUT"
+          printf 'ubicloud-allowed=%s\n' "$ubicloud" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: inputs.level > 0
         with:
@@ -75,8 +90,15 @@ jobs:
     # (AF_ALG kernel support, arm64 TSan, ACPI boot without speakerless DT,
     # and >16 GiB RAM for Firefox gkrust LTO) off Namespace 8x16 microVMs so
     # full test coverage runs unmodified while other packages use Namespace.
+    # With AURORA_UBICLOUD_ARM64 on, the same arm64 recipes build on Ubicloud
+    # (30 vCPU for the kernel and Mesa, 16 otherwise); deb_provenance.py accepts
+    # only that exact label on a Ubicloud runner in this run.
     runs-on: >-
-      ${{ needs.gate.outputs.namespace-allowed == 'true' &&
+      ${{ needs.gate.outputs.ubicloud-allowed == 'true' &&
+          !contains(fromJSON('["aurora-sep-luks","firefox","libva-v4l2-request","speakerguardd-v2"]'), matrix.package.name) &&
+          matrix.package.runner == 'ubuntu-24.04-arm' &&
+          (contains(fromJSON('["linux-aurora","mesa"]'), matrix.package.name) && 'ubicloud-standard-30-arm' || 'ubicloud-standard-16-arm') ||
+          needs.gate.outputs.namespace-allowed == 'true' &&
           !contains(fromJSON('["aurora-sep-luks","firefox","libva-v4l2-request","speakerguardd-v2"]'), matrix.package.name) &&
           (matrix.package.runner == 'ubuntu-24.04' && 'namespace-profile-linux-amd64-build' ||
            'namespace-profile-linux-arm64-8x16') ||
