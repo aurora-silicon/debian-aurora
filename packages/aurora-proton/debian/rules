@@ -1,5 +1,5 @@
 #!/usr/bin/make -f
-# Native ARM64 GE-Proton 11-9 fixes: ABI-matched Wine ntdll.so and winepulse.so,
+# Native ARM64 GE-Proton 11-9 fixes: Unix and ARM64X ntdll, winepulse.so and win32u.so,
 # matching Aurora FEX Wine DLLs/Unix libraries, ARM64X DXVK and Borealis vkd3d-proton.
 
 include /usr/share/dpkg/architecture.mk
@@ -17,6 +17,7 @@ export XDG_CACHE_HOME := $(CURDIR)/$(BUILD)/cache
 REVISION := Aurora-Proton11-9-$(DEB_VERSION).debian
 PROTON_DIR := debian/aurora-proton/usr/share/aurora-proton/$(REVISION)
 
+NTDLL_PATCHES := $(shell python3 -B -c 'import json; print(*json.load(open("debian/inputs.json"))["ntdll_patches"])')
 DXVK_DLLS := $(shell python3 -B -c 'import json; print(*json.load(open("debian/inputs.json"))["dxvk_dlls"])')
 FEX_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["fex_commit"])')
 WINE_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["wine_commit"])')
@@ -35,16 +36,20 @@ override_dh_auto_configure:
 override_dh_auto_build:
 	mkdir -p "$(HOME)" "$(XDG_CACHE_HOME)"
 	rm -rf $(BUILD)/ntdll-build $(BUILD)/fex-wine-build $(BUILD)/vkd3d-build $(BUILD)/vkd3d-out
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" \
 	AURORA_BUILD_JOBS=$(JOBS) bash debian/build-ntdll.sh $(BUILD)/ntdll-build \
 		$(INPUTS)/$(WINE_COMMIT).tar.gz $(INPUTS)/GE-Proton11-9.tar.gz \
 		$(INPUTS)/$(STAGING_COMMIT).tar.gz debian/e813ca5771658b00875924ab88d525322e50d39f.patch \
 		$(INPUTS)/vk.xml $(INPUTS)/video.xml \
 		debian/wine-sve-guard.patch debian/wine-pulse-cap-8ch.patch \
-		$(BUILD)/steam-native/proton/wine-win32u-vulkan-vr-ext-null-guard.patch
+		$(BUILD)/steam-native/proton $(NTDLL_PATCHES)
 	# Required even with nocheck: refuse an incompatible replacement.
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/ntdll.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B $(BUILD)/steam-native/proton/ge-proton11-9/verify-ntdll.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-windows/ntdll.dll \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/aarch64-windows/ntdll.dll
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/winepulse.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so
@@ -93,6 +98,9 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/ntdll.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B $(BUILD)/steam-native/proton/ge-proton11-9/verify-ntdll.py \
+		$(BUILD)/bundle/files/lib/wine/aarch64-windows/ntdll.dll \
+		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/aarch64-windows/ntdll.dll
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/winepulse.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so
@@ -121,6 +129,7 @@ override_dh_auto_install:
 		$(PROTON_DIR)/fex/aarch64-unix \
 		$(PROTON_DIR)/fex/aarch64-windows \
 		$(PROTON_DIR)/vkd3d-proton/aarch64-windows
+	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/aarch64-windows/ntdll.dll $(PROTON_DIR)/ntdll.dll
 	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so $(PROTON_DIR)/ntdll.so
 	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/winepulse.drv/winepulse.so $(PROTON_DIR)/winepulse.so
 	install -m755 $(BUILD)/ntdll-build/ge/wine/build/dlls/win32u/win32u.so $(PROTON_DIR)/win32u.so
@@ -138,7 +147,7 @@ override_dh_auto_install:
 	install -m755 $(addprefix $(BUILD)/dxvk-out/,$(DXVK_DLLS)) $(PROTON_DIR)/dxvk/aarch64-windows/
 	install -m755 debian/prepare-proton.py $(PROTON_DIR)/prepare-proton.py
 	install -m644 debian/arm64x.py $(PROTON_DIR)/arm64x.py
-	python3 -B debian/verify-proton.py --arm64x \
+	python3 -B debian/verify-proton.py --arm64x --ntdll $(PROTON_DIR)/ntdll.dll \
 		$(BUILD)/bundle/files/lib/wine/aarch64-windows $(BUILD)/arm64x.json
 	python3 -B debian/write-manifest.py $(PROTON_DIR) debian/inputs.json $(INPUTS) debian $(BUILD)/arm64x.json
 	ln -s $(REVISION) debian/aurora-proton/usr/share/aurora-proton/current

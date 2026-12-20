@@ -1,10 +1,10 @@
 {
   "source": "aurora-proton",
-  "version": "11.9+aurora3",
+  "version": "11.9+aurora4",
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Build and verify the five ARM64X DXVK libraries from GE-Proton11-9's pinned sources with GE's ten patches and Aurora's D3D11 event-query routing and storage allocation fixes. Preserve GE's i386 DLLs and OpenVR bridge.",
+  "changes": "Rebuild Unix and ARM64X ntdll together from GE-Proton11-9 Wine with eight Aurora patches. Verify both PE views and record patch order and replacement digests.",
   "alarm": [
     "aurora-proton"
   ],

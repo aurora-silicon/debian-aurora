@@ -54,8 +54,8 @@ Depends:
 Recommends:
  libnotify-bin
 Description: Native ARM64 Proton with Wine, FEX, DXVK and vkd3d-proton fixes
- Aurora's rebuilt native AArch64 Wine ntdll (handling SME-only SVE signal
- records), WinePulse (standard layouts up to 7.1), win32u (guarding Vulkan VR
+ Aurora's rebuilt Unix and ARM64X Wine ntdll, WinePulse (standard
+ layouts up to 7.1), win32u (guarding Vulkan VR
  extension parsers against NULL getenv results), matching Aurora FEX Wine
  libraries (libarm64ecfex.{dll,so} and libwow64fex.{dll,so}) built from the
  pinned FEX fork sources aligned with fex-emu, and ARM64X vkd3d-proton

@@ -1,8 +1,8 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: aurora-proton
 Source: https://github.com/GloriousEggroll/proton-ge-custom
-Comment: aurora-proton packages rebuilt native ARM64 Wine ntdll.so and
- winepulse.so (LGPL-2.1+), Aurora FEX Wine DLLs and Unix libraries (MIT and
+Comment: aurora-proton packages rebuilt Wine ntdll.so, ARM64X ntdll.dll,
+ win32u.so and winepulse.so (LGPL-2.1+), Aurora FEX Wine DLLs and Unix libraries (MIT and
  bundled submodule licenses), Borealis ARM64X vkd3d-proton d3d12.dll and
  d3d12core.dll (LGPL-2.1+ with dxil-spirv and dxbc-spirv, MIT), DXVK
  (Zlib with libdisplay-info and dxbc-spirv, MIT), and Aurora's
@@ -18,8 +18,8 @@ Copyright: 2010-2026 the Wine project authors
            2026 Ryan Murray <ryan@aurorasilicon.org>
            2026 Aurora Silicon
 License: LGPL-2.1+
- Built ntdll.so and winepulse.so are derived from ValveSoftware/wine,
- GE-Proton11-9, and wine-staging under LGPL-2.1+.
+ Built ntdll.so, ntdll.dll, win32u.so and winepulse.so are derived from
+ ValveSoftware/wine, GE-Proton11-9 and wine-staging under LGPL-2.1+.
  .
  On Debian systems, the full text of the GNU Lesser General Public License
  version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
