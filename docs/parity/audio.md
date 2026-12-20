@@ -7,8 +7,8 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | --- | --- | --- | --- | --- |
 | aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-1 | built (cross) |
 | speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-21 | source package checked, arm64 pending |
-| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-24 | built (all on amd64) |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-22 | source package checked, arm64 pending |
+| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-25 | built (all on amd64) |
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
@@ -206,11 +206,15 @@ uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
-Revision 21 uses [ea155558](https://github.com/aurora-silicon/speakerguardd/commit/ea155558d5975dd7f6cfa7b7c348a14c4d80b4ad).
-Live verification checks real-time scheduling before and after the silent
-pilots and rejects a new protection grant after the initial wake. The source
-package built on amd64. The session suite ran 483 tests with two skips and
-no failures. An arm64 package build and live verification on a Mac are pending.
+Revision 22 uses [d08c18e3](https://github.com/aurora-silicon/speakerguardd/commit/d08c18e319de955667de75700a77b5943127c8aa).
+Named capture streams return to the processed microphone when the lid
+reopens. PreRoll keeps the start of a sound even if it begins partway
+through a held block. Live verification checks real-time scheduling before
+and after the silent pilots and rejects a new protection grant after the
+initial wake. The source package built on amd64. Of 485 session and
+provisioning tests, 484 passed, including the private WirePlumber test
+for microphone recovery. The device-tree integration test was skipped.
+An arm64 package build and live verification on a Mac are pending.
 
 The package includes four crates built with `cargo --locked` and Debian's toolchain,
 the session helpers, gate.json, parity.json, the reference graphs, the sgv2
@@ -225,7 +229,7 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-Revision 24 pins the same ea155558 source as the v2 daemon. The package
+Revision 25 pins the same d08c18e3 source as the v2 daemon. The package
 installs the unit for the next boot with `dh_installsystemd --no-start`.
 The image builder checks for the link in `multi-user.target.wants`.
 
