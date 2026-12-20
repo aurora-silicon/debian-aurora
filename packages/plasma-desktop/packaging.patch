@@ -1,0 +1,33 @@
+--- a/debian/control
++++ b/debian/control
+@@ -7,4 +7,5 @@
+ Build-Depends: debhelper-compat (= 13),
+                dh-exec,
++               python3-dbus:native <!nocheck>,
+                dh-sequence-kf6,
+                dh-sequence-pkgkde-symbolshelper,
+@@ -126,5 +127,7 @@
+          plasma-integration (>= 6.2.90~),
+          plasma-workspace (>= 4:6.2.90~),
++         pkexec,
+          polkit-kde-agent-1 (>= 4:6.2.90~),
++         python3-dbus,
+          qt6-svg-plugins,
+          ${misc:Depends},
+--- a/debian/rules
++++ b/debian/rules
+@@ -11,7 +11,11 @@
+
+ override_dh_auto_test:
+-	# Disable dh_auto_test, fourth test never ends
+-	# xvfb-run -a dh_auto_test
+-	:
++	# Keep Debian's hanging upstream suite disabled.
++ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
++	cd kcms/touchpad/aurora && python3 -B -m unittest discover -s tests
++endif
++
++execute_after_dh_install:
++	sh kcms/touchpad/aurora/install.sh "$(CURDIR)/debian/plasma-desktop"
+
+ execute_after_dh_auto_install:

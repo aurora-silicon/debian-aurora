@@ -53,6 +53,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | alarm-aurora | Debian | Kind | Status |
 | --- | --- | --- | --- |
 | kwin-aurora | kwin | rebuild | recipe (needs a native arm64 build) |
+| plasma-desktop | plasma-desktop | rebuild | [recipe](parity/plasma-trackpad.md) (needs a native arm64 build) |
 | kinfocenter | kinfocenter | rebuild | built |
 | plasma-login-manager | plasma-login-manager | rebuild | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | upstream | built |
