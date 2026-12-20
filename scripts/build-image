@@ -321,20 +321,10 @@ if [[ $desktop == kde ]]; then
   # whose unit is enabled; only Plasma Login may be the KDE display manager.
   [[ $(chroot "$mountroot" systemctl is-enabled plasmalogin.service) == enabled ]]
   [[ $(readlink "$mountroot/etc/systemd/system/display-manager.service") == */plasmalogin.service ]]
-  # GDM quits the splash itself; Plasma Login does not. Give it GDM's role so
-  # the splash lasts until the greeter on every boot.
-  install -d -m 0755 "$mountroot/etc/systemd/system/plasmalogin.service.d"
-  cat > "$mountroot/etc/systemd/system/plasmalogin.service.d/10-aurora-plymouth.conf" <<'EOF'
-[Unit]
-# The splash stays up until the greeter starts, as with GDM; if Plasma Login
-# fails, plymouth-quit.service still removes it.
-Conflicts=plymouth-quit.service
-After=plymouth-start.service
-OnFailure=plymouth-quit.service
-
-[Service]
-ExecStartPre=-/usr/bin/timeout --kill-after=2 20 /usr/bin/plymouth quit
-EOF
+  # aurora-firstboot holds plymouth-quit until GPU and owner setup finish.
+  # Plasma Login must wait for that handoff, never replace the quit job.
+  [[ -f $mountroot/usr/lib/systemd/system/plasmalogin.service.d/aurora-gpu-ready.conf ]]
+  [[ -f $mountroot/usr/lib/systemd/system/plymouth-quit.service.d/aurora-firstboot.conf ]]
 fi
 if [[ $desktop != minimal ]]; then
   # The Aurora theme draws aura's logo where aura left it, with the spinner

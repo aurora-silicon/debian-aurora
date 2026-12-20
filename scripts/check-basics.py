@@ -20,6 +20,7 @@ with Debian's file names:
              password; a short press of the power button suspends or is
              explicitly ignored
   ssh        no ssh unit is enabled; remote login is the owner's choice
+  plymouth   the greeter and splash can start without a circular wait
   units      no unit file or drop-in is executable (systemd warns every boot)
   greeter    KDE signs in with Plasma Login, whose greeter runs on KWin
              Wayland at the display's scale (SDDM's Xorg greeter drew at 1x)
@@ -34,6 +35,7 @@ and one of Debian's own:
              apt configuration turns off the Valid-Until check
 """
 import argparse
+from graphlib import CycleError, TopologicalSorter
 import importlib.util
 import os
 from pathlib import Path, PurePosixPath
@@ -281,6 +283,53 @@ def check_unit_modes(root):
             if path.stat().st_mode & 0o111:
                 return f'{directory}/{path.relative_to(base)} is marked executable'
     return None
+
+
+def check_plymouth_order(root):
+    """Check the active greeter's startup graph, including Plymouth's runtime wait."""
+    alias = 'display-manager.service'
+    manager = root.path('/etc/systemd/system/' + alias).name
+    quit_unit, wait = 'plymouth-quit.service', 'plymouth-quit-wait.service'
+    units = {manager, quit_unit, wait, 'aurora-gpu-ready.service', 'aurora-firstboot.service'}
+    after = {unit: set() for unit in units}
+    owner = quit_unit
+    for unit in units:
+        # systemd reads drop-ins under the real name and the enabled alias.
+        names = [unit, alias] if unit == manager else [unit]
+        fragments = {}
+        for directory in ('/usr/lib/systemd/system', '/etc/systemd/system'):
+            if root.path(f'{directory}/{unit}').is_file():
+                fragments[''] = f'{directory}/{unit}'
+            for name in names:
+                folder = f'{directory}/{name}.d'
+                for path in root.path(folder).glob('*.conf'):
+                    fragments[name, path.name] = f'{folder}/{path.name}'
+        for fragment in fragments.values():
+            text = root.text(fragment) or ''
+            for key, value in re.findall(r'^(After|Before|Conflicts)=(.*)$', text, re.M):
+                for target in value.split():
+                    if target == alias:
+                        target = manager
+                    if target not in units:
+                        continue
+                    if key == 'After':
+                        after[unit].add(target)
+                    elif key == 'Before':
+                        after[target].add(unit)
+                    elif {unit, target} == {manager, quit_unit}:
+                        owner = manager
+
+    # A conflicting greeter displaces the stock quit job. "plymouth --wait"
+    # cannot return until the greeter runs, an edge systemd-analyze cannot see.
+    if owner == manager:
+        del after[quit_unit]
+        for deps in after.values():
+            deps.discard(quit_unit)
+    after[wait].add(owner)
+    try:
+        TopologicalSorter(after).prepare()
+    except CycleError as error:
+        return 'Plymouth ordering cycle: ' + ' -> '.join(error.args[1])
 
 
 def check_greeter(root, profile):
@@ -691,6 +740,8 @@ def main():
         checks.append(('ssh', check_ssh(root)))
         checks.append(('units', check_unit_modes(root)))
         checks.append(('greeter', check_greeter(root, args.profile)))
+        if args.profile != 'minimal':
+            checks.append(('plymouth', check_plymouth_order(root)))
         checks.append(('apt', check_apt(root)))
     if args.esp:
         checks.append(('boot', check_boot(args)))

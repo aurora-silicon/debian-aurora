@@ -51,7 +51,7 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 - Desktops install with recommendations, which bring Debian's desktop applications. Minimal images install without them.
 - Debian splits what Arch's `linux-firmware` carries. The images add `firmware-realtek`, `firmware-mediatek` and `firmware-atheros` to `firmware-linux`, for the USB network adapters alarm-aurora supports (r8152, mt76, ath9k_htc).
 - NetworkManager's Wi-Fi backend, `wpasupplicant`, is listed explicitly: minimal images install without recommendations, and Debian's `network-manager` only recommends it.
-- SDDM is excluded. `kde-plasma-desktop` recommends it, and the install refuses it (`sddm-`). Plasma Login is the KDE display manager: its greeter runs on KWin Wayland at the display's scale. A drop-in keeps the splash up until the greeter starts, as GDM does.
+- SDDM is excluded. `kde-plasma-desktop` recommends it, and the install refuses it (`sddm-`). Plasma Login is the KDE display manager: its greeter runs on KWin Wayland at the display's scale. Plymouth quits after first boot and GPU setup. Plasma Login waits for Plymouth to release the display.
 
 ### Locale and accounts
 
