@@ -20,6 +20,10 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
 
     ntdll_sha = digest(destination / 'ntdll.so')
     replacements = {
+        'files/lib/wine/aarch64-windows/ntdll.dll': {
+            'source': 'ntdll.dll',
+            'sha256': digest(destination / 'ntdll.dll'),
+        },
         'files/lib/wine/aarch64-unix/ntdll.so': {
             'source': 'ntdll.so',
             'sha256': ntdll_sha,
@@ -104,6 +108,11 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'archive_url': spec['ge_archive_url'],
         'archive_sha256': spec['ge_archive_sha256'],
         'archive_bytes': archive.stat().st_size,
+        'ntdll_patches': {
+            'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
+            'commit': spec['steam_native_commit'],
+            'order': ['proton/' + name for name in spec['ntdll_patches']],
+        },
         'ntdll_sha256': ntdll_sha,
         'replacements': replacements,
         'original_tool': spec['ge_archive_root'],

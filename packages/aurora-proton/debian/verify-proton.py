@@ -143,6 +143,7 @@ def verify_fex_wine(original_wine_dir, replacement_wine_dir):
               f"{len(new_syms)} Unix exports, NEEDED={','.join(sorted(after[1]))}, runtime path={before[3]}")
 
 
+
 VKD3D_DLLS = ("d3d12", "d3d12core")
 DXVK_DLLS = ("d3d8", "d3d9", "d3d10core", "d3d11", "dxgi")
 
@@ -215,6 +216,7 @@ def main():
                              "imports must resolve against WINE_WINDOWS_DIR or each other.")
     mode.add_argument("--dxvk", metavar="WINE_WINDOWS_DIR", type=Path,
                         help="Verify ARM64X DXVK DLLs against GE, including export ordinals.")
+    parser.add_argument("--ntdll", type=Path, help="Check that the replacement ntdll.dll needs no hotpatches.")
     parser.add_argument("original", type=Path)
     parser.add_argument("replacement", type=Path)
     arguments = parser.parse_args()
@@ -227,6 +229,8 @@ def main():
     if arguments.arm64x:
         import arm64x
         files = arm64x.inventory(arguments.original)
+        if arguments.ntdll and arm64x.rewrite(arguments.ntdll.read_bytes())[1]:
+            raise ValueError("replacement ntdll.dll adds ARM64X import thunks")
         arguments.replacement.write_text(json.dumps(files, indent=2) + "\n")
         print(f"Verified {len(files)} DLLs, {sum(item['thunks'] for item in files.values())} ARM64X import thunks")
         return

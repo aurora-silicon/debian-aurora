@@ -1,15 +1,26 @@
 # Aurora Proton for native ARM64 Steam on Debian
 
-`aurora-proton` ships rebuilt ARM64 `ntdll.so`, `winepulse.so` and `win32u.so`, the matching
+`aurora-proton` ships rebuilt ARM64X `ntdll.dll`, ARM64 `ntdll.so`, `winepulse.so` and `win32u.so`, the matching
 Aurora FEX Wine libraries (`libarm64ecfex.{dll,so}` and `libwow64fex.{dll,so}`)
 built purely from the pinned `fex-emu` fork sources, ARM64X `d3d12.dll` and
 `d3d12core.dll` built from vkd3d-proton with Aurora's Borealis patches, patched
 ARM64X DXVK, the attributed LGPL SVE/SME signal-record guard, licences and pinned GE-Proton11-9
-metadata. It rebuilds `ntdll.so`, `winepulse.so` and `win32u.so` after GE's complete
+metadata. It rebuilds `ntdll.dll`, `ntdll.so`, `winepulse.so` and `win32u.so` after GE's complete
 Wine-Staging and Wine patch preparation (including the `win32u` Vulkan VR
 extension NULL-`getenv` guard from `aurora-steam-native`), and builds the FEX Wine DLL + Unix
 library pairs from the same FEX commit and submodule pins as the host `fex-emu`
 package.
+
+Both halves of ntdll use the same prepared Wine tree. The Unix patches
+cover alert futexes, adaptive spin, syscall dispatch, virtual queries and
+aborted uninterrupted sections. The PE patches add EL0 counter reads,
+GE-Proton11-9 fast wakeups and unwind caching. GE already uses the same
+`0xcd0` exception frame on ARM64EC and x64. The manifest records the patch
+order and both replacement hashes.
+
+The build checks that both ARM64X and ARM64EC views retain CHPE metadata
+and GE's exports, adding only `__wine_qpc_arm64_info`. It rejects imports,
+delay imports and new import thunks in `ntdll.dll`.
 
 DXVK is built at GE-Proton11-9's commit `71ec7b5be6c5`. After GE's ten
 patches, the build applies `dxvk-event-query-routing.patch` and
@@ -48,7 +59,7 @@ The package is small: GE's full runtime is downloaded on first use, not included
 in the `.deb`. Before starting Steam or Aurora Play, the launcher takes a shared
 use lease, verifies the pinned archive SHA-256, extracts safely in a private
 staging directory, verifies every packaged replacement digest against
-`manifest.json`, replaces `ntdll.so`, `winepulse.so`, `win32u.so`, `libarm64ecfex.{dll,so}`,
+`manifest.json`, replaces `ntdll.dll`, `ntdll.so`, `winepulse.so`, `win32u.so`, `libarm64ecfex.{dll,so}`,
 `libwow64fex.{dll,so}`, the five ARM64X DXVK DLLs,
 vkd3d-proton's `d3d12.dll` and `d3d12core.dll`, and the
 compatibility-tool identifier, patches ARM64X import thunks, and atomically

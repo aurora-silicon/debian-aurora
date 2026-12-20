@@ -12,7 +12,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612180327.d1e30b9a904-2 | recipe updated (PRs #100-#106; Vulkan host/guest thunks in fex-emu-steam) |
 | aurora-steam-native, steam | aurora-steam-native → aurora-steam-native, steam (Architecture: all) | upstream (aurora-steam-native pin) | 1:0+git202612192215.88e471cfc83-1 | runtime links and ARM64 Steam overlay registration verified with a mock client, all 7 launcher suites pass on host |
-| aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora3 | DXVK sources and patch application checked on x86-64, native arm64 build pending |
+| aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora4 | All eight ntdll patches applied with zero fuzz on x86-64, native arm64 build pending |
 
 ## mesa
 
@@ -336,10 +336,11 @@ ABI checks), Valve Wine `981e2f0b`, Wine-Staging `6cc805ea`, Vulkan-Docs
 `v1.4.357` `vk.xml`/`video.xml`, `llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64`,
 `aurora-silicon/fex` (matched to `fex-emu`'s commit and 10 submodules),
 `vkd3d-proton` `bfdb811c` (plus 6 submodules), DXVK `71ec7b5b` and `aurora-steam-native`
-(for both DXVK fixes and all 18 Borealis `vkd3d-*.patch` patches plus GE's swapchain-drain patch).
+(for the eight ntdll patches, both DXVK fixes and all 18 Borealis `vkd3d-*.patch` patches plus GE's swapchain-drain patch).
 
 The build produces and ABI-verifies against GE-Proton11-9's originals:
-- `ntdll.so` (SME/SVE signal-record guard) and `winepulse.so` (8ch cap)
+- Unix `ntdll.so` and ARM64X `ntdll.dll` from the same prepared Wine tree
+- `winepulse.so` (8ch cap)
 - `win32u.so` (Vulkan VR extension guard)
 - `libarm64ecfex.{dll,so}` and `libwow64fex.{dll,so}`
 - ARM64X DXVK (D3D8, D3D9, D3D10Core, D3D11 and DXGI) with GE’s ten patches followed by event-query routing and storage allocation fixes
@@ -351,7 +352,7 @@ dependencies (`libasound2t64`, `libpulse0`, `libudev1`, `libstdc++6`,
 `libgcc-s1`, `libc6`) and the Borealis ROV Mesa floor
 (`mesa-vulkan-drivers (>= 27.0.0~devel.202612170351.26d1e3a6869)`) are
 declared explicitly in `debian/control`. At first launch, `prepare-proton.py`
-downloads GE-Proton11-9 per user, verifies its SHA-256, installs all fourteen
+downloads GE-Proton11-9 per user, verifies its SHA-256, installs all fifteen
 verified replacements, applies the build-verified ARM64X import thunk
 hotpatches (`arm64x.py`), and prunes uninstalled revisions under the launcher
 use lease.

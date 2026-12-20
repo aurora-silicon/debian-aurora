@@ -88,6 +88,16 @@ class AuroraProtonRecipeTests(unittest.TestCase):
         # so its vkd3d-patches pin may lag aurora-steam-native launcher-only updates.
         self.assertEqual(inputs['steam_native_commit'], proton_pin['extra_sources']['vkd3d-patches']['commit'])
         self.assertEqual(inputs['ge_archive_sha256'], proton_pin['sha256'])
+        self.assertEqual(inputs['ntdll_patches'], [
+            'wine-arm64-alert-futex.patch',
+            'wine-arm64-alert-adaptive-spin.patch',
+            'wine-arm64-slim-syscall-dispatcher.patch',
+            'wine-ntdll-virtual-query-seqlock.patch',
+            'wine-uninterrupted-section-abort.patch',
+            'wine-arm64-el0-qpc.patch',
+            'ge-proton11-9/wine-arm64-futex-queue-fast-wake.patch',
+            'wine-ntdll-unwind-seqlock-cache.patch',
+        ])
         self.assertEqual(len(inputs['vkd3d_patches']), 18)
 
         by_name = {item['filename']: item for item in inputs['downloads']}
@@ -188,6 +198,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                 members = {
                     'GE-Proton11-9-aarch64/proton': (b'#!/bin/sh\n', 0o755),
                     'GE-Proton11-9-aarch64/compatibilitytool.vdf': (b'"GE-Proton11-9-aarch64"\n', 0o644),
+                    'GE-Proton11-9-aarch64/files/lib/wine/aarch64-windows/ntdll.dll': (b'orig-pe', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/ntdll.so': (b'orig-ntdll', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/winepulse.so': (b'orig-pulse', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/win32u.so': (b'orig-win32u', 0o755),
@@ -210,9 +221,10 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             ge_archive = inputs_dir / 'GE-Proton11-9-aarch64.tar.gz'
             ge_archive.write_bytes(ge_bytes)
 
-            # Write all 14 replacement payloads.
+            # Write all 15 replacement payloads.
             payloads = {
                 'ntdll.so': b'new-ntdll',
+                'ntdll.dll': b'new-pe',
                 'winepulse.so': b'new-pulse',
                 'win32u.so': b'new-win32u',
                 'fex/aarch64-unix/libarm64ecfex.so': b'new-ec-so',
@@ -234,14 +246,17 @@ class AuroraProtonRecipeTests(unittest.TestCase):
 
             manifest = write_manifest.build_manifest(source_dir, test_spec, inputs_dir, PROTON_DIR / 'debian', {})
             self.assertEqual(manifest['schema'], 2)
-            self.assertEqual(len(manifest['replacements']), 14)
+            self.assertEqual(len(manifest['replacements']), 15)
+            self.assertEqual(manifest['ntdll_patches']['commit'], real_spec['steam_native_commit'])
+            self.assertEqual(manifest['ntdll_patches']['order'],
+                             ['proton/' + name for name in real_spec['ntdll_patches']])
             self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 10)
             self.assertEqual(manifest['dxvk_patches']['order'],
                              ['proton/dxvk-event-query-routing.patch', 'proton/dxvk-storage-oom.patch'])
             self.assertEqual(len(manifest['vkd3d_patches']['order']), 18)
             self.assertEqual(manifest['fex_commit'], real_spec['fex_commit'])
 
-            # Prepare with schema 1 so we exercise full extraction, 14-file replacement, and lease-based pruning.
+            # Prepare with schema 1 so we exercise full extraction, 15-file replacement, and lease-based pruning.
             manifest['schema'] = 1
             (source_dir / 'manifest.json').write_text(json.dumps(manifest))
 
@@ -249,6 +264,14 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             cache_dir = base / 'cache'
             proton_root = data_dir / 'aurora-proton'
             proton_root.mkdir(parents=True, mode=0o700)
+
+            (source_dir / 'ntdll.dll').write_bytes(b'tampered')
+            with mock.patch.object(prepare_proton, 'extract') as extract:
+                with self.assertRaisesRegex(ValueError, 'ntdll.dll'):
+                    prepare_proton.prepare(source_dir, data_dir, cache_dir, offline=ge_archive)
+                extract.assert_not_called()
+            self.assertFalse((proton_root / source_dir.name).exists())
+            (source_dir / 'ntdll.dll').write_bytes(payloads['ntdll.dll'])
 
             # Seed an uninstalled old revision with personal user_settings.py to verify pruning + migration.
             old_rev = proton_root / 'Aurora-Proton11-9-old'
@@ -270,11 +293,20 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                 self.assertEqual((target / 'files/lib/wine/dxvk/i386-windows' / dll).read_bytes(), b'original')
             self.assertEqual((target / 'files/lib/wine/vkd3d-proton/aarch64-windows/d3d12.dll').read_bytes(), b'new-d3d12')
             self.assertEqual((target / 'files/lib/wine/vkd3d-proton/aarch64-windows/d3d12core.dll').read_bytes(), b'new-d3d12core')
+            self.assertEqual((target / 'files/lib/wine/aarch64-windows/ntdll.dll').read_bytes(), b'new-pe')
             self.assertEqual((target / 'files/lib/wine/aarch64-unix/ntdll.so').read_bytes(), b'new-ntdll')
             self.assertEqual((target / 'files/lib/wine/aarch64-unix/win32u.so').read_bytes(), b'new-win32u')
             self.assertIn('Aurora-Proton11-9', (target / 'compatibilitytool.vdf').read_text())
             self.assertFalse(old_rev.exists(), 'uninstalled old revision should be pruned under exclusive lease')
             self.assertEqual((target / 'user_settings.py').read_text(), 'user_settings = {"PROTON_LOG": "1"}\n')
+
+            # Older packages only replaced the Unix half of ntdll.
+            del manifest['replacements']
+            del manifest['ntdll_patches']
+            (source_dir / 'manifest.json').write_text(json.dumps(manifest))
+            legacy = prepare_proton.prepare(source_dir, base / 'rollback', cache_dir, offline=ge_archive)
+            self.assertEqual((legacy / 'files/lib/wine/aarch64-unix/ntdll.so').read_bytes(), b'new-ntdll')
+            self.assertEqual((legacy / 'files/lib/wine/aarch64-windows/ntdll.dll').read_bytes(), b'orig-pe')
 
 
 class AuroraSteamNativeWiringTests(unittest.TestCase):
