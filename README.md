@@ -4,14 +4,27 @@ Debian testing (forky) packages and images for Aurora Linux on Apple Silicon Mac
 
 The installer offers them as "Aurora, based on Debian testing". Debian's trademark policy keeps its marks out of product names, so the product is Aurora, and "based on Debian testing" is a factual description.
 
-## Development status
+## Status
 
-Nothing here is hardware-qualified yet. debian-minimal, debian-kde and debian-gnome, built locally, have been installed with a test build of the installer and booted on a MacBook Air (M1, J313). No other Mac has run them, and the CI workflows have not run yet.
+Debian is one of the four distributions in the native Aurora installer's 0.2.0 Beta 1, with KDE Plasma, GNOME and Minimal profiles. Which Macs are covered, and how well, is on the [Hardware Validation Board](https://github.com/aurora-silicon/hardware-validation); the installer release notes list the known issues for all distributions.
 
 - Every alarm-aurora package has a recipe, or is Debian's own package, or is marked not applicable: [docs/alarm-parity.md](docs/alarm-parity.md), with each package group's build results in `docs/parity/`.
-- Publication needs the production archive key: its public half in `packages/aurora-archive-keyring/keys/aurora-debian-archive.asc` and its fingerprint in `keys/fingerprint.txt` ([packages/aurora-archive-keyring/keys/README.md](packages/aurora-archive-keyring/keys/README.md)).
-- CI image builds need the `aurora-firstboot` pin in `sources.json` to reach an aurora-platform commit whose `images/finalize-image` seals `debian-*` profiles. Until then, local builds use a local checkout (`AURORA_PLATFORM_SOURCE`, below).
-- Payload publication needs aurora-distributions to accept `debian-*` profiles from this repository ([.github/workflows/publish-payload.yml](.github/workflows/publish-payload.yml)).
+- The archive is signed with the production key: its public half is `packages/aurora-archive-keyring/keys/aurora-debian-archive.asc` and its fingerprint `keys/fingerprint.txt` ([packages/aurora-archive-keyring/keys/README.md](packages/aurora-archive-keyring/keys/README.md)).
+
+## Using an installed system
+
+An installed system takes Aurora's packages from the signed Testing feed, `https://aurorasilicon.org/debian-aurora/testing` (suite `aurora`), and Debian's own from live Debian testing. That holds whichever installer channel the image came from: Beta and Nightly choose the image, not a different package feed. Update as on any Debian system:
+
+```sh
+sudo apt update
+sudo apt full-upgrade
+```
+
+Kernel, Aura and U-Boot updates rebuild Stage 2 on the EFI system partition by themselves (`update-aura`); there is nothing to run by hand.
+
+### Known issues
+
+- **GNOME Settings > About shows "Disk Capacity: Unknown".** This is cosmetic: the disk itself is fine, only the size reported to the desktop is missing. Debian-only; the other distributions show the size. Images built from the current base snapshot carry a udisks2 that cannot size the Mac's internal SSD. The fix, udisks2 `2.11.2-1+aurora2`, is in [debian-aurora#259](https://github.com/aurora-silicon/debian-aurora/pull/259) and reaches installed systems through a normal update once it is published. Debian testing's own udisks2 2.12 sizes the drive the same way, so updating your packages and restarting may already clear it.
 
 ## Layout
 
@@ -81,7 +94,7 @@ sudo AURORA_ARCHIVE_KEY=$PWD/packages/aurora-archive-keyring/keys/development.as
 
 ## The apt repository
 
-Each channel is served at `https://aurorasilicon.org/debian-aurora/<channel>` from a signed snapshot release (`<channel>-YYYYMMDD.N`), with component `main` (arm64 and all) and its own distribution: `aurora` for Testing, which installed systems already follow, and `aurora-<channel>` for the others. The distribution is the Suite and Codename the Release file signs, and an installed system's `aurora.sources` names it, so:
+Each channel is served at `https://aurorasilicon.org/debian-aurora/<channel>` from a signed snapshot release (`<channel>-YYYYMMDD.N`), with component `main` (arm64 and all) and its own distribution: `aurora` for Testing, which installed systems already follow, and `aurora-<channel>` for the others. Today only Testing is served; another channel appears once its first snapshot is deployed. The distribution is the Suite and Codename the Release file signs, and an installed system's `aurora.sources` names it, so:
 
 - `deploy-pages.yml` serves a snapshot only for the channel its signed Release file names, and only if its packages were signed no earlier than those the channel serves now (`Aurora-Snapshot-Date`), so it never rolls a channel back. Going back is a new snapshot built from the older sources.
 - Each channel serves the release its tag input names, or its newest one. A release that fails falls back to the next one that passes, so one bad release does not stop the other channels being signed again; the run fails after deploying, naming the releases that failed. The deployment replaces the whole site, so a channel that is served, or whose live Release file cannot be read, has to be staged: if it cannot be, the run stops before signing anything and the site stays as it is. Only a channel whose live Release file answers 404 is left out.
