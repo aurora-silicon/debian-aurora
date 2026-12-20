@@ -47,6 +47,11 @@ class SpeakerguarddUpgradeTests(unittest.TestCase):
         self.assertIn('--no-stop-on-upgrade', calls[0])
         self.assertIn('aurora-speaker-upgrade.service', calls[0])
 
+    def test_audio_packages_depend_on_spa_lv2_modules_extra(self):
+        for pkg in ('aurora-audio', 'speakerguardd-v2'):
+            control = (ROOT / 'packages' / pkg / 'debian' / 'control').read_text()
+            self.assertIn('libspa-0.2-modules-extra', control)
+
 
 if __name__ == '__main__':
     unittest.main()
