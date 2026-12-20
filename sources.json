@@ -105,11 +105,11 @@
   },
   "speakerguardd-v2": {
     "repository": "https://github.com/aurora-silicon/speakerguardd",
-    "commit": "3376878975132b1c962f0cd8023ddbfd2358c493",
+    "commit": "c94a30fdf46c5f62c95d417ad654260170e0455b",
     "version": "1.0.0-alpha.2",
-    "source_url": "https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/3376878975132b1c962f0cd8023ddbfd2358c493",
-    "archive_root": "speakerguardd-3376878975132b1c962f0cd8023ddbfd2358c493",
-    "sha256": "891086f2539e162222565db41efda37e2096c1d558ed1d7227654d3f961d5158"
+    "source_url": "https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/c94a30fdf46c5f62c95d417ad654260170e0455b",
+    "archive_root": "speakerguardd-c94a30fdf46c5f62c95d417ad654260170e0455b",
+    "sha256": "6de3e7b35d5c57286e104e5c044cd60953a5fc981c52f62bb5bacce2f8d62281"
   },
   "aurora-camera-denoise": {
     "repository": "https://github.com/aurora-silicon/camera-denoise",
@@ -412,11 +412,11 @@
   },
   "aurora-speaker-upgrade": {
     "repository": "https://github.com/aurora-silicon/speakerguardd",
-    "commit": "3376878975132b1c962f0cd8023ddbfd2358c493",
+    "commit": "c94a30fdf46c5f62c95d417ad654260170e0455b",
     "version": "0.1",
-    "source_url": "https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/3376878975132b1c962f0cd8023ddbfd2358c493",
-    "archive_root": "speakerguardd-3376878975132b1c962f0cd8023ddbfd2358c493",
-    "sha256": "891086f2539e162222565db41efda37e2096c1d558ed1d7227654d3f961d5158"
+    "source_url": "https://codeload.github.com/aurora-silicon/speakerguardd/tar.gz/c94a30fdf46c5f62c95d417ad654260170e0455b",
+    "archive_root": "speakerguardd-c94a30fdf46c5f62c95d417ad654260170e0455b",
+    "sha256": "6de3e7b35d5c57286e104e5c044cd60953a5fc981c52f62bb5bacce2f8d62281"
   },
   "aurora-sep-luks": {
     "repository": "https://github.com/aurora-silicon/aurora-sep-userspace",
