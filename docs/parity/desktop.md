@@ -8,7 +8,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora1 | recipe (synced to Forky 4:6.7.4-3; native arm64 CI build) |
+| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora2 | patches applied with zero fuzz, native arm64 build pending |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
@@ -20,6 +20,12 @@ ones was a cross build (`build-package --cross`) on amd64.
 | upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora1 | recipe (synced to Forky 1.91.6-1) |
 
 ## kwin
+
+The two fractional-scale patches from [fedora-aurora#900](https://github.com/aurora-silicon/fedora-aurora/pull/900)
+preserve the viewport size and keep windows confined to an adjacent display
+from covering its edge. KWin 6.7.4 uses the same rounding code. Only the
+include context and the context before `maybePushCorners` differ in the
+backport. Both patches include the original regression tests.
 
 alarm-aurora's Night Light ambient white point patch
 (`0001-nightlight-ambient-white-point.patch`, identical to fedora-aurora's,
