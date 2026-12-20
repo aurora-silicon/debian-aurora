@@ -1,11 +1,11 @@
 {
   "source": "uboot-aurora",
-  "version": "2026.07.aurora15-2",
+  "version": "2026.07.aurora15-3",
   "kind": "upstream",
   "upstream": {
     "pin": "uboot-aurora"
   },
-  "changes": "Update U-Boot to 2b7cca5bb0c8 for retained ASC4 keyboard input and USB preboot fallback. Exclude the older kernel package without live MTP mapping support on DART v2.4 (linux#6264).",
+  "changes": "Update U-Boot to e03891d1dc so each Mac boots only its own installation's ESP, including Secure Boot builds; USB boots only on request. Keep excluding the older kernel package without live MTP mapping support on DART v2.4 (linux#6264).",
   "alarm": [
     "uboot-aurora"
   ]
