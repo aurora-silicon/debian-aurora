@@ -18,7 +18,7 @@ Every package of Aurora's Debian testing images is a recipe in `packages/<name>/
 | Key | Meaning |
 | --- | --- |
 | `source` | Debian source package name. A rebuild keeps Debian's name, so its binary packages replace Debian's. |
-| `version` | Full Debian version. A rebuild is Debian's version plus `+auroraN`; a native package has no revision; everything else has one. |
+| `version` | Full Debian version. A rebuild is Debian's version (with optional `+bN` when matching a Debian binNMU) plus `+auroraN`; a native package has no revision; everything else has one. |
 | `kind` | `upstream`, `native` or `rebuild` (below). |
 | `upstream` | For `upstream`: `{"pin": "<sources.json key>"}` (the GitHub archive of the pinned commit, checked against its sha256), `{"url": "...", "sha256": "..."}` for a release tarball, or `{"git": "<sources.json key>", "submodules": true}` when the archive lacks submodules. |
 | `debian` | For `rebuild`: the Debian testing source and version the build starts from. apt fetches it from the pinned snapshot and checks the archive signature. `"suite": "unstable"` takes the source from unstable instead (Firefox), and an optional `"snapshot": "YYYYMMDDTHHMMSSZ"` pins a newer `snapshot.debian.org` timestamp for that source; the build root stays testing at `images/base.json`'s snapshot, so every build dependency must resolve there. |

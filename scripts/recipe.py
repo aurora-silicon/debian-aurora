@@ -72,8 +72,10 @@ def load(name, root=ROOT):
             raise RecipeError(f'{name}: a rebuild snapshot must be YYYYMMDDTHHMMSSZ')
         if debian['source'] != recipe['source']:
             raise RecipeError(f'{name}: a rebuild keeps the Debian source name, so its binaries replace Debian\'s')
-        if not recipe['version'].startswith(debian['version'] + '+aurora'):
-            raise RecipeError(f'{name}: a rebuild version is the Debian version plus +auroraN')
+        if not re.fullmatch(re.escape(debian['version']) + r'(?:\+b[0-9]+)?\+aurora[0-9A-Za-z.+~]*',
+                            recipe['version']):
+            raise RecipeError(
+                f'{name}: a rebuild version is the Debian version (with optional +bN) plus +auroraN')
     if 'patch_bundle' in recipe:
         bundle = recipe['patch_bundle']
         if (recipe['kind'] != 'rebuild' or not isinstance(bundle, dict)
