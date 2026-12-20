@@ -1,4 +1,5 @@
 #!/usr/bin/make -f
+include /usr/share/dpkg/buildtools.mk
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 %:
@@ -7,10 +8,9 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 override_dh_auto_install:
 	dh_auto_install -- install-core PREFIX=/usr UNITDIR=/usr/lib/systemd/system USERUNITDIR=/usr/lib/systemd/user
 
+# The check target compiles its own test binary with the package CFLAGS.
 override_dh_auto_test:
-ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
-	$(MAKE) check
-endif
+	dh_auto_test -- CC="$(CC)"
 
 # Enabled as alarm-aurora's preset enables it. As there, installing does not
 # start it (it starts at boot or from the udev rule); an upgrade restarts it

@@ -1,11 +1,11 @@
 {
   "source": "aurora-kbd-light",
-  "version": "0.1.0-5",
+  "version": "0.1.0-6",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-kbd-light"
   },
-  "changes": "Keyboard backlight and display brightness that follow the ambient light sensor on Apple silicon MacBooks (aurora-kbd-light and aurora-display-light), enabled on every Mac as in alarm-aurora, with its udev rule that starts aurora-kbd-light when the backlight or the sensor appears.",
+  "changes": "Refresh keyboard backlight input handling and build the display-light tests with the target compiler.",
   "alarm": [
     "aurora-kbd-light"
   ]

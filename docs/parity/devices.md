@@ -16,8 +16,8 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-xart | aurora-xart | aurora-xart (all) | upstream | 0.2.0-1 | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-4 | built on amd64 |
-| aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-1 | built |
-| aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise | upstream | 0.1.0-1 | built |
+| aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | source tested, arm64 package pending |
+| aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | source tested, arm64 package pending |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-10 | source and staged install checked |
@@ -244,19 +244,20 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
   and `aurora-gpu-ready`. The upstream host suite ran 427 tests with two
   skips. Device checks on a Mac remain pending.
 
-### aurora-kbd-light (upstream, 0.1.0-1)
+### aurora-kbd-light (upstream, 0.1.0-6)
+
+- At `919b003d`, eight synthetic input cases passed on two Arm Macs. They covered key presses and releases, touch, mouse buttons, pointer movement, sync events and the lid switch.
 
 - alarm's udev rule is installed as /usr/lib/udev/rules.d/90-aurora-kbd-light.rules.
 - The service is enabled, not started at installation, and try-restarted on upgrade, as alarm's .install does.
 
-### aurora-camera-denoise (upstream, 0.1.0-1)
+### aurora-camera-denoise (upstream, 0.1.0-10)
 
-- **Build.** Configured as alarm configures it: daemon enabled, GPU backend disabled.
-- **Units.** The user unit is enabled globally by dh_installsystemduser and not started.
-- **Deviations:**
-  - The backends directory is /usr/lib/aarch64-linux-gnu/aurora-camera-denoise (Debian's libdir, built into the daemon). alarm uses /usr/lib/aurora-camera-denoise.
-  - README.md and docs/ are installed.
-- **Open question.** The upstream Neural Engine programs (`/usr/share/aurora-camera-denoise/ane/h16g-960x540/*.bin`, `model.hwx`) are shipped, as alarm ships them. Someone should confirm they are Aurora-built and contain nothing Apple-derived.
+- The Debian and Arch recipes enable the daemon and framing plugin and disable the GPU backend. The optional framing package contains the plugin and YuNet model.
+- At `3e8792dd`, the host Meson suite passed 18 tests without framing and 17 with OpenCV 4.13 on Fedora 45. The staged install included both WirePlumber scripts and the model. The Debian arm64 package build and live camera test are pending.
+- The user unit is enabled globally by dh_installsystemduser. Installation leaves it stopped.
+- Backends use Debian's multiarch directory `/usr/lib/aarch64-linux-gnu/aurora-camera-denoise`. Arch uses `/usr/lib/aurora-camera-denoise`. Debian also installs README.md and docs/.
+- [Upstream documents the ANE model source](https://github.com/aurora-silicon/camera-denoise/blob/3e8792dd1c8042f0e2c314a45330b892f3b6f052/docs/ane-backend.md). The project trained the weights on its own clips and uses `tools/ane/build-model.py` and vane to compile the programs.
 
 ### libinput (rebuild, 1.32.0-1+aurora1)
 
