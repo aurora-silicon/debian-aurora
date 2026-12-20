@@ -1,0 +1,14 @@
+{
+  "source": "wlroots",
+  "version": "0.20.2-1+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "wlroots",
+    "version": "0.20.2-1"
+  },
+  "changes": "Skip the legacy gamma ioctl on CRTCs without GAMMA_LUT or a legacy gamma size (upstream wlroots commit 3a4773d89a46 / wlroots!4123), fixing display wake after power off on apple-dcp.",
+  "alarm": [
+    "wlroots0.20"
+  ],
+  "notes": "Cherry-picks upstream wlroots commit 3a4773d89a465841e5fdecbe420f1ab6c0041277 (merged on wlroots master after 0.20.2). Drop once Debian testing ships wlroots 0.20.3 or later."
+}

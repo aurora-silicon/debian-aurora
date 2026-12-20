@@ -21,6 +21,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
 | power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+aurora2 | recipe (emulated build pending) |
 | upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora1 | recipe (synced to Forky 1.91.6-1) |
+| wlroots0.20 | wlroots | libwlroots-0.20, libwlroots-0.20-dev, libwlroots-0.20-examples | rebuild | 0.20.2-1+aurora1 | built (cross) |
 
 ## kwin
 
@@ -382,3 +383,14 @@ helper package built and passed 13 tests. The patched Mouse & Touchpad
 Blueprint compiled and both rows passed an Xvfb exercise with simulated
 authorization and synthetic input devices. The arm64 Settings build,
 installed authorization, boot and rebind still need verification.
+
+## wlroots
+
+Rebuilds Debian testing's `wlroots` `0.20.2-1` with upstream commit
+`3a4773d89a465841e5fdecbe420f1ab6c0041277` (`wlroots!4123` / MR 5488),
+which skips `drm_legacy_crtc_set_gamma()` when a CRTC has neither a
+`GAMMA_LUT` property nor a legacy gamma size (`legacy_gamma_size == 0`,
+as on `apple-dcp`). Without this fix, the first commit after turning a
+display off and back on in Sway/wlroots compositors fails and leaves the
+screen dark. Drop this rebuild once Debian testing ships `wlroots`
+`0.20.3` or later.
