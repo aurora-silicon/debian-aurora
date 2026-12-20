@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612192215.88e471cfc83-1",
+  "version": "1:0+git202612200409.b7ab8f1ec01-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Update aurora-steam-native to 88e471cfc83. Restore ~/.steam/bin32 and bin64 on each client start and register the ARM64 Steam Vulkan overlay for the user when the runtime supplies it.",
+  "changes": "Build the native Remote Play H.264 adapter for Apple AVD from b7ab8f1ec01.",
   "alarm": [
     "aurora-steam-native",
     "steam"
