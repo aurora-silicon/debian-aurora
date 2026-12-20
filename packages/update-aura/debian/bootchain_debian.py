@@ -11,7 +11,12 @@ default paths, so this file only changes what differs from Fedora:
   /usr/lib/modules/<release>/{dtb/apple/,dtb-abi};
 - GRUB boots with the device tree U-Boot hands it, so there is no /boot/dtb
   link or /boot/dtb-<release> copy to keep (as on Arch);
-- apt removes packages, so the refusal names `apt remove`.
+- apt removes packages, so the refusal names `apt remove`;
+- GRUB boots the newest Aurora kernel (*-aurora) first even when a kernel
+  of another flavour, such as an Asahi kernel kept for recovery after an
+  upgrade from Asahi Debian or Ubuntu, has a higher version
+  (/etc/default/grub.d/49-aurora-kernel-first.cfg sets GRUB_TOP_LEVEL), so
+  the menu that picks the device trees puts it first too.
 """
 import importlib.util
 import os
@@ -36,6 +41,14 @@ class DebianUpdate(bootchain.Update):
         super().__init__(root, env, allow_downgrade)
         if self.env.get('AURORA_STAGE2_ALLOW_DOWNGRADE') == '1':
             self.allow_downgrade = True
+
+    def boot_menu(self, images):
+        menu = super().boot_menu(images)
+        aurora = [entry for entry in menu if entry[1].endswith('-aurora')]
+        if aurora and menu[0] is not aurora[0]:
+            menu.remove(aurora[0])
+            menu.insert(0, aurora[0])
+        return menu
 
     def plan(self):
         try:

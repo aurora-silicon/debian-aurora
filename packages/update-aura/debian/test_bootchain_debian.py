@@ -67,6 +67,19 @@ class DebianLayout(unittest.TestCase):
         self.assertEqual(self.backup.read_bytes(), b'OLDER-STAGE2')
         self.assertFalse((self.root / 'boot/dtb').exists())
 
+    def test_aurora_kernel_trees_win_over_a_higher_asahi_kernel(self):
+        # After an upgrade from Asahi Debian the Asahi kernel stays for
+        # recovery; GRUB boots Aurora's kernel first (49-aurora-kernel-first.cfg),
+        # so the trees must come from it, also after a later Asahi kernel.
+        self.kernel('7.3.8+deb14-asahi', 3, generation=None)
+        blob = self.kernel('7.3.0-10-aurora', 5).read_bytes()
+        self.kernel('7.3.9+deb14-asahi', 4, generation=None)
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
+        newer = self.kernel('7.3.0-11-aurora', 6).read_bytes()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + newer))
+
     def test_newest_kernel_trees_are_written_with_a_backup_and_no_boot_dtb(self):
         self.kernel('7.3.0-1-aurora')
         blob = self.kernel('7.3.0-2-aurora', 5).read_bytes()
