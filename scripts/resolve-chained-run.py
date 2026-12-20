@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve inputs for opt-in workflow_run chaining in debian-aurora.
 
-Two subcommands:
+Three subcommands:
 - `images`: given a completed `packages.yml` run, verify it published and
   deployed a Testing snapshot (skipping Edge or non-publish runs) and resolve
   that exact `testing-YYYYMMDD.<run_number>` release tag for building all three
@@ -10,8 +10,12 @@ Two subcommands:
 - `payload`: given a completed `images.yml` run, verify it was not an Edge image
   build and list the non-expired `*-candidate` profiles produced by that run so
   `publish-payload.yml` publishes only the built variants in parallel.
+- `nightly`: for the daily schedule (the Nightly channel), resolve the newest
+  published `testing-*` snapshot and the image variants that have no
+  `payload-<profile>-*` release published since it. Nothing new means no build.
 """
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -101,6 +105,38 @@ def resolve_payloads(jobs, artifacts):
     }
 
 
+NIGHTLY_TAG_RE = re.compile(r'^testing-[0-9]{8}\.[0-9]+$')
+PAYLOAD_RE = re.compile(r'^payload-(debian-(?:kde|gnome|minimal))-[0-9]+(?:-.+)?$')
+
+
+def _published(release):
+    value = release.get('published_at')
+    if release.get('draft') or not value:
+        return None
+    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+
+
+def resolve_nightly(releases):
+    snapshots = [(_published(r), r.get('tag_name') or '') for r in releases
+                 if _published(r) and NIGHTLY_TAG_RE.fullmatch(r.get('tag_name') or '')]
+    if not snapshots:
+        return {'should_build': False, 'profiles': [], 'release_tag': '',
+                'reason': 'no published testing-* snapshot'}
+    published, tag = max(snapshots)
+    built = set()
+    for release in releases:
+        match = PAYLOAD_RE.fullmatch(release.get('tag_name') or '')
+        when = _published(release)
+        if match and when is not None and when >= published:
+            built.add(match[1])
+    profiles = [profile for profile in PROFILES if profile not in built]
+    if not profiles:
+        return {'should_build': False, 'profiles': [], 'release_tag': tag,
+                'reason': f'every image variant already has a payload since {tag}'}
+    return {'should_build': True, 'profiles': profiles, 'release_tag': tag,
+            'reason': f'nightly: {tag} for {", ".join(profiles)}'}
+
+
 def _write_outputs(path, values):
     if not path:
         return
@@ -120,12 +156,26 @@ def main(argv=None):
     p_img.add_argument('--head-sha', required=True)
     p_img.add_argument('--github-output', type=Path, default=None)
 
+    p_night = sub.add_parser('nightly')
+    p_night.add_argument('--repository', required=True)
+    p_night.add_argument('--github-output', type=Path, default=None)
+
     p_pay = sub.add_parser('payload')
     p_pay.add_argument('--repository', required=True)
     p_pay.add_argument('--run-id', required=True)
     p_pay.add_argument('--github-output', type=Path, default=None)
 
     args = parser.parse_args(argv)
+    if args.mode == 'nightly':
+        result = resolve_nightly(_gh_json(f'repos/{args.repository}/releases?per_page=100'))
+        _write_outputs(args.github_output, {
+            'should-build': 'true' if result['should_build'] else 'false',
+            'profiles': json.dumps(result['profiles']),
+            'release-tag': result['release_tag'],
+            'channel': 'testing',
+        })
+        print(f"Nightly images: {result['reason']}")
+        return 0
     if not re.fullmatch(r'[0-9]+', args.run_id):
         parser.error('expected a numeric workflow run ID')
 
