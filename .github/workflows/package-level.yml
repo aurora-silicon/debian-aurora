@@ -239,6 +239,11 @@ jobs:
               usermod --add-subuids 100000-165535 --add-subgids 100000-165535 builder
               build_env=(AURORA_BUILD_JOBS="$(nproc)")
               if [[ $PACKAGE == linux-aurora ]]; then
+                # sbuild maps root to the first subordinate UID and GID. Give it
+                # both bind mounts, including files restored as the runner.
+                read -r _ _ root_uid _ < <(getsubids builder)
+                read -r _ _ root_gid _ < <(getsubids -g builder)
+                chown -R "$root_uid:$root_gid" /var/cache/aurora-kernel /run/aurora-kernel-ccache
                 build_env+=(SBUILD_CONFIG=/src/.github/ci/kernel.sbuildrc AURORA_KERNEL_TOOLCHAIN="$AURORA_KERNEL_TOOLCHAIN")
               fi
               runuser -u builder -- env "${build_env[@]}" scripts/build-package $CROSS "$PACKAGE"

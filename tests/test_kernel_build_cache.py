@@ -110,6 +110,15 @@ class KernelBuildCacheTests(unittest.TestCase):
         self.assertIn('/var/cache/aurora-kernel', build_run)
         self.assertIn('/run/aurora-kernel-ccache', build_run)
         self.assertIn('ccache --show-log-stats', build_run)
+        # The unshare backend uses the first subordinate ID of each kind.
+        # Restored files enter as the runner and must go back to that owner.
+        mounts = '/var/cache/aurora-kernel /run/aurora-kernel-ccache'
+        handoff = build_run.index(f'chown -R "$root_uid:$root_gid" {mounts}')
+        self.assertLess(build_run.index('getsubids builder'), handoff)
+        self.assertLess(build_run.index('getsubids -g builder'), handoff)
+        self.assertLess(build_run.index('trap cleanup_cache_perms EXIT'), handoff)
+        self.assertLess(handoff, build_run.index('runuser -u builder'))
+        self.assertIn(f'chown -R "$BUILDER_UID:$BUILDER_GID" {mounts}', build_run)
 
 
 if __name__ == '__main__':
