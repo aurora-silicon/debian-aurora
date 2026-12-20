@@ -1,0 +1,9 @@
+{
+  "source": "gnome-shell",
+  "version": "51.0-3+aurora1",
+  "kind": "rebuild",
+  "debian": {"source": "gnome-shell", "version": "51.0-3"},
+  "changes": "Keep built-in panel at the system backlight brightness level across logins and colour-mode switches.\nKeep the GDM greeter login dialog visible on deactivate.\nPrevent superseded userVerifier begin() calls and concurrent onMechanismsChanged() runs during fingerprint/password auth.\nAdd V4L2 H.264 hardware encoder pipeline to ScreencastService.\nLeave camera and microphone top-bar capture icons to the kernel's panel privacy indicator when every active capture of that class is kernel-owned on the lit, open, un-mirrored built-in panel.\nThe same six patches as alarm-aurora's gnome-shell-aurora (and fedora-aurora's gnome-shell).",
+  "alarm": ["gnome-shell-aurora"],
+  "notes": "alarm-aurora's six GNOME Shell 51 patches applied to Debian's gnome-shell 51.0-4."
+}
