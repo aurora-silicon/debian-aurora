@@ -49,6 +49,9 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
             'sha256': digest(destination / 'fex/aarch64-windows/libwow64fex.dll'),
         },
     }
+    for dll in spec['dxvk_dlls']:
+        rel = 'dxvk/aarch64-windows/' + dll
+        replacements['files/lib/wine/' + rel] = {'source': rel, 'sha256': digest(destination / rel)}
     for dll in ('d3d12.dll', 'd3d12core.dll'):
         replacements[f'files/lib/wine/vkd3d-proton/aarch64-windows/{dll}'] = {
             'source': f'vkd3d-proton/aarch64-windows/{dll}',
@@ -74,6 +77,17 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'wine_commit': spec['wine_commit'],
         'staging_commit': spec['staging_commit'],
         'fex_commit': spec['fex_commit'],
+        'dxvk_commit': spec['dxvk_commit'],
+        'dxvk_patches': {
+            'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
+            'commit': spec['steam_native_commit'],
+            'order': [f'proton/dxvk-{name}.patch' for name in spec['dxvk_patches']],
+        },
+        'ge_dxvk_patches': {
+            'repository': 'https://github.com/GloriousEggroll/proton-ge-custom',
+            'commit': spec['ge_commit'],
+            'order': [f'patches/dxvk/{name}' for name in spec['ge_dxvk_patches']],
+        },
         'vkd3d_proton_commit': spec['vkd3d_commit'],
         'vkd3d_patches': {
             'repository': 'https://github.com/aurora-silicon/aurora-steam-native',

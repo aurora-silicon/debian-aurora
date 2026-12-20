@@ -102,6 +102,52 @@
       "dest": "subprojects/dxil-spirv/subprojects/dxbc-spirv/submodules/spirv_headers"
     }
   ],
+  "dxvk_commit": "71ec7b5be6c517db39bcca4d38f38a63f6ddbc56",
+  "ge_dxvk_patches": [
+    "layered-overlay-dxvk.patch",
+    "dxvk-preserve-swapchain-on-acquire-backpressure.patch",
+    "dxgi-defer-initial-fullscreen-for-probe-swapchains.patch",
+    "dxgi-follow-d3d12-fullscreen-client-resizes.patch",
+    "dxgi-keep-fullscreen-on-focus-loss.patch",
+    "black-desert-keep-fullscreen-on-focus-loss.patch",
+    "assassins-creed-keep-fullscreen-on-focus-loss.patch",
+    "dxgi-respect-output-hdr-state.patch",
+    "dxgi-auto-detect-hdr.patch",
+    "starcraft2-disable-constant-buffer-streaming.patch"
+  ],
+  "dxvk_patches": [
+    "event-query-routing",
+    "storage-oom"
+  ],
+  "dxvk_dlls": [
+    "d3d8.dll",
+    "d3d9.dll",
+    "d3d10core.dll",
+    "d3d11.dll",
+    "dxgi.dll"
+  ],
+  "dxvk_submodules": [
+    {
+      "filename": "Vulkan-Headers-6802bb4733b63ed5efd3adb308a6c885ef180ea1.tar.gz",
+      "dest": "include/vulkan"
+    },
+    {
+      "filename": "SPIRV-Headers-04f10f650d514df88b76d25e83db360142c7b174.tar.gz",
+      "dest": "include/spirv"
+    },
+    {
+      "filename": "libdisplay-info-275e6459c7ab1ddd4b125f28d0440716e4888078.tar.gz",
+      "dest": "subprojects/libdisplay-info"
+    },
+    {
+      "filename": "dxbc-spirv-ecb8308fe03fcad695a6ebdacbef6e7f61e77484.tar.gz",
+      "dest": "subprojects/dxbc-spirv"
+    },
+    {
+      "filename": "SPIRV-Headers-c8ad050fcb29e42a2f57d9f59e97488f465c436d.tar.gz",
+      "dest": "subprojects/dxbc-spirv/submodules/spirv_headers"
+    }
+  ],
   "downloads": [
     {
       "filename": "GE-Proton11-9-aarch64.tar.gz",
@@ -227,6 +273,31 @@
       "filename": "SPIRV-Headers-c8ad050fcb29e42a2f57d9f59e97488f465c436d.tar.gz",
       "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/c8ad050fcb29e42a2f57d9f59e97488f465c436d",
       "sha256": "5b6f38b430f1c68c7395c570053403da14eb4cecc7fcb4040e7a5248c2f63874"
+    },
+    {
+      "filename": "dxvk-71ec7b5be6c517db39bcca4d38f38a63f6ddbc56.tar.gz",
+      "url": "https://codeload.github.com/doitsujin/dxvk/tar.gz/71ec7b5be6c517db39bcca4d38f38a63f6ddbc56",
+      "sha256": "0fda31a927fbb52679c20051ff20b4c2d73c20ffa823e23408acf81c394e0059"
+    },
+    {
+      "filename": "Vulkan-Headers-6802bb4733b63ed5efd3adb308a6c885ef180ea1.tar.gz",
+      "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/6802bb4733b63ed5efd3adb308a6c885ef180ea1",
+      "sha256": "9044fbb356160e43201dc2094acb44c8a906722a63a35f48fc0f051579db9bb6"
+    },
+    {
+      "filename": "SPIRV-Headers-04f10f650d514df88b76d25e83db360142c7b174.tar.gz",
+      "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/04f10f650d514df88b76d25e83db360142c7b174",
+      "sha256": "1b220e3eec1714f0451b0e3652979bd280edf10893f617837b88e6359a804ded"
+    },
+    {
+      "filename": "libdisplay-info-275e6459c7ab1ddd4b125f28d0440716e4888078.tar.gz",
+      "url": "https://codeload.github.com/doitsujin/libdisplay-info/tar.gz/275e6459c7ab1ddd4b125f28d0440716e4888078",
+      "sha256": "c83c3e600f90a3ac98932e9259de62ad8ad3a65dd5efb1d2abcb1e4d1c8f494a"
+    },
+    {
+      "filename": "dxbc-spirv-ecb8308fe03fcad695a6ebdacbef6e7f61e77484.tar.gz",
+      "url": "https://codeload.github.com/doitsujin/dxbc-spirv/tar.gz/ecb8308fe03fcad695a6ebdacbef6e7f61e77484",
+      "sha256": "a0a4f5f6d20abe8e76f15b97631315160b050930c0a04865684c6ebc51c3d20c"
     }
   ]
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/make -f
 # Native ARM64 GE-Proton 11-9 fixes: ABI-matched Wine ntdll.so and winepulse.so,
-# matching Aurora FEX Wine DLLs/Unix libraries, and Borealis ARM64X vkd3d-proton.
+# matching Aurora FEX Wine DLLs/Unix libraries, ARM64X DXVK and Borealis vkd3d-proton.
 
 include /usr/share/dpkg/architecture.mk
 include /usr/share/dpkg/pkg-info.mk
 
-# Inherited distro hardening/LTO flags must not alter the Wine/FEX/vkd3d ABI.
+# Inherited distro hardening/LTO flags must not alter Wine, FEX or graphics ABIs.
 export DEB_BUILD_MAINT_OPTIONS = hardening=-all optimize=-lto
 export PYTHONDONTWRITEBYTECODE = 1
 
@@ -17,6 +17,7 @@ export XDG_CACHE_HOME := $(CURDIR)/$(BUILD)/cache
 REVISION := Aurora-Proton11-9-$(DEB_VERSION).debian
 PROTON_DIR := debian/aurora-proton/usr/share/aurora-proton/$(REVISION)
 
+DXVK_DLLS := $(shell python3 -B -c 'import json; print(*json.load(open("debian/inputs.json"))["dxvk_dlls"])')
 FEX_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["fex_commit"])')
 WINE_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["wine_commit"])')
 STAGING_COMMIT := $(shell python3 -B -c 'import json; print(json.load(open("debian/inputs.json"))["staging_commit"])')
@@ -73,6 +74,20 @@ override_dh_auto_build:
 		--vkd3d $(BUILD)/bundle/files/lib/wine/aarch64-windows \
 		$(BUILD)/bundle/files/lib/wine/vkd3d-proton/aarch64-windows $(BUILD)/vkd3d-out
 
+	rm -rf $(BUILD)/dxvk-build $(BUILD)/dxvk-out
+	env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u OBJCFLAGS -u OBJCXXFLAGS \
+		PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" \
+		meson setup $(BUILD)/dxvk-build $(BUILD)/dxvk-src \
+		--cross-file "$(CURDIR)/$(BUILD)/steam-native/tests/dxvk-arm64x.txt" \
+		--buildtype release --wrap-mode=nodownload -Db_ndebug=true --strip \
+		--prefix="$(CURDIR)/$(BUILD)/dxvk-out" --bindir=.
+	env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u OBJCFLAGS -u OBJCXXFLAGS \
+		PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" \
+		ninja -C $(BUILD)/dxvk-build -j $(JOBS) install
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py \
+		--dxvk $(BUILD)/bundle/files/lib/wine/aarch64-windows \
+		$(BUILD)/bundle/files/lib/wine/dxvk/aarch64-windows $(BUILD)/dxvk-out
+
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	python3 -B debian/verify-proton.py \
@@ -93,6 +108,10 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 		--vkd3d $(BUILD)/bundle/files/lib/wine/aarch64-windows \
 		$(BUILD)/bundle/files/lib/wine/vkd3d-proton/aarch64-windows $(BUILD)/vkd3d-out
 	grep -aq 'Running rasterizer ordered views with sample interlock' $(BUILD)/vkd3d-out/d3d12core.dll
+	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" python3 -B debian/verify-proton.py \
+		--dxvk $(BUILD)/bundle/files/lib/wine/aarch64-windows \
+		$(BUILD)/bundle/files/lib/wine/dxvk/aarch64-windows $(BUILD)/dxvk-out
+	grep -aFq 'Failed to allocate buffer storage' $(BUILD)/dxvk-out/d3d11.dll
 	test -x $(BUILD)/bundle/proton
 	test -f $(BUILD)/bundle/LICENSE && test -f $(BUILD)/bundle/LICENSE.OFL
 endif
@@ -115,6 +134,8 @@ override_dh_auto_install:
 		$(PROTON_DIR)/fex/aarch64-windows/libwow64fex.dll
 	install -m755 $(BUILD)/vkd3d-out/d3d12.dll $(PROTON_DIR)/vkd3d-proton/aarch64-windows/d3d12.dll
 	install -m755 $(BUILD)/vkd3d-out/d3d12core.dll $(PROTON_DIR)/vkd3d-proton/aarch64-windows/d3d12core.dll
+	install -d -m755 $(PROTON_DIR)/dxvk/aarch64-windows
+	install -m755 $(addprefix $(BUILD)/dxvk-out/,$(DXVK_DLLS)) $(PROTON_DIR)/dxvk/aarch64-windows/
 	install -m755 debian/prepare-proton.py $(PROTON_DIR)/prepare-proton.py
 	install -m644 debian/arm64x.py $(PROTON_DIR)/arm64x.py
 	python3 -B debian/verify-proton.py --arm64x \
@@ -133,6 +154,9 @@ override_dh_auto_install:
 		debian/aurora-proton/usr/share/doc/aurora-proton/dxil-spirv-LICENSE.MIT
 	install -D -m644 $(BUILD)/vkd3d-src/subprojects/dxil-spirv/subprojects/dxbc-spirv/LICENSE \
 		debian/aurora-proton/usr/share/doc/aurora-proton/dxbc-spirv-LICENSE
+	install -D -m644 $(BUILD)/dxvk-src/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/DXVK-LICENSE
+	install -D -m644 $(BUILD)/dxvk-src/subprojects/dxbc-spirv/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/dxvk-dxbc-spirv-LICENSE
+	install -D -m644 $(BUILD)/dxvk-src/subprojects/libdisplay-info/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/libdisplay-info-LICENSE
 
 # Retain the checked ELF/PE bytes verbatim; runtime libraries are declared
 # explicitly in debian/control and verified against GE-Proton11-9's originals.
