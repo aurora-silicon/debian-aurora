@@ -87,6 +87,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
         # aurora-proton consumes pinned graphics and Wine patches from aurora-steam-native,
         # so its vkd3d-patches pin may lag aurora-steam-native launcher-only updates.
         self.assertEqual(inputs['steam_native_commit'], proton_pin['extra_sources']['vkd3d-patches']['commit'])
+        self.assertEqual(inputs['yield_backoff_commit'], proton_pin['extra_sources']['wine-yield-backoff']['commit'])
         self.assertEqual(inputs['ge_archive_sha256'], proton_pin['sha256'])
         self.assertEqual(inputs['ntdll_patches'], [
             'wine-arm64-alert-futex.patch',
@@ -97,6 +98,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             'wine-arm64-el0-qpc.patch',
             'ge-proton11-9/wine-arm64-futex-queue-fast-wake.patch',
             'wine-ntdll-unwind-seqlock-cache.patch',
+            'wine-arm64-yield-spin-backoff.patch',
         ])
         self.assertEqual(len(inputs['vkd3d_patches']), 18)
 
@@ -122,6 +124,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                 self.assertEqual(sha256_bytes(vendored.read_bytes()), extra['sha256'])
                 continue
             self.assertIn(extra['archive_file'], by_name, key)
+            self.assertEqual(by_name[extra['archive_file']]['url'], extra['source_url'], key)
             self.assertEqual(by_name[extra['archive_file']]['sha256'], extra['sha256'], key)
 
         self.assertEqual(inputs['dxvk_commit'], proton_pin['extra_sources']['dxvk']['commit'])
@@ -176,6 +179,27 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                 fetch.download_verified('http://example.invalid/sample.bin', digest, root / 'bad.bin')
             with self.assertRaises(ValueError):
                 fetch.download_verified('https://example.invalid/sample.bin', 'not-a-sha256', root / 'bad.bin')
+
+    def test_yield_backoff_keeps_ge_11_9_patch_set(self):
+        fetch = load_module('aurora_proton_fetch_inputs', PROTON_DIR / 'debian/fetch-inputs.py')
+        spec = json.loads((PROTON_DIR / 'debian/inputs.json').read_text())
+        dispatcher = 'wine-arm64-slim-syscall-dispatcher.patch'
+        verifier = 'ge-proton11-9/verify-ntdll.py'
+        backoff = ['wine-arm64-yield-spin-backoff.patch', 'test-yield-spin-backoff.sh', 'yield-spin-backoff-test.c']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key, names in [('steam_native_commit', [verifier, dispatcher]),
+                               ('yield_backoff_commit', [dispatcher, *backoff])]:
+                prefix = 'aurora-steam-native-' + spec[key]
+                with tarfile.open(root / (prefix + '.tar.gz'), 'w:gz') as archive:
+                    for name in names:
+                        item = tarfile.TarInfo(f'{prefix}/proton/{name}')
+                        item.size = len(key)
+                        archive.addfile(item, io.BytesIO(key.encode()))
+            fetch.prepare_steam_native(spec, root, root / 'staged')
+            for name in [verifier, dispatcher, *backoff]:
+                expected = 'yield_backoff_commit' if name in backoff else 'steam_native_commit'
+                self.assertEqual((root / 'staged/proton' / name).read_text(), expected, name)
 
     def test_write_manifest_and_prepare_proton_end_to_end(self):
         write_manifest = load_module('aurora_proton_write_manifest', PROTON_DIR / 'debian/write-manifest.py')
@@ -249,6 +273,8 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual(manifest['schema'], 2)
             self.assertEqual(len(manifest['replacements']), 15)
             self.assertEqual(manifest['ntdll_patches']['commit'], real_spec['steam_native_commit'])
+            self.assertEqual(manifest['ntdll_patches']['commit_overrides'],
+                             {'proton/wine-arm64-yield-spin-backoff.patch': real_spec['yield_backoff_commit']})
             self.assertEqual(manifest['ntdll_patches']['order'],
                              ['proton/' + name for name in real_spec['ntdll_patches']])
             self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 10)
