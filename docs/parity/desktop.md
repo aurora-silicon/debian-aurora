@@ -10,6 +10,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | --- | --- | --- | --- | --- | --- |
 | kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora1 | recipe (synced to Forky 4:6.7.4-3; native arm64 CI build) |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
+| plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora1 | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
@@ -59,6 +60,14 @@ therefore not been compiled against 6.7.4 yet.
 
 alarm-aurora's `0001-handle-unknown-installed-memory.patch` (fedora-aurora's,
 with a different diff prefix) applies to 6.7.4 unchanged. Built.
+
+## plasma-login-manager
+
+Debian's 6.7.4 greeter shares the selected user across displays as in 6.8.4.
+It lacks the session button, so the last hunk applies four lines earlier.
+The Arch patch applies without fuzz. The offscreen Qt test runs two views
+of the patched Login.qml and checks selection recovery, password focus,
+manual entry and empty submissions without starting a display manager.
 
 ## plasma-setup
 

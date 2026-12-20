@@ -1,0 +1,2 @@
+# Patch context preserves blank lines and make recipe tabs.
+*.patch -whitespace
