@@ -14,6 +14,34 @@ spec.loader.exec_module(resolver)
 
 
 class DebianAutoChainTests(unittest.TestCase):
+    def test_resolve_nightly_builds_variants_without_a_payload_since_the_newest_snapshot(self):
+        releases = [
+            {'tag_name': 'testing-20261220.189', 'published_at': '2026-12-20T01:55:18Z'},
+            {'tag_name': 'testing-20261220.188', 'published_at': '2026-12-20T01:33:19Z'},
+            {'tag_name': 'testing-20261221.190', 'published_at': '2026-12-21T01:00:00Z', 'draft': True},
+            {'tag_name': 'payload-debian-kde-50567640987', 'published_at': '2026-12-20T02:26:51Z'},
+            {'tag_name': 'payload-debian-gnome-50585834489', 'published_at': '2026-12-20T01:40:00Z'},
+        ]
+        result = resolver.resolve_nightly(releases)
+        self.assertTrue(result['should_build'])
+        self.assertEqual(result['release_tag'], 'testing-20261220.189')
+        self.assertEqual(result['profiles'], ['debian-gnome', 'debian-minimal'])
+
+    def test_resolve_nightly_skips_when_every_variant_is_current_or_no_snapshot(self):
+        releases = [{'tag_name': 'testing-20261220.189', 'published_at': '2026-12-20T01:55:18Z'}] + [
+            {'tag_name': f'payload-{p}-1', 'published_at': '2026-12-20T03:00:00Z'} for p in resolver.PROFILES]
+        self.assertFalse(resolver.resolve_nightly(releases)['should_build'])
+        self.assertFalse(resolver.resolve_nightly([])['should_build'])
+
+    def test_nightly_schedule_builds_and_publishes_without_the_opt_in_var(self):
+        images = yaml.load((WORKFLOWS / 'images.yml').read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(len(images['on']['schedule']), 1)
+        self.assertIn("github.event_name == 'schedule' && github.ref == 'refs/heads/main'",
+                      images['jobs']['resolve']['if'])
+        self.assertIn('resolve-chained-run.py nightly', (WORKFLOWS / 'images.yml').read_text())
+        payload = yaml.load((WORKFLOWS / 'publish-payload.yml').read_text(), Loader=yaml.BaseLoader)
+        self.assertIn("github.event.workflow_run.event == 'schedule'", payload['jobs']['resolve']['if'])
+
     def test_resolve_images_skips_when_publish_or_deploy_did_not_succeed(self):
         sha = '88788823baf58a3827db55a290e6e6c94d460204'
         for jobs in (
