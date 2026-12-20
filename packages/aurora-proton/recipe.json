@@ -1,10 +1,10 @@
 {
   "source": "aurora-proton",
-  "version": "11.9+aurora4",
+  "version": "11.9+aurora5",
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild Unix and ARM64X ntdll together from GE-Proton11-9 Wine with eight Aurora patches. Verify both PE views and record patch order and replacement digests.",
+  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 8b495979316 to match fex-emu. Implement SwitchToThread, correct the CPU count and fix ARM64EC fast-leaf disk caching and sibling entry recovery.",
   "alarm": [
     "aurora-proton"
   ],
