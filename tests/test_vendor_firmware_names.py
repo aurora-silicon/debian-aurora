@@ -69,14 +69,16 @@ class VendorFirmwareNamesTests(unittest.TestCase):
     def test_update_aura_packaging_and_trigger(self):
         recipe = json.loads((ROOT / 'packages/update-aura/recipe.json').read_text())
         self.assertEqual(recipe['source'], 'update-aura')
-        self.assertEqual(recipe['version'], '20261023-13')
+        self.assertEqual(recipe['version'], '20261023-14')
         self.assertFalse((ROOT / 'packages/asahi-scripts').exists())
 
         control = (SCRIPTS / 'control').read_text()
         self.assertIn('Source: update-aura\n', control)
         self.assertIn('Package: update-aura\n', control)
         self.assertIn('asahi-scripts (= ${binary:Version})', control)
-        self.assertIn('Breaks: asahi-scripts (<< 20261023-5~)\n', control)
+        self.assertIn('Breaks: asahi-scripts (<< 20261023-5~), aurora-sep (<< 1.29)\n', control)
+        # aurora-sep 1.29 adds aurora-sep-identity-mirror, which the Stage 2 SEP
+        # guard needs; Breaks makes apt bring the newer aurora-sep with the update.
         self.assertIn('Replaces: asahi-scripts (<< 20261023-5~)\n', control)
         self.assertIn('Package: asahi-scripts\nSection: oldlibs\n', control)
         self.assertIn('Pre-Depends: ${misc:Pre-Depends}\n', control)
