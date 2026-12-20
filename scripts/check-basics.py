@@ -13,6 +13,10 @@ with Debian's file names:
   wallpaper  GNOME's backgrounds and default picture; Plasma's wallpapers
   logos      Aurora's icons and About logo are present and valid
   network    NetworkManager is enabled; desktops ship its settings UI
+  time       a network time service is installed and enabled
+             (systemd-timesyncd, as Debian's systemd recommends, or chrony
+             or ntpsec), so the clock is set over the network and GNOME's
+             and Plasma's automatic date and time work
   lid        logind still suspends on lid close; sleep is not masked
   touchid    sudo (sudo and sudo-i), polkit and the lock screen offer a
              fingerprint, and sudo and polkit still reach the password; the
@@ -215,6 +219,30 @@ def check_network(root, profile):
             or root.path('/usr/share/plasma/plasmoids/org.kde.plasma.networkmanagement').is_dir()):
         return "Plasma's network settings (plasma-nm) are missing"
     return None
+
+
+# Network time services: systemd-timesyncd (which Debian's systemd recommends
+# and a Debian install brings in as a standard-priority package) or another
+# time-daemon provider. An image built without recommends otherwise has none:
+# timedatectl reports "NTP service: n/a" and the desktops' automatic date and
+# time switch cannot be turned on.
+TIME_SERVICES = (('systemd-timesyncd.service', 'sysinit.target.wants'),
+                 ('chrony.service', 'multi-user.target.wants'),
+                 ('ntpsec.service', 'multi-user.target.wants'))
+
+
+def check_time(root):
+    installed = []
+    for unit, target in TIME_SERVICES:
+        if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
+            continue
+        installed.append(unit)
+        wants = root.path(f'/etc/systemd/system/{target}') / unit
+        if wants.is_symlink() or wants.exists():
+            return None
+    if installed:
+        return f'{installed[0]} is installed but not enabled'
+    return 'no network time service (systemd-timesyncd, chrony or ntpsec) is installed'
 
 
 def logind_files(root):
@@ -778,6 +806,7 @@ def main():
             checks.append(('wallpaper', check_wallpaper(root, args.profile)))
             checks.append(('logos', check_logos(root)))
         checks.append(('network', check_network(root, args.profile)))
+        checks.append(('time', check_time(root)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))

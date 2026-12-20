@@ -27,6 +27,10 @@ enable gdm.service
 # authentication prompt fails ("needs to be setuid root").
 enable polkit-agent-helper.socket
 
+# Network time: systemd-timesyncd sets the clock over the network (as on
+# alarm-aurora and fedora-aurora, where systemd's presets enable it).
+enable systemd-timesyncd.service
+
 # Debian's maintenance jobs.
 enable apt-daily.timer
 enable apt-daily-upgrade.timer
