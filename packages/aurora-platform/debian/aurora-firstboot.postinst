@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+  # Older KDE images wrote this unowned drop-in. It disables the quit job
+  # that Plasma Login now waits for. Retire only the exact image copy.
+  file=/etc/systemd/system/plasmalogin.service.d/10-aurora-plymouth.conf
+  if [ -f "$file" ] && [ ! -L "$file" ] &&
+     printf '%s  %s\n' fe1665ddf93b753e9fc925ab506d0a23d7b8a1b64c9cbbdd27492a09012efc0f "$file" | sha256sum --check --status; then
+    mv -T --backup=numbered "$file" "$file.disabled"
+  fi
+fi
+
+#DEBHELPER#
+
+exit 0

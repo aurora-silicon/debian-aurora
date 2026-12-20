@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-13",
+  "version": "0.1.13-14",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Update aurora-platform to 5d899997d352 (prioritize Apple GPU probe and wait for render node before display manager via aurora-gpu-ready.service; also carries per-install filesystem IDs and power-modes EAS/battery-scoped balanced/opt-in secondary cluster offlining).",
+  "changes": "Retire the stock KDE image override that stops Plymouth from quitting before Plasma Login.",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
