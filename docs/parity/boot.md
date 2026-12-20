@@ -24,6 +24,15 @@
 - **aurora-secboot.** Debian's kernel packages run `/etc/kernel` hooks rather than kernel-install plugins, so the package adds a postinst.d/postrm.d hook calling the same `aurora-secboot hook`. A later initrd rebuild through `update-initramfs` alone does not rebuild the UKI; that needs a dracut hook and is open.
 - **aura / kernel version constraints.** alarm-aurora's `Conflicts: aurora-fido<0.2.0-2` is dropped: no older Debian aurora-fido exists. `aurora-audio` and `avd-fw` are unversioned until their Debian versions settle.
 
+## aurora-cec 0.1.13-5
+
+The CEC recipe uses aurora-platform `3ef4cd0df170`. The first-boot
+recipe stays at `661f308941e2`. On Debian testing amd64,
+`dpkg-buildpackage -A` built the architecture-independent package and
+all 23 simulated CEC tests passed. The command, two service units,
+udev rule and documentation match the previous pin byte for byte.
+The preset still enables only `aurora-cec-sleep.service`.
+
 ## aurora-platform 0.1.13-15 and aurora-cec 0.1.13-3
 
 Both recipes use the same archive at `8f0cabe3247b`. On Debian testing amd64, `dpkg-buildpackage -A` built all five architecture-independent packages. The container prevented `scripts/build-package --cross` from creating its mount namespace. All seven Root UUID tests passed against the scripts extracted from `aurora-firstboot`, including recovery from interrupted `-M` and `-U` changes on Btrfs images. The HDMI-CEC files were unchanged and all 23 CEC tests passed.
