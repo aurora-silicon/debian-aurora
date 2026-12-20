@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-14",
+  "version": "0.1.13-15",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Retire the stock KDE image override that stops Plymouth from quitting before Plasma Login.",
+  "changes": "Update aurora-platform to 8f0cabe3247b. Use btrfstune -M to assign the Root UUID on first boot without rewriting every Btrfs tree block. Resume interrupted UUID changes.",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
