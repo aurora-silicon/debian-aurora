@@ -22,6 +22,10 @@ with Debian's file names:
   ssh        no ssh unit is enabled; remote login is the owner's choice
   plymouth   the greeter and splash can start without a circular wait
   units      no unit file or drop-in is executable (systemd warns every boot)
+  privileges sudo, su, passwd, mount and the other set-user-ID programs keep
+             their bit; polkit's agent helper is set-user-ID or its socket
+             (polkit-agent-helper.socket) is enabled, so graphical
+             authentication prompts work
   greeter    KDE signs in with Plasma Login, whose greeter runs on KWin
              Wayland at the display's scale (SDDM's Xorg greeter drew at 1x)
   boot       GRUB finds /boot by filesystem UUID on the startup disk only:
@@ -263,6 +267,45 @@ def check_ssh(root):
             path = wants / unit
             if path.is_symlink() or path.exists():
                 return f'{unit} is enabled ({wants.name})'
+    return None
+
+
+# Programs that only work set-user-ID root. A file system image keeps the bit,
+# but a build or packing step that copies files can drop it, and then every
+# password change, su, sudo and user mount fails.
+SETUID_ROOT = ('/usr/bin/sudo', '/usr/bin/su', '/usr/bin/passwd', '/usr/bin/mount', '/usr/bin/umount')
+SETUID_IF_PRESENT = ('/usr/bin/chfn', '/usr/bin/chsh', '/usr/bin/gpasswd', '/usr/bin/newgrp',
+                     '/usr/bin/pkexec', '/usr/bin/fusermount3', '/usr/lib/openssh/ssh-keysign',
+                     '/usr/lib/dbus-1.0/dbus-daemon-launch-helper')
+POLKIT_HELPER = '/usr/lib/polkit-1/polkit-agent-helper-1'
+POLKIT_SOCKET = 'polkit-agent-helper.socket'
+
+
+def check_privileges(root):
+    """Set-user-ID programs keep their bit; polkit's agent helper can run as root.
+
+    Debian's polkitd (127 and later) installs polkit-agent-helper-1 without
+    the set-user-ID bit on systemd systems: agents reach it through
+    polkit-agent-helper.socket instead. With the socket off, libpolkit-agent
+    runs the helper directly, which refuses ("needs to be setuid root"), and
+    no graphical authentication prompt works.
+    """
+    for name in SETUID_ROOT + SETUID_IF_PRESENT:
+        path = root.path(name)
+        if not path.exists():
+            if name in SETUID_ROOT:
+                return f'{name} is missing'
+            continue
+        if not path.stat().st_mode & 0o4000:
+            return f'{name} is not set-user-ID (mode {path.stat().st_mode & 0o7777:04o})'
+    helper = root.path(POLKIT_HELPER)
+    if helper.exists() and not helper.stat().st_mode & 0o4000:
+        unit = root.path(f'/usr/lib/systemd/system/{POLKIT_SOCKET}')
+        wants = root.path('/etc/systemd/system/sockets.target.wants') / POLKIT_SOCKET
+        if not unit.is_file():
+            return f'{POLKIT_HELPER} is not set-user-ID and {POLKIT_SOCKET} is not installed'
+        if not wants.is_symlink():
+            return f'{POLKIT_HELPER} is not set-user-ID and {POLKIT_SOCKET} is not enabled'
     return None
 
 
@@ -739,6 +782,7 @@ def main():
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
         checks.append(('units', check_unit_modes(root)))
+        checks.append(('privileges', check_privileges(root)))
         checks.append(('greeter', check_greeter(root, args.profile)))
         if args.profile != 'minimal':
             checks.append(('plymouth', check_plymouth_order(root)))

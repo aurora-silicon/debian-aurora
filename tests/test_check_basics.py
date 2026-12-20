@@ -141,8 +141,17 @@ class CheckBasicsTests(unittest.TestCase):
               (ROOT / 'packages/aurora-archive-keyring/aurora.pref').read_text())
         write(e / 'apt/apt.conf.d/20listchanges', 'APT::Periodic::Update-Package-Lists "1";\n')
         touchid_files(root, profile)
+        # Debian's set-user-ID programs; polkitd 127 and later leaves its agent
+        # helper without the bit on systemd systems and enables its socket.
+        for name in ('sudo', 'su', 'passwd', 'mount', 'umount', 'chsh', 'gpasswd'):
+            write(u / 'bin' / name, mode=0o4755)
+        write(u / 'lib/dbus-1.0/dbus-daemon-launch-helper', mode=0o4754)
         if profile != 'minimal':
             logos(u)
+            write(u / 'lib/polkit-1/polkit-agent-helper-1', mode=0o755)
+            write(u / 'lib/systemd/system/polkit-agent-helper.socket', '[Socket]\nListenStream=/run/polkit/agent-helper.socket\n')
+            link(e / 'systemd/system/sockets.target.wants/polkit-agent-helper.socket',
+                 '/usr/lib/systemd/system/polkit-agent-helper.socket')
         if profile == 'gnome':
             write(u / 'bin/gnome-terminal', mode=0o755)
             write(u / 'share/applications/org.gnome.Terminal.desktop')
@@ -403,6 +412,36 @@ class CheckBasicsTests(unittest.TestCase):
         self.assertIn('ssh: ok', result.stdout)
 
     # Unit modes
+
+    def test_stripped_setuid_bit_fails(self):
+        for name in ('sudo', 'su', 'passwd', 'mount'):
+            with self.subTest(name=name):
+                self.fresh()
+                self.assert_fails('gnome', lambda root: (root / 'usr/bin' / name).chmod(0o755),
+                                  f'/usr/bin/{name} is not set-user-ID (mode 0755)')
+        self.fresh()
+        self.assert_fails('kde', lambda root: (root / 'usr/lib/dbus-1.0/dbus-daemon-launch-helper').chmod(0o754),
+                          'dbus-daemon-launch-helper is not set-user-ID')
+
+    def test_missing_sudo_fails(self):
+        self.assert_fails('minimal', lambda root: (root / 'usr/bin/sudo').unlink(), '/usr/bin/sudo is missing')
+
+    def test_polkit_helper_without_its_socket_fails(self):
+        # The 2026-12-20 Debian GNOME image: presets applied in full turned
+        # polkit-agent-helper.socket off, and GNOME Settings reported that
+        # polkit-agent-helper-1 needs to be setuid root.
+        for profile in ('gnome', 'kde'):
+            with self.subTest(profile=profile):
+                self.fresh()
+                self.assert_fails(profile, lambda root: (
+                    root / 'etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket').unlink(),
+                    'polkit-agent-helper.socket is not enabled')
+
+    def test_setuid_polkit_helper_needs_no_socket(self):
+        def mutate(root):
+            (root / 'etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket').unlink()
+            (root / 'usr/lib/polkit-1/polkit-agent-helper-1').chmod(0o4755)
+        self.assert_passes('gnome', mutate)
 
     def test_executable_unit_or_drop_in_fails(self):
         for name in ('usr/lib/systemd/system/macsmc-battery-charge-control-end-threshold.path',

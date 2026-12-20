@@ -21,6 +21,12 @@ enable plasmalogin.service
 enable plasma-setup.service
 enable gdm.service
 
+# polkit's agent helper. Debian's polkitd (127 and later) installs
+# polkit-agent-helper-1 without the set-user-ID bit on systemd systems and
+# runs it through this socket; with the socket off, every graphical
+# authentication prompt fails ("needs to be setuid root").
+enable polkit-agent-helper.socket
+
 # Debian's maintenance jobs.
 enable apt-daily.timer
 enable apt-daily-upgrade.timer
