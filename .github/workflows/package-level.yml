@@ -212,6 +212,18 @@ jobs:
           key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
           restore-keys: |
             deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-
+      # aurora-silicon/mesa builds the extension once for every distribution.
+      # Without a verified payload the package builds it from source.
+      - name: Fetch the shared Flatpak GL build
+        if: steps.reuse.outputs.hit != 'true' && matrix.package.name == 'aurora-flatpak-gl'
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c 'import json; print(json.load(open("sources.json"))["mesa-aurora"]["commit"])')
+          libva=$(sed -n 's/^libva_commit=.*:-\([0-9a-f]\{40\}\)}$/\1/p' packages/aurora-flatpak-gl/debian/gl/build-extension.sh)
+          python3 scripts/fetch-flatpak-gl.py "$commit" out/flatpak-gl.tar --libva "$libva"
       - name: Build natively in a Debian testing container
         if: steps.reuse.outputs.hit != 'true'
         # Longest observed build step: 101 min (firefox, run 49793579255). A build
@@ -262,7 +274,7 @@ jobs:
               # The unshare backend runs as an ordinary user with subordinate IDs.
               useradd --create-home --uid "$BUILDER_UID" builder
               usermod --add-subuids 100000-165535 --add-subgids 100000-165535 builder
-              build_env=(AURORA_BUILD_JOBS="$(nproc)")
+              build_env=(AURORA_BUILD_JOBS="$(nproc)" AURORA_FLATPAK_GL_REPO_TAR=/src/out/flatpak-gl.tar)
               if [[ $PACKAGE == linux-aurora ]]; then
                 # sbuild maps root to the first subordinate UID and GID. Give it
                 # both bind mounts, including files restored as the runner.
