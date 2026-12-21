@@ -329,6 +329,7 @@ class IncrementalPlanAndStageTests(unittest.TestCase):
             'level1': json.dumps([self.levels[1][0]]),
             'level2': '[]',
             'level3': '[]',
+            'level4': '[]',
             'reused': json.dumps([
                 {'level': 0, 'name': 'firefox', 'source': 'firefox', 'version': '162.0-1+aurora2',
                  'binaries': {'firefox': 'arm64', 'firefox-l10n-de': 'all'}},

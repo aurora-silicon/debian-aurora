@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 # A snapshot is published minutes after it is signed.
 PUBLISH_WINDOW = datetime.timedelta(hours=6)
-LEVELS = ('level0', 'level1', 'level2', 'level3')
+LEVELS = ('level0', 'level1', 'level2', 'level3', 'level4')
 # The archive snapshot every recipe builds against: a move rebuilds them all.
 GLOBAL_BUILD_PATHS = ('images/base.json',)
 # Shared tooling. An unchanged recipe keeps its served .debs whatever built it
@@ -296,7 +296,7 @@ def parse_reused(plan, before_level=None):
 
 
 def verify_plan_coverage(plan, channel, root=ROOT):
-    """Fail closed unless level0..level3 and reused form a disjoint, exact
+    """Fail closed unless level0..level4 and reused form a disjoint, exact
     partition of every recipe in packages/*/recipe.json."""
     if channel not in signer.CHANNELS:
         raise SystemExit(f'unknown channel {channel}')
