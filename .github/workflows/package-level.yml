@@ -15,6 +15,10 @@ on:
       allow-namespace:
         type: boolean
         default: false
+      reuse-built:
+        description: Take a recipe's packages from an earlier main run that built the same inputs
+        type: boolean
+        default: false
       allow-ubicloud:
         description: Trusted main run with AURORA_UBICLOUD_ARM64 on (packages.yml plan)
         type: boolean
@@ -83,6 +87,7 @@ jobs:
     name: build (${{ matrix.package.name }})
     needs: gate
     permissions:
+      actions: read
       contents: read
       id-token: write
       attestations: write
@@ -122,19 +127,36 @@ jobs:
           # recipe.py dates each changelog entry from the recipe's last commit.
           fetch-depth: 0
           persist-credentials: false
+      # A failed or cancelled run publishes nothing, but the recipes it did
+      # finish are attested. Everything after the build treats these packages
+      # like a fresh build, including this job's own attestation.
+      - name: Reuse an earlier main build of the same inputs
+        id: reuse
+        if: inputs.reuse-built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ matrix.package.name }}
+          PACKAGE_PLAN: ${{ inputs.package-plan }}
+        run: |
+          set -euo pipefail
+          python3 scripts/reuse-built-debs.py "$PACKAGE" --output out/built >> "$GITHUB_OUTPUT" 2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2) || {
+            # A lookup problem costs time, not the build.
+            rm -rf out/built
+            echo 'hit=false' >> "$GITHUB_OUTPUT"
+          }
       - name: Fetch the packages of the earlier levels
-        if: inputs.level > 0 && needs.gate.outputs.artifact-ids != ''
+        if: steps.reuse.outputs.hit != 'true' && inputs.level > 0 && needs.gate.outputs.artifact-ids != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           artifact-ids: ${{ needs.gate.outputs.artifact-ids }}
           path: out/dependencies
       - name: Verify dependencies before installing them in sbuild
-        if: inputs.level > 0 && needs.gate.outputs.artifact-ids != ''
+        if: steps.reuse.outputs.hit != 'true' && inputs.level > 0 && needs.gate.outputs.artifact-ids != ''
         env:
           PACKAGE_PRODUCERS: ${{ needs.gate.outputs.producers }}
         run: python3 scripts/deb_provenance.py verify out/dependencies out/packages
       - name: Stage verified reused dependencies of earlier levels
-        if: inputs.level > 0 && needs.gate.outputs.has-reused == 'true'
+        if: steps.reuse.outputs.hit != 'true' && inputs.level > 0 && needs.gate.outputs.has-reused == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PACKAGE_PLAN: ${{ inputs.package-plan }}
@@ -153,6 +175,7 @@ jobs:
             --keyring "$keyring" --releases "$RUNNER_TEMP/releases.json"
       - name: Identify redistributable pinned source archives
         id: source
+        if: steps.reuse.outputs.hit != 'true'
         env:
           PACKAGE: ${{ matrix.package.name }}
         run: |
@@ -167,12 +190,13 @@ jobs:
               print('key=' + hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest())
           PY
       - name: Reuse SHA-256 checked upstream inputs
-        if: steps.source.outputs.key != ''
+        if: steps.reuse.outputs.hit != 'true' && steps.source.outputs.key != ''
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: cache/sources
           key: deb-sources-v1-${{ steps.source.outputs.key }}
       - name: Reuse mmdebstrap build root for the pinned snapshot
+        if: steps.reuse.outputs.hit != 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: cache/build-root-*
@@ -181,7 +205,7 @@ jobs:
         if: matrix.package.name == 'linux-aurora'
         run: mkdir -p "$RUNNER_TEMP/aurora-kernel-ccache" "$RUNNER_TEMP/aurora-kernel-stats"
       - name: Restore persistent kernel ccache
-        if: matrix.package.name == 'linux-aurora'
+        if: steps.reuse.outputs.hit != 'true' && matrix.package.name == 'linux-aurora'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/aurora-kernel-ccache
@@ -189,6 +213,7 @@ jobs:
           restore-keys: |
             deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-
       - name: Build natively in a Debian testing container
+        if: steps.reuse.outputs.hit != 'true'
         # Longest observed build step: 101 min (firefox, run 49793579255). A build
         # that hangs after sbuild starts (run 49731004593 sat 6 h) fails here, not
         # at the 360 min job limit, and still uploads its logs.
@@ -261,7 +286,7 @@ jobs:
             comm -13 "$RUNNER_TEMP/inputs" - | while read -r file; do mv "out/packages/$file" out/built/; done
           ls -l out/built
       - name: Save persistent kernel ccache
-        if: success() && matrix.package.name == 'linux-aurora' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: success() && steps.reuse.outputs.hit != 'true' && matrix.package.name == 'linux-aurora' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/aurora-kernel-ccache

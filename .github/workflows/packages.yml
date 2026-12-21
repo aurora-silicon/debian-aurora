@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, scripts/deb_provenance.py,
-            scripts/reuse-served-debs.py, images/base.json, sources.json, keys/**,
+            scripts/reuse-served-debs.py, scripts/reuse-built-debs.py, images/base.json, sources.json, keys/**,
             .github/workflows/packages.yml, .github/workflows/package-level.yml, .github/ci/kernel.sbuildrc]
   workflow_dispatch:
     inputs:
@@ -55,6 +55,7 @@ jobs:
       level2: ${{ steps.plan.outputs.level2 }}
       level3: ${{ steps.plan.outputs.level3 }}
       reused: ${{ steps.plan.outputs.reused }}
+      depends: ${{ steps.plan.outputs.depends }}
       edge-tag: ${{ steps.edge.outputs.tag }}
       edge-pair: ${{ steps.edge.outputs.pair }}
       linux-source-sha256: ${{ steps.linux-publication.outputs.source-sha256 }}
@@ -260,6 +261,7 @@ jobs:
             echo "level$number=$(jq -c ".levels[$number] // []" "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
           done
           echo "reused=$(jq -c '.reused // []' "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
+          echo "depends=$(jq -c .depends "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
 
   level0:
     needs: plan
@@ -271,6 +273,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level0 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level1:
     needs: [plan, level0]
@@ -282,6 +285,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level1 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level2:
     needs: [plan, level0, level1]
@@ -293,6 +297,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level2 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level3:
     needs: [plan, level0, level1, level2]
@@ -304,6 +309,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level3 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
 
   # The signing key is only in the testing-signing environment, and it signs
