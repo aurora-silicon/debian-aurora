@@ -114,11 +114,16 @@ class DebianRecipeAdapterTests(unittest.TestCase):
                 'payload_sha256': 'e' * 64}
 
     def test_kernel_version_and_pin_follow_the_shared_build(self):
-        for release, version in (('7.3.0-aurora12', '7.3.0-aurora12-1'), ('7.4.0-rc1-aurora1', '7.4.0~rc1-aurora1-1')):
+        # Always newer than the current pin, whichever kernel that is.
+        major, minor = self.pins['kernel-aurora']['version'].split('.')[:2]
+        following = f'{major}.{int(minor) + 1}.0'
+        for release, version in ((f'{following}-aurora12', f'{following}-aurora12-1'),
+                                 (f'{following}-rc1-aurora1', f'{following}~rc1-aurora1-1')):
             with self.subTest(release=release):
                 self.setUp()
                 payload = self.kernel_payload(release)
-                item = self.prepare_item('kernel-aurora', version='7.3.0', upstream_version='7.3.0', payload=payload)
+                item = self.prepare_item('kernel-aurora', version=following, upstream_version=following,
+                                         payload=payload)
                 self.assertEqual(module.update_recipe(self.root, item, TODAY), [])
                 self.assertEqual(self.recipe_version('linux-aurora'), version)
                 pin = tl.load_pins(self.root)['kernel-aurora']
