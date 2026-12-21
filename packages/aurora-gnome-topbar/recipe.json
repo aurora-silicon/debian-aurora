@@ -1,8 +1,8 @@
 {
   "source": "aurora-gnome-topbar",
-  "version": "1",
+  "version": "2",
   "kind": "native",
-  "changes": "Package Aurora Top Bar (aurora-topbar@aurorasilicon.org) for Debian GNOME, splitting the top-bar date and time around Apple silicon display cutouts (notch and PROLED pill) in user, unlock-dialog, and GDM greeter sessions.\nInstall the GDM greeter dconf override and locks under Debian's /usr/share/gdm/dconf/ (compiled into /var/lib/gdm3/greeter-dconf-defaults by /usr/share/gdm/generate-config), sync user monitors.xml into /var/lib/gdm3 for Debian-gdm/gdm-greeter, and enable the extension once for existing GNOME users via graphical-session-pre.target.",
+  "changes": "Line the top-bar pills up with the rounded display corner instead of moving them in by the whole corner radius.",
   "alarm": ["aurora-gnome-topbar"],
-  "notes": "Extension JS, CSS, metadata, GSettings schema/override, and enablement units match fedora-aurora and alarm-aurora (commit aa5b4867 / a95dac3c). GDM dconf paths and monitors.xml sync target Debian gdm3's /usr/share/gdm/dconf and /var/lib/gdm3."
+  "notes": "Extension JS, CSS, metadata, GSettings schema/override, and enablement units match fedora-aurora and alarm-aurora (fedora-aurora 44-89). GDM dconf paths and monitors.xml sync target Debian gdm3's /usr/share/gdm/dconf and /var/lib/gdm3."
 }
