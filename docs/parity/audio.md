@@ -208,9 +208,10 @@ uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
-Revision 26 uses [76bb599d](https://github.com/aurora-silicon/speakerguardd/commit/76bb599da98d90dbf0dffa29ffe9c37410dbac64).
+Revision 26 uses [8fda6b07](https://github.com/aurora-silicon/speakerguardd/commit/8fda6b077471fb1fe02e2220e36f876709d23da2).
 The self-check accepts Macs whose speaker graph has no sense node, and the
-upgrade also works on a second try (speakerguardd#463, #461).
+upgrade also works on a second try (speakerguardd#463, #461). A missing sound card
+no longer holds the login screen for 35 seconds (speakerguardd#462).
 
 Revision 25 used [bc6e92f3](https://github.com/aurora-silicon/speakerguardd/commit/bc6e92f3bdb4859f52f04aeca7896142649c7764).
 When no usable sink is chosen, the session helper makes the voicing sink the
@@ -242,7 +243,7 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-Revision 28 pins the same 76bb599d source as the v2 daemon. The package
+Revision 28 pins the same 8fda6b07 source as the v2 daemon. The package
 installs the unit for the next boot with `dh_installsystemd --no-start`.
 The image builder checks for the link in `multi-user.target.wants`.
 
