@@ -1,12 +1,12 @@
 {
   "source": "aurora-flatpak-gl",
-  "version": "27.0.0~devel.202612202013.6ef90e98042-1",
+  "version": "27.0.0~devel.202612210805.5670561c7f7-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora"
   },
   "network": true,
-  "changes": "Update Mesa to 6ef90e98042 (aurora-wip) for AGX2 fullscreen pass lowering, FS2CS scratch spills, direct barycentrics and G18G texture staging and barrier fixes.\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
+  "changes": "Update Mesa to 5670561c7f7 (aurora-wip): Borealis now reports Apple vendor ID 0x106b instead of 0x10005 (mesa#3276; one-time Vulkan pipeline cache rebuild, MESA_VK_DEVICE_SELECT=10005: stops matching), plus 32-bit VkDeviceMemory size_t truncation fix (mesa#3396), Gen1 RT ray flags & compact SCS (mesa#3378, mesa#3385), AGX3D ordered tile reduction (mesa#3358), Gen9 hardware texelFetch bounds (mesa#3379), AGX/Borealis compiler & fog fixes (mesa#3377, mesa#3383, mesa#3384, mesa#3386-3392), M6 mini textures (mesa#3240), HAL200/G16G perf (mesa#3287), M3/M3 Pro RT crash fix (mesa#3330), UMA swap/zram headroom (mesa#3339), Tier 1 NIR reopt queue (mesa#3343), release-mode NIR test link fixes (mesa#3361, mesa#3371), and AGX3B/AGX2 FS2CS & Wave 7A fixes (mesa#3368-3375, mesa#3380).\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
   "alarm": [
     "aurora-flatpak-gl"
   ],

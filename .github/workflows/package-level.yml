@@ -222,7 +222,7 @@ jobs:
         run: |
           set -euo pipefail
           commit=$(python3 -c 'import json; print(json.load(open("sources.json"))["mesa-aurora"]["commit"])')
-          libva=$(sed -n 's/^libva_commit=.*:-\([0-9a-f]\{40\}\)}$/\1/p' packages/aurora-flatpak-gl/debian/gl/build-extension.sh)
+          libva=$(python3 -c 'import json; print(json.load(open("sources.json"))["libva-v4l2-request-avd"]["commit"])')
           python3 scripts/fetch-flatpak-gl.py "$commit" out/flatpak-gl.tar --libva "$libva"
       - name: Build natively in a Debian testing container
         if: steps.reuse.outputs.hit != 'true'
