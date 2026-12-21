@@ -2,52 +2,50 @@ Source: linux-aurora
 Section: kernel
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13), bc, bison, flex, cpio, kmod,
- xz-utils, zstd, rsync,
- patch, perl:native, python3:native, openssl, libssl-dev:native, libelf-dev:native,
- dwarves, pkgconf:native, clang-23:native, lld-23:native, llvm-23:native, libclang-23-dev:native,
- rustup:native, ca-certificates, libc6-dev, file <!cross>
+Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/linux
 Rules-Requires-Root: no
 
-Package: linux-image-7.3.0-10-aurora
+Package: linux-image-7.3.0-aurora0
 Architecture: arm64
 Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
- ${misc:Depends}
-Recommends: firmware-linux-free
+ update-aura (>= 20261023-17), ${misc:Depends}
+Recommends: apparmor, firmware-linux-free
 Provides: linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem
-Description: Linux 7.3.0 for Apple Silicon Macs (Aurora)
+Description: Linux 7.3.0-aurora0 for Apple Silicon Macs
  Aurora Silicon's shared kernel for Apple Silicon Macs: the image, modules and
  the Apple device trees (in /usr/lib/modules/<release>/dtb, with their DT ABI
  generation), which update-m1n1 composes into Stage 2.
  .
+ The kernel is compiled once for every distribution, so uname -r is the same
+ on each of them.
+ .
  It pairs with the pinned aura: an aura without the monitor needs this
  kernel's CTXR execution window (aurora-ctxr-execmem).
 
-Package: linux-headers-7.3.0-10-aurora
+Package: linux-headers-7.3.0-aurora0
 Architecture: arm64
 Build-Profiles: <!cross>
 Depends: pahole, ${shlibs:Depends}, ${misc:Depends}
-Description: Header files for Linux 7.3.0-10-aurora
+Description: Header files for Linux 7.3.0-aurora0
  Headers, configuration and build scripts for building out-of-tree modules
- against the Aurora kernel 7.3.0-10-aurora.
+ against the Aurora kernel 7.3.0-aurora0.
 
 Package: linux-image-aurora
 Architecture: arm64
-Depends: linux-image-7.3.0-10-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-image-7.3.0-aurora0 (= ${binary:Version}), ${misc:Depends}
 Description: Aurora kernel for Apple Silicon Macs (latest)
- This metapackage depends on the current Aurora kernel image at the matching
- revision so plain apt-get upgrade advances the kernel in place within an ABI
- series.
+ This metapackage depends on the newest Aurora kernel, so an upgrade installs
+ it beside the running one. It also makes AppArmor the active security module,
+ unless /etc/default/grub already chooses one.
 
 Package: linux-headers-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: linux-headers-7.3.0-10-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-headers-7.3.0-aurora0 (= ${binary:Version}), ${misc:Depends}
 Description: Header files for the latest Aurora kernel
- This metapackage depends on the headers of the current Aurora kernel at the
- matching revision so plain apt-get upgrade advances them in place.
+ This metapackage depends on the headers of the newest Aurora kernel.
 
 Package: aurora-userpages
 Architecture: arm64

@@ -11,8 +11,8 @@ import test_sign_repository as apt
 from edge import FEED, KERNEL, MESA_DSOS, RECORD, REQUIRED, ROOT, adoption, mesa_dso, sha256
 
 TAG = 'edge-20261126.1'
-KERNEL_NAME = 'linux-image-7.3.0-4-aurora'
-KERNEL_FILE = 'boot/vmlinuz-7.3.0-4-aurora'
+KERNEL_NAME = 'linux-image-7.3.0-aurora4'
+KERNEL_FILE = 'boot/vmlinuz-7.3.0-aurora4'
 MESA_FILE = 'usr/lib/aarch64-linux-gnu/libvulkan_aurora.so'
 FILES = {KERNEL_NAME: KERNEL_FILE, 'mesa-vulkan-drivers': MESA_FILE}
 

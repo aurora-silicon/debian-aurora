@@ -33,7 +33,7 @@ REQUIRED = {
     'mesa-vulkan-drivers': 'mesa', 'libgl1-mesa-dri': 'mesa', 'libegl-mesa0': 'mesa',
     'mesa-aurora-fex-guest': 'mesa-aurora-fex-guest', 'aurora-flatpak-gl': 'aurora-flatpak-gl',
 }
-KERNEL = re.compile(r'linux-image-([a-z0-9.+-]+-aurora)')
+KERNEL = re.compile(r'linux-image-([0-9]+(?:\.[0-9]+){2}(?:-rc[0-9]+)?-aurora[1-9][0-9]*)')
 VERSION = re.compile(r'[0-9][a-zA-Z0-9.+:~\-]*')
 
 

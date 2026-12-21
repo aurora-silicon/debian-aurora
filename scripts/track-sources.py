@@ -40,7 +40,7 @@ CI_WORKFLOWS = ['packages.yml', 'checks.yml']
 # The only files a tracker proposal may change.
 PATCH_PATHS = [
     r'sources\.json',
-    r'packages/linux-aurora/(recipe\.json|debian/control|debian/rules)',
+    r'packages/linux-aurora/(recipe\.json|debian/control)',
     r'packages/aura/(recipe\.json|debian/build-qualification\.json)',
     r'packages/(mesa|mesa-aurora-fex-guest|aurora-flatpak-gl)/recipe\.json',
     r'packages/(aurora-platform|fex-emu|aurora-steam-native|uboot-aurora)/recipe\.json',
@@ -120,43 +120,21 @@ def sync_mesa_consumers(root, item, new_version):
 
 
 def update_kernel(root, item):
-    directory = root / 'packages/linux-aurora'
-    recipe_path = directory / 'recipe.json'
+    """The packages are named and versioned after the shared build: 7.3.0-aurora2, 7.3.0-aurora2-1."""
+    recipe_path = root / 'packages/linux-aurora/recipe.json'
     previous = json.loads(recipe_path.read_text())['version']
-    old_upstream, old_rev = split_deb_version(previous)
-    new_upstream = tl.rpm_version(item['version'])
-    notes = []
-    if new_upstream != old_upstream:
-        new_rev = '1'
-        notes.append(f'kernel version {old_upstream} -> {new_upstream}: review debian/config')
-    else:
-        new_rev = str(int(old_rev) + 1)
-    new_version = f'{new_upstream}-{new_rev}'
-    edit_recipe_json(recipe_path, previous, new_version, item['old'], item['new'])
-
-    rules_path = directory / 'debian/rules'
-    rules = rules_path.read_text()
-    abi_match = re.search(r'^ABINUM\s*:=\s*(\d+)\s*$', rules, flags=re.M)
-    if not abi_match:
-        raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
-    old_abi = abi_match.group(1)
-
-    control_path = directory / 'debian/control'
+    release = item['payload']['payload_release']
+    new_version = release.replace('-rc', '~rc') + '-1'
+    # The kernel's packages are named after its release, so that kernels install side by side.
+    control_path = root / 'packages/linux-aurora/debian/control'
+    old_release = split_deb_version(previous)[0].replace('~rc', '-rc')
     control = control_path.read_text()
-    old_release = f'{old_upstream}-{old_abi}-aurora'
-    if control.count(old_release) < 4:
-        raise ValueError(f'kernel-aurora: expected {old_release} in debian/control')
-
-    if new_upstream != old_upstream:
-        rules, count = re.subn(r'^(ABINUM\s*:=\s*)\d+\s*$', r'\g<1>1', rules, flags=re.M)
-        if count != 1:
-            raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
-        rules_path.write_text(rules)
-        new_release = f'{new_upstream}-1-aurora'
-        control = control.replace(old_release, new_release)
-        control = control.replace(f'Linux {old_upstream}', f'Linux {new_upstream}')
-        control_path.write_text(control)
-    return previous, new_version, notes
+    for kind in ('image', 'headers'):
+        if control.count(f'\nPackage: linux-{kind}-{old_release}\n') != 1:
+            raise ValueError(f'debian/control has no linux-{kind}-{old_release}')
+    control_path.write_text(re.sub(re.escape(old_release) + r'(?![0-9])', release, control))
+    edit_recipe_json(recipe_path, previous, new_version, item['old'], item['new'])
+    return previous, new_version, []
 
 
 def update_aura(root, item):

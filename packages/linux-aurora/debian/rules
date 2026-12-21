@@ -1,124 +1,75 @@
 #!/usr/bin/make -f
-# Mirrors alarm-aurora's linux-aurora PKGBUILD: the committed full
-# configuration plus the source-pinned asahi.config, LLVM 23 and the pinned
-# Rust toolchain with the kernel's private bindgen. Packaged the Debian way:
-# versioned image and headers packages, /boot/vmlinuz-<release>, and
-# /etc/kernel/postinst.d hooks (dracut, update-grub, update-m1n1).
+# aurora-silicon/linux compiles the kernel once for every distribution
+# (.github/workflows/kernel-dist.yml there). The orig tarball is that build; this
+# package copies its files to the places Debian's boot tools use. Only the
+# aurora-userpages launcher is compiled here.
 include /usr/share/dpkg/architecture.mk
 include /usr/share/dpkg/pkg-info.mk
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 include /usr/share/dpkg/buildflags.mk
 
-# Kernel ABI series number; keep stable within an upstream series so plain
-# `apt-get upgrade` advances linux-image-aurora in place without adding a new
-# binary package name. Bump only when upstream version or module ABI changes;
-# debian/control names the same release.
-ABINUM := 10
-RELEASE := $(DEB_VERSION_UPSTREAM)-$(ABINUM)-aurora
-IMAGE := debian/linux-image-$(RELEASE)
+# uname -r, for example 7.3.0-aurora1. Debian writes 7.4.0-rc1 as 7.4.0~rc1.
+RELEASE := $(shell cat kernel.release)
+IMAGE_PACKAGE := linux-image-$(RELEASE)
+IMAGE := debian/$(IMAGE_PACKAGE)
 HEADERS := debian/linux-headers-$(RELEASE)
+META := debian/linux-image-aurora
 USERPAGES := debian/aurora-userpages
-O := $(CURDIR)/debian/build
-JOBS := $(or $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS))),1)
-RUST := 1.99.0
-
-export ARCH := arm64
-export KBUILD_BUILD_HOST := debian
-export KBUILD_BUILD_USER := linux-aurora
-export KBUILD_BUILD_TIMESTAMP := $(shell date -Ru -d @$(SOURCE_DATE_EPOCH))
-export RUSTUP_HOME := $(CURDIR)/debian/.rustup
-export CARGO_HOME := $(CURDIR)/debian/.cargo
-# LLVM 23's unversioned tools (clang, ld.lld), which the private bindgen's tests call.
-export PATH := $(CARGO_HOME)/bin:/usr/lib/llvm-23/bin:$(PATH)
-export RUSTUP_TOOLCHAIN := $(RUST)
-export LIBCLANG_PATH := /usr/lib/llvm-23/lib
-export AURORA_BINDGEN_REAL := $(CURDIR)/debian/private-bindgen/bin/bindgen
-# Kbuild assigns BINDGEN itself, so it is passed on every make command line.
-# The kernel's own build flags only: debhelper's exported CFLAGS/LDFLAGS are
-# for the target and would reach the build machine's host tools.
-KMAKE = env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS $(MAKE) -j$(JOBS) LLVM=-23 O=$(O) LOCALVERSION= \
-	BINDGEN=$(CURDIR)/debian/bindgen-kernel.py \
-	RUSTFMT="$$(rustup which --toolchain $(RUST) rustfmt)"
+MODULES := usr/lib/modules/$(RELEASE)
 
 %:
 	dh $@
 
 override_dh_auto_configure:
-	grep -qx 'Package: linux-image-$(RELEASE)' debian/control
-	rustup toolchain install $(RUST) --profile minimal --component rustfmt --component rust-src
-	RUSTFMT="$$(rustup which --toolchain $(RUST) rustfmt)" \
-	  python3 tools/aurora-bindgen/build.py --output-dir debian/private-bindgen
-	mkdir -p $(O)
-	cp debian/config $(O)/.config
-	scripts/kconfig/merge_config.sh -m -O $(O) $(O)/.config arch/arm64/configs/asahi.config
-	scripts/config --file $(O)/.config --set-str LOCALVERSION -$(ABINUM)-aurora --disable LOCALVERSION_AUTO
-	$(KMAKE) olddefconfig
-	python3 debian/validate-config.py arch/arm64/configs/asahi.config $(O)/.config
-	# The monitor-free aura moves the kernel into the CTXR window.
-	grep -qx 'CONFIG_ARM64_CTXR_EXECMEM=y' $(O)/.config
-	grep -qx 'CONFIG_RUST=y' $(O)/.config
-	# Desktop images need LUKS root unlock, Bluetooth, a firewall, removable
-	# exFAT media and generic HID input.
-	for option in DM_CRYPT DM_INTEGRITY BT NF_TABLES EXFAT_FS HID_GENERIC; do \
-	  grep -Eqx "CONFIG_$${option}=[ym]" $(O)/.config || { echo "linux-aurora requires CONFIG_$$option" >&2; exit 1; }; \
-	done
-	$(KMAKE) prepare
-	test "$$($(KMAKE) -s kernelrelease)" = "$(RELEASE)"
+	# The archive is the build of the pinned commit, and has the release this version names.
+	grep -qx "commit=$$(cat source.commit)" debian/aurora-pin
+	test "$(subst ~rc,-rc,$(DEB_VERSION_UPSTREAM))" = "$(RELEASE)"
+	grep -qx "Package: $(IMAGE_PACKAGE)" debian/control
+	# Options this distribution's images and initrd rely on.
+	! grep -vxF -f config debian/required-config
 
 override_dh_auto_build:
-	$(KMAKE) Image modules dtbs
-	# apfs (the pin's apfs component): kmod/Makefile builds the Rust engine with
-	# cargo (crates from its Cargo.lock, core and alloc from rust-src), then
-	# links it with the C glue against this tree.
-	env -u CFLAGS -u CPPFLAGS -u CXXFLAGS -u LDFLAGS $(MAKE) -C apfs/kmod -j$(JOBS) LLVM=-23 KDIR=$(O) \
-	  LOCALVERSION= BINDGEN=$(CURDIR)/debian/bindgen-kernel.py modules
-	# The launcher includes this tree's prctl.h, so its numbers match the kernel.
-	$(MAKE) -C tools/aurora-userpages CC=$(DEB_HOST_GNU_TYPE)-gcc CFLAGS="$(CFLAGS)" CPPFLAGS="$(CPPFLAGS)" \
-	  LDFLAGS="$(LDFLAGS) -Wl,-z,max-page-size=65536"
+	$(MAKE) -C aurora-userpages/tools/aurora-userpages CC=$(DEB_HOST_GNU_TYPE)-gcc CFLAGS="$(CFLAGS)" \
+	  CPPFLAGS="$(CPPFLAGS)" LDFLAGS="$(LDFLAGS) -Wl,-z,max-page-size=65536"
 
 override_dh_auto_test:
 
-# The build is out of tree (debian/build). The kernel's own distclean would
-# delete debian/, which its packaging scripts claim.
 override_dh_auto_clean:
+	$(MAKE) -C aurora-userpages/tools/aurora-userpages clean
 
 override_dh_auto_install:
-	install -Dm644 $(O)/arch/arm64/boot/Image $(IMAGE)/boot/vmlinuz-$(RELEASE)
-	install -Dm644 $(O)/.config $(IMAGE)/boot/config-$(RELEASE)
-	install -Dm644 $(O)/System.map $(IMAGE)/boot/System.map-$(RELEASE)
-	$(KMAKE) INSTALL_MOD_PATH=$(CURDIR)/$(IMAGE)/usr INSTALL_MOD_STRIP=1 modules_install
-	# Installed with the kernel's modules, so modules_install signs it with
-	# this build's key, as the lockdown requires, and depmod indexes it in modules.dep.
-	$(KMAKE) M=$(CURDIR)/apfs/kmod INSTALL_MOD_PATH=$(CURDIR)/$(IMAGE)/usr INSTALL_MOD_DIR=extra \
-	  INSTALL_MOD_STRIP=1 modules_install
-	PATH="$$PATH:/sbin:/usr/sbin" depmod -ae -F $(O)/System.map -b $(CURDIR)/$(IMAGE)/usr $(RELEASE)
-	tail -c 28 $(IMAGE)/usr/lib/modules/$(RELEASE)/extra/apfs.ko | grep -q '~Module signature appended~'
-	grep -qE '(^|/)extra/apfs\.ko:' $(IMAGE)/usr/lib/modules/$(RELEASE)/modules.dep
-	install -Dm644 -t $(IMAGE)/usr/lib/modules/$(RELEASE)/dtb/apple $(O)/arch/arm64/boot/dts/apple/*.dtb
-	install -Dm644 debian/dtb-abi $(IMAGE)/usr/lib/modules/$(RELEASE)/dtb-abi
-	rm -f $(IMAGE)/usr/lib/modules/$(RELEASE)/build $(IMAGE)/usr/lib/modules/$(RELEASE)/source
-	install -Dm755 tools/aurora-userpages/userpages $(USERPAGES)/usr/bin/userpages
-	install -Dm644 tools/aurora-userpages/README.rst $(USERPAGES)/usr/share/doc/aurora-userpages/README.rst
-	install -Dm644 debian/50-aurora-user4k.cfg $(USERPAGES)/etc/default/grub.d/50-aurora-user4k.cfg
+	install -Dm644 Image $(IMAGE)/boot/vmlinuz-$(RELEASE)
+	install -Dm644 config $(IMAGE)/boot/config-$(RELEASE)
+	install -Dm644 System.map $(IMAGE)/boot/System.map-$(RELEASE)
+	install -d $(IMAGE)/usr/lib/modules
+	cp -a lib/modules/$(RELEASE) $(IMAGE)/usr/lib/modules/
+	install -Dm644 -t $(IMAGE)/$(MODULES)/dtb/apple dtb/apple/*.dtb
+	install -Dm644 debian/dtb-abi $(IMAGE)/$(MODULES)/dtb-abi
+	install -Dm644 debian/50-aurora-apparmor.cfg $(META)/etc/default/grub.d/50-aurora-apparmor.cfg
 	for script in preinst postinst prerm postrm; do \
-	  sed 's/@RELEASE@/$(RELEASE)/g' debian/linux-image.$$script.in > debian/linux-image-$(RELEASE).$$script || exit 1; \
+	  sed 's/@RELEASE@/$(RELEASE)/g' debian/linux-image.$$script.in > debian/$(IMAGE_PACKAGE).$$script || exit 1; \
 	done
 ifeq (,$(filter cross,$(DEB_BUILD_PROFILES)))
-	debian/install-headers $(O) $(CURDIR)/$(HEADERS)/usr/src/linux-headers-$(RELEASE) "$(KMAKE)"
-	install -d $(HEADERS)/usr/lib/modules/$(RELEASE)
-	ln -s /usr/src/linux-headers-$(RELEASE) $(HEADERS)/usr/lib/modules/$(RELEASE)/build
+	install -d $(HEADERS)/usr/src $(HEADERS)/$(MODULES)
+	cp -a headers $(HEADERS)/usr/src/linux-headers-$(RELEASE)
+	ln -s /usr/src/linux-headers-$(RELEASE) $(HEADERS)/$(MODULES)/build
 endif
+	install -Dm755 aurora-userpages/tools/aurora-userpages/userpages $(USERPAGES)/usr/bin/userpages
+	install -Dm644 aurora-userpages/tools/aurora-userpages/README.rst \
+	  $(USERPAGES)/usr/share/doc/aurora-userpages/README.rst
+	install -Dm644 debian/50-aurora-user4k.cfg $(USERPAGES)/etc/default/grub.d/50-aurora-user4k.cfg
 
-# Modules are signed at build time: stripping them again would break the
-# signatures. The headers' host tools are stripped by install-headers.
+# The modules are signed: stripping them would break the signatures. The
+# headers' host tools are stripped in the shared build.
 override_dh_strip:
 	dh_strip -paurora-userpages
+
+# The shared build is reproducible, and this checks every header file.
+override_dh_strip_nondeterminism:
+	dh_strip_nondeterminism -paurora-userpages
 
 override_dh_dwz:
 	dh_dwz -paurora-userpages
 
 override_dh_clean:
-	dh_clean debian/linux-image-*.preinst debian/linux-image-*.postinst \
-	  debian/linux-image-*.prerm debian/linux-image-*.postrm
-	rm -rf debian/build debian/private-bindgen debian/.rustup debian/.cargo
-	$(MAKE) -C tools/aurora-userpages clean
+	dh_clean $(foreach script,preinst postinst prerm postrm,debian/$(IMAGE_PACKAGE).$(script))
