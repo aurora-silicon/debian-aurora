@@ -10,7 +10,7 @@
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-16 |
 | aurora-keyring | aurora-archive-keyring | native | 2026.12.1 |
-| aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs f7444325 plus aurora-installer ae7008f0 as a component) | 0.1.0-3 |
+| aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs 16766a1f plus aurora-installer 6b6126d4 as a component) | 0.1.0-4 |
 
 ## Deviations from alarm-aurora, and why
 
