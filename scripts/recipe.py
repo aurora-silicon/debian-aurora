@@ -304,6 +304,7 @@ def debian_source(recipe, base, work, cache):
         lists_dir = apt / 'lists'
     (lists_dir / 'partial').mkdir(parents=True, exist_ok=True)
     options = ['-o', f'Dir::Etc={apt / "etc"}', '-o', f'Dir::State::Lists={lists_dir}',
+               '-o', 'Dir::State::status=/dev/null',
                '-o', f'Dir::Cache={apt}', '-o', 'Dir::Etc::SourceParts=-', '-o', 'APT::Sandbox::User=root',
                '-o', 'Acquire::Check-Valid-Until=false', '-o', 'Debug::NoLocking=1']
     if use_shared_lists:
@@ -319,7 +320,7 @@ def debian_source(recipe, base, work, cache):
         subprocess.run(['apt-get', *options, '-qq', 'update'], check=True)
     download_dir = cache / 'debian' / recipe['debian']['source']
     download_dir.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['apt-get', *options, '-qq', 'source', '--download-only',
+    subprocess.run(['apt-get', *options, '-qq', 'source', '--only-source', '--download-only',
                     f'{recipe["debian"]["source"]}={recipe["debian"]["version"]}'], cwd=download_dir, check=True)
     upstream = upstream_version(recipe['debian']['version'])
     dsc = download_dir / f'{recipe["debian"]["source"]}_{recipe["debian"]["version"].split(":")[-1]}.dsc'
