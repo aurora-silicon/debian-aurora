@@ -1,12 +1,12 @@
 {
   "source": "wlroots",
-  "version": "0.20.2-1+aurora1",
+  "version": "0.20.2-1+aurora2",
   "kind": "rebuild",
   "debian": {
     "source": "wlroots",
     "version": "0.20.2-1"
   },
-  "changes": "Skip the legacy gamma ioctl on CRTCs without GAMMA_LUT or a legacy gamma size (upstream wlroots commit 3a4773d89a46 / wlroots!4123), fixing display wake after power off on apple-dcp.",
+  "changes": "Skip the legacy gamma ioctl on CRTCs without GAMMA_LUT or a legacy gamma size (upstream wlroots commit 3a4773d89a46 / wlroots!4123), fixing display wake after power off on apple-dcp; ignore LIBINPUT_SWITCH_CAMERA_LENS_COVER on libinput >= 1.33 so wlroots 0.20.2 builds cleanly under -Werror=switch against libinput 1.33.1.",
   "alarm": [
     "wlroots0.20"
   ],
