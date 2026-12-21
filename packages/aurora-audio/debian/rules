@@ -25,6 +25,7 @@ override_dh_auto_install:
 	test -s $(SHARE)/wireplumber/scripts/device/asahi-headphone-law.lua
 	test -s $(SHARE)/wireplumber/scripts/lib/asahi-headphone-utils.lua
 	test -s $(SHARE)/wireplumber/scripts/default-nodes/aurora-network-sinks.lua
+	test -s $(SHARE)/wireplumber/scripts/default-nodes/aurora-raw-speakers.lua
 	test -s $(SHARE)/wireplumber/scripts/node/aurora-speaker-default.lua
 	grep -qF 'device.routes.default-sink-volume = 0.125' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
 	test -s $(SHARE)/asahi-audio/j704/mic.json
