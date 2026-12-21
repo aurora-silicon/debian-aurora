@@ -81,7 +81,7 @@ class KernelBuildCacheTests(unittest.TestCase):
         ]
         self.assertEqual(len(restore_steps), 1)
         restore = restore_steps[0]
-        self.assertEqual(restore['if'], "matrix.package.name == 'linux-aurora'")
+        self.assertEqual(restore['if'], "steps.reuse.outputs.hit != 'true' && matrix.package.name == 'linux-aurora'")
         expected_hash = "hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json')"
         self.assertIn(expected_hash, restore['with']['key'])
         self.assertIn('${{ runner.arch }}', restore['with']['key'])
