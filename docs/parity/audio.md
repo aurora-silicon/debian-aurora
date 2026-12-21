@@ -5,10 +5,10 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 
 | alarm-aurora | Debian source → binaries | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-16 | built (cross) |
+| aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-17 | built (cross) |
 | speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-24 | source package checked, arm64 pending |
-| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-26 | recipe moved, package build pending |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-26 | source package checked, arm64 pending |
+| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-28 | recipe moved, package build pending |
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
@@ -208,7 +208,17 @@ uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
-Revision 23 uses [6fd616d1](https://github.com/aurora-silicon/speakerguardd/commit/6fd616d16ca2fcf7158f622b0f06fd45bcc95bb6)
+Revision 26 uses [8fda6b07](https://github.com/aurora-silicon/speakerguardd/commit/8fda6b077471fb1fe02e2220e36f876709d23da2).
+The self-check accepts Macs whose speaker graph has no sense node, and the
+upgrade also works on a second try (speakerguardd#463, #461). A missing sound card
+no longer holds the login screen for 35 seconds (speakerguardd#462).
+
+Revision 25 used [bc6e92f3](https://github.com/aurora-silicon/speakerguardd/commit/bc6e92f3bdb4859f52f04aeca7896142649c7764).
+When no usable sink is chosen, the session helper makes the voicing sink the
+default (speakerguardd#455). A sink the user chose is left alone. It also
+brings in speakerguardd#447, #448, #449, #450, #456 and #457.
+
+Revision 23 used [6fd616d1](https://github.com/aurora-silicon/speakerguardd/commit/6fd616d16ca2fcf7158f622b0f06fd45bcc95bb6)
 (speakerguardd main 83396b9f plus speakerguardd#451). With no user yet (a
 fresh install's first boot), provisioning is recorded as deferred instead of
 failed: nothing is granted, the self-check and the supervisor are skipped
@@ -233,7 +243,7 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-Revision 26 pins the same 6fd616d1 source as the v2 daemon (revision 25, d08c18e3, built on amd64). The package
+Revision 28 pins the same 8fda6b07 source as the v2 daemon. The package
 installs the unit for the next boot with `dh_installsystemd --no-start`.
 The image builder checks for the link in `multi-user.target.wants`.
 
