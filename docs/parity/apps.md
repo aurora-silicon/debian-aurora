@@ -1,12 +1,12 @@
 # Networking, storage and applications
 
-Debian testing (forky) at snapshot `20261120T000000Z`.
+Debian testing (forky) at snapshot `20261221T143900Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
 | networkmanager-aurora | network-manager | rebuild | 1.58.1-1+aurora1 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
-| udisks2 | udisks2 | rebuild | 2.11.2-1+aurora2 | built (emulated amd64 check, see below) |
+| udisks2 | udisks2 | debian | 2.12.1-1 | debian (upstream f032f09cc760) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
