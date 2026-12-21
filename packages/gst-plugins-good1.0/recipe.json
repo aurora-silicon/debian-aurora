@@ -1,0 +1,15 @@
+{
+  "source": "gst-plugins-good1.0",
+  "version": "1.28.10-1+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "gst-plugins-good1.0",
+    "version": "1.28.10-1",
+    "snapshot": "20261219T022952Z"
+  },
+  "changes": "Preserve multi-planar V4L2 OUTPUT plane memory boundaries (patch 0004; aurora-silicon/linux#7297), fixing immediate SIGSEGV in v4l2h264enc and v4l2h265enc on non-mod-16 heights such as 1920x1080, 640x360, and 2880x1800 with Apple AVE NV12M/P010M; add V4L2 ProRes decoder and encoder (patch 0001), switch v4l2videodec to a supported capture format before allocation (patch 0002), and offset DTS / set min_pts when B-frames are active in v4l2videoenc (patch 0003).",
+  "alarm": [
+    "gst-plugins-good"
+  ],
+  "notes": "Carries the four Aurora v4l2 patches from alarm-aurora (0001-0004) onto Debian testing's gst-plugins-good1.0 1.28.10-1 so Debian matches Fedora and Arch Linux ARM."
+}
