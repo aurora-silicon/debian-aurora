@@ -1,12 +1,12 @@
 {
   "source": "aurora-stub-tools",
-  "version": "0.1.0-3",
+  "version": "0.1.0-4",
   "kind": "upstream",
   "upstream": {
     "pin": "apfs"
   },
   "network": true,
-  "changes": "New package: the Linux tools for upgrading an existing Aurora or Asahi boot stub in place. aurora-upgrade (aurora-installer ae7008f0, tools/upgrade) with aurora-esp-check, the owner module and the Stage 1 enrol and password helpers; aurora-stub and apfuse built from apfs f7444325 with cargo --locked; aurora-stub-finish.service, enabled, which verifies the first Linux boot after an upgrade; the beta Stage 1 metadata keys and /etc/aurora/channel (beta) through install-beta.",
+  "changes": "aurora-stub says when an upgrade needs root or a newer macOS, grows upgraded stubs to 6 GB and confirms an unknown running release (apfs 16766a1f). aurora-upgrade rechecks external power and both partition tables before it writes, and keeps the recovery steps on screen after a failure (aurora-installer 6b6126d4).\nNew package: the Linux tools for upgrading an existing Aurora or Asahi boot stub in place. aurora-upgrade (aurora-installer, tools/upgrade) with aurora-esp-check, the owner module and the Stage 1 enrol and password helpers; aurora-stub and apfuse built from apfs with cargo --locked; aurora-stub-finish.service, enabled, which verifies the first Linux boot after an upgrade; the beta Stage 1 metadata keys and /etc/aurora/channel (beta) through install-beta.",
   "alarm": [
     "aurora-upgrade"
   ],
