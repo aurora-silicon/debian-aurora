@@ -1,6 +1,11 @@
 name: Debian version check
 on:
   pull_request:
+    paths:
+      - 'packages/**'
+      - 'scripts/check-debian-versions.py'
+      - 'tests/test_check_debian_versions.py'
+      - '.github/workflows/check-debian-versions.yml'
   schedule:
     # Daily check because Debian testing can binNMU a package with +bN even when
     # nothing changed in this repository.
