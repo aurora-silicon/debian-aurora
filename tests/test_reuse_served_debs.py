@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('reuse_served_debs', ROOT / 'scripts/reuse-served-debs.py')
@@ -84,13 +85,19 @@ class ReuseTests(unittest.TestCase):
         ]
         self.assertEqual(reuse.snapshot_commit(releases, 'testing', SIGNED), COMMIT)
 
-    def test_no_release_in_the_window_or_a_branch_target_gives_no_commit(self):
+    def test_no_release_in_the_window_or_an_unknown_tag_gives_no_commit(self):
         late = [{'tag_name': 'testing-20261217.140', 'published_at': '2026-12-17T03:00:00Z',
                  'target_commitish': COMMIT}]
         self.assertIsNone(reuse.snapshot_commit(late, 'testing', SIGNED))
         branch = [{'tag_name': 'testing-20261216.137', 'published_at': '2026-12-16T15:59:45Z',
                    'target_commitish': 'main'}]
-        self.assertIsNone(reuse.snapshot_commit(branch, 'testing', SIGNED))
+        self.assertIsNone(reuse.snapshot_commit(branch, 'testing', SIGNED, tag_commit=lambda tag: None))
+
+    def test_a_branch_target_falls_back_to_the_release_tag(self):
+        branch = [{'tag_name': 'testing-20261216.137', 'published_at': '2026-12-16T15:59:45Z',
+                   'target_commitish': 'main'}]
+        tags = {'testing-20261216.137': COMMIT}
+        self.assertEqual(reuse.snapshot_commit(branch, 'testing', SIGNED, tag_commit=tags.get), COMMIT)
 
     def test_served_packages_are_read_from_indexes_the_release_signs(self):
         index = (b'Package: linux-image-7.3.0-10-aurora\nArchitecture: arm64\nVersion: 7.3.0-17\n'
@@ -220,6 +227,37 @@ class IncrementalPlanAndStageTests(unittest.TestCase):
         )
         self.assertEqual(build_levels, self.levels)
         self.assertEqual(reused, [])
+
+    def test_tooling_edit_builds_only_the_smoke_recipes(self):
+        # libfprint stands in for a smoke recipe with a dependent (fprintd).
+        with mock.patch.object(reuse, 'TOOLING_SMOKE', ('libfprint',)):
+            build_levels, reused = reuse.plan_reusable(
+                self.levels, self.depends, self.served_records, COMMIT, known=self.known,
+                unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+                paths_unchanged=lambda commit, paths: paths != reuse.TOOLING_PATHS)
+        self.assertEqual([[m['name'] for m in level] for level in build_levels], [['libfprint'], []])
+        self.assertIn('fprintd', [r['name'] for r in reused])
+
+    def test_build_configuration_rebuilds_only_the_recipes_that_read_it(self):
+        with mock.patch.object(reuse, 'RECIPE_BUILD_PATHS', {'mutter': ('mutter.sbuildrc',)}):
+            build_levels, _ = reuse.plan_reusable(
+                self.levels, self.depends, self.served_records, COMMIT, known=self.known,
+                unchanged=lambda *args: True, global_unchanged=lambda commit: True,
+                paths_unchanged=lambda commit, paths: paths != ('mutter.sbuildrc',))
+        self.assertEqual([[m['name'] for m in level] for level in build_levels],
+                         [[], ['gnome-settings-daemon', 'mutter']])
+
+    def test_build_paths_and_the_recipes_they_name_exist(self):
+        paths = [*reuse.GLOBAL_BUILD_PATHS, *reuse.TOOLING_PATHS]
+        for names in reuse.RECIPE_BUILD_PATHS.values():
+            paths += names
+        for path in paths:
+            self.assertTrue((ROOT / path).is_file(), path)
+        for name in (*reuse.TOOLING_SMOKE, *reuse.RECIPE_BUILD_PATHS):
+            self.assertTrue((ROOT / 'packages' / name / 'recipe.json').is_file(), name)
+        kinds = {json.loads((ROOT / f'packages/{name}/recipe.json').read_text()).get('build_on', 'arm64')
+                 for name in reuse.TOOLING_SMOKE}
+        self.assertEqual(kinds, {'arm64', 'amd64'})
 
     def test_plan_reusable_rebuilds_recipe_missing_or_version_mismatched_in_served_index(self):
         del self.served_records['speakersafetyd', 'arm64', '3.0.0-1+aurora1']
@@ -375,7 +413,7 @@ class IncrementalPlanAndStageTests(unittest.TestCase):
                 known=self.known, unchanged=lambda *args: False, global_unchanged=lambda commit: True,
                 read=lambda deb: controls[deb.name],
             )
-        with self.assertRaisesRegex(SystemExit, 'global build inputs changed'):
+        with self.assertRaisesRegex(SystemExit, 'archive snapshot changed'):
             reuse.stage_reused(
                 fresh, reused, self.served_records, COMMIT, self.pool.get,
                 known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: False,
