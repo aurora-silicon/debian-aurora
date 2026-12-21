@@ -3,7 +3,7 @@
   "ge_commit": "01bfbf67b35418fdd705f2be09e0bfb43eece24b",
   "wine_commit": "981e2f0b9007fd70a6e0ed6119cb18f4164e26f9",
   "staging_commit": "6cc805ea57132eeaf44764e9213823c9b8d0d300",
-  "fex_commit": "735512b558700b2b540aee4d0adbd33cbad421be",
+  "fex_commit": "c6eaff90bd3f02610b567db7e9c9790c40300ad3",
   "vkd3d_commit": "bfdb811c6d7ccd8c6151f19532654b063a6631f2",
   "steam_native_commit": "44e93652cd067c9ba32f9c7c5479eaf88146ebf5",
   "yield_backoff_commit": "048670c2edc9e220a12d503079c1d89843ef4973",
@@ -197,9 +197,9 @@
       "sha256": "6d9442ead9ace3b3e4c3389bfef69f93f873305e0705e6cc60978ac895320872"
     },
     {
-      "filename": "fex-735512b558700b2b540aee4d0adbd33cbad421be.tar.gz",
-      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/735512b558700b2b540aee4d0adbd33cbad421be",
-      "sha256": "2be8016240e0bad19d3e1849306823a5a923746fbc78eb61cb6a26d64590322e"
+      "filename": "fex-c6eaff90bd3f02610b567db7e9c9790c40300ad3.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/c6eaff90bd3f02610b567db7e9c9790c40300ad3",
+      "sha256": "dbc00f7a0c9b36609c3d917274a4156eb6628ef47a5f65488cce6a0561a46e15"
     },
     {
       "filename": "cpp-optparse-9f94388a339fcbb0bc95c17768eb786c85988f6e.tar.gz",
