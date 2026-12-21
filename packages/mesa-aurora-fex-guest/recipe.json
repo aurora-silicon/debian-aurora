@@ -1,11 +1,11 @@
 {
   "source": "mesa-aurora-fex-guest",
-  "version": "27.0.0~devel.202612202013.6ef90e98042-1",
+  "version": "27.0.0~devel.202612210645.7b84a7084db-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora-fex-guest"
   },
-  "changes": "Update Mesa to 6ef90e98042 (aurora-wip) for AGX2 fullscreen pass lowering, FS2CS scratch spills, direct barycentrics and G18G texture staging and barrier fixes.\nAurora's x86_64 Mesa (aurora-silicon/mesa 6ef90e98042, the same commit as the host mesa) as the FEX guest graphics layer with PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk) drivers alongside Asahi, Borealis, Zink and softpipe, and aurora-fex-mesa.service.\nRevision 2 checks the guest Vulkan driver as libvulkan_aurora.so or libvulkan_asahi.so, whichever Mesa builds.",
+  "changes": "Update Mesa to 7b84a7084db (aurora-wip): Borealis now reports Apple vendor ID 0x106b instead of 0x10005 (mesa#3276; one-time Vulkan pipeline cache rebuild, MESA_VK_DEVICE_SELECT=10005: stops matching), plus M6 mini textures (mesa#3240), HAL200/G16G perf (mesa#3287), M3/M3 Pro RT crash fix (mesa#3330), UMA swap/zram headroom (mesa#3339), Tier 1 serialized NIR reopt queue (mesa#3343), AGX preamble raymarch fetch fix (mesa#3348), Borealis CDM read-ahead fix (mesa#3356), release-mode NIR test link fixes (mesa#3361, mesa#3371), parallel internal CLC compile (mesa#3363), AGX3B block-store FS2CS gate (mesa#3368), DXVK/vkd3d float RT store rounding (mesa#3369), AGX2 FS2CS metadata/extent fix (mesa#3370), promoted-constant widening guard (mesa#3373), sampler minmax/fp16 & post-desc LOD bias fixes (mesa#3374, mesa#3375), and divide_exact wrap guard (mesa#3380).\nAurora's x86_64 Mesa (aurora-silicon/mesa 7b84a7084db, the same commit as the host mesa) as the FEX guest graphics layer with PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk) drivers alongside Asahi, Borealis, Zink and softpipe, and aurora-fex-mesa.service.\nRevision 2 checks the guest Vulkan driver as libvulkan_aurora.so or libvulkan_asahi.so, whichever Mesa builds.",
   "alarm": [
     "mesa-aurora-fex-guest"
   ],
