@@ -17,14 +17,12 @@ class UpowerRecipeTests(unittest.TestCase):
         )
         suffix = recipe['version'].removeprefix('1.91.6-1+aurora')
         self.assertNotEqual(suffix, recipe['version'])
-        self.assertGreaterEqual(int(suffix), 1)
+        self.assertGreaterEqual(int(suffix), 2)
 
-    def test_packaging_patch_disables_idevice_and_keeps_charge_limit_migration(self):
+    def test_packaging_patch_keeps_idevice_and_charge_limit_migration(self):
         patch = (UPOWER / 'packaging.patch').read_text()
-        self.assertIn('--- a/debian/control\n+++ b/debian/control', patch)
-        self.assertIn('-               libimobiledevice-dev (>= 0.9.7) [linux-any],', patch)
-        self.assertIn('--- a/debian/rules\n+++ b/debian/rules', patch)
-        self.assertIn('+\t\t-Didevice=disabled \\', patch)
+        self.assertNotIn('-Didevice=disabled', patch)
+        self.assertNotIn('-               libimobiledevice-dev', patch)
         self.assertIn('+++ b/debian/aurora/upower-charge-limit-migrate', patch)
         self.assertIn('upower.service.wants/upower-charge-limit-migrate.service', patch)
 

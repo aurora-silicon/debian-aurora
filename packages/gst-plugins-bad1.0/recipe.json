@@ -1,0 +1,15 @@
+{
+  "source": "gst-plugins-bad1.0",
+  "version": "1.28.10-3+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "gst-plugins-bad1.0",
+    "version": "1.28.10-3",
+    "snapshot": "20261221T143900Z"
+  },
+  "changes": "Emit a stream format error instead of silently dropping frames when a VP9 hardware decoder receives an unsupported inter-frame resolution change without a keyframe (gstvp9decoder.c), allowing players and browsers to fall back cleanly.",
+  "alarm": [
+    "gst-plugins-bad-libs"
+  ],
+  "notes": "Carries the Aurora VP9 inter-frame resize error patch from alarm-aurora (0001) onto Debian testing\u0027s gst-plugins-bad1.0 1.28.10-3 so Debian matches Fedora and Arch Linux ARM."
+}
