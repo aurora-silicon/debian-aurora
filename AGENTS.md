@@ -21,7 +21,7 @@ For everyone who changes this repository, human or agent. Aurora Silicon's ruleb
 
 ## Safety and content
 
-- Hardware safety values come from the machine, never from tables or constants in a recipe. Speaker output stays off unless a protection daemon holds it; no package may enable speakers another way. speakerguardd v2 is the only speaker protection: aurora-audio requires it and aurora-speaker-upgrade and replaces the speakersafetyd, speakersafetyd-aurora-profiles and speakerguardd 0.1 builds Aurora shipped; those source packages stay buildable but no install pulls them (docs/parity/audio.md).
+- Hardware safety values come from the machine, never from tables or constants in a recipe. Speaker output stays off unless a protection daemon holds it; no package may enable speakers another way. speakerguardd v2 is the only speaker protection: aurora-audio requires it and aurora-speaker-upgrade and replaces the speakersafetyd, speakersafetyd-aurora-profiles and speakerguardd 0.1 builds Aurora shipped. No install gets an Asahi speaker graph or speakersafetyd: only the user's own `aurora-speaker-stack select speakersafetyd` installs them (docs/parity/audio.md).
 - No Apple code, firmware or tuning values, and no private keys, in this repository. The development signing key (`scripts/dev-signing-key`) stays local; publication refuses a keyring that carries it.
 
 ## Images and checks

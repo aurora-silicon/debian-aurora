@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+# Masks the retired speaker daemons and enables speakerguardd v2, unless the
+# user chose speakersafetyd with aurora-speaker-stack. Never fails an upgrade:
+# without a running protection daemon the kernel keeps the speakers at their
+# safe level.
+if [ "$1" = "configure" ] && [ -z "${DPKG_ROOT:-}" ]; then
+    /usr/bin/aurora-speaker-stack migrate --on-upgrade || :
+fi
+
+#DEBHELPER#

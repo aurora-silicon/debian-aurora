@@ -10,7 +10,6 @@ speakers at the kernel's safe level. By hand:
   sudo aurora-speaker-upgrade --check   # dry run: collect, compile, self-check
   sudo aurora-speaker-upgrade           # switch, only if the self-check passes
   sudo aurora-speaker-upgrade status
-  sudo aurora-speaker-upgrade --revert  # back to the legacy protection
   aurora-speaker-upgrade guide          # when Linux cannot read the tuning
 
 and report the result at https://github.com/aurora-silicon/speakerguardd/issues.
@@ -19,7 +18,14 @@ aurora-speaker-upgrade.service is enabled, as on alarm-aurora and
 fedora-aurora: every boot tries the switch, and a refusal is recorded and not
 retried until the kernel, speakerguardd v2 or the tool changes.
 
-While a legacy daemon holds the speakers, a notice says so at console and SSH
+To use speakersafetyd instead, on purpose:
+
+  sudo aurora-speaker-stack select speakersafetyd
+  sudo aurora-speaker-stack select sgv2     # back to speakerguardd v2
+
+Later upgrades keep that choice.
+
+While a legacy daemon you did not choose holds the speakers, a notice says so at console and SSH
 logins (/etc/update-motd.d/60-aurora-speaker-protection) and once per user in
 the desktop (/etc/xdg/autostart/aurora-speaker-legacy-notice.desktop). Remove
 either file to silence it.
