@@ -54,6 +54,7 @@ jobs:
       level1: ${{ steps.plan.outputs.level1 }}
       level2: ${{ steps.plan.outputs.level2 }}
       level3: ${{ steps.plan.outputs.level3 }}
+      level4: ${{ steps.plan.outputs.level4 }}
       reused: ${{ steps.plan.outputs.reused }}
       depends: ${{ steps.plan.outputs.depends }}
       edge-tag: ${{ steps.edge.outputs.tag }}
@@ -252,12 +253,12 @@ jobs:
               fi
             '
           # One job below per level; a deeper graph needs another one.
-          jq -e '.levels | length <= 4' "$RUNNER_TEMP/plan.json" >/dev/null ||
-            { echo 'The recipes need more than four build levels; add a level job' >&2; exit 1; }
+          jq -e '.levels | length <= 5' "$RUNNER_TEMP/plan.json" >/dev/null ||
+            { echo 'The recipes need more than five build levels; add a level job' >&2; exit 1; }
           if [[ -f $RUNNER_TEMP/reuse-summary.txt ]]; then
             cat "$RUNNER_TEMP/reuse-summary.txt" >> "$GITHUB_STEP_SUMMARY"
           fi
-          for number in 0 1 2 3; do
+          for number in 0 1 2 3 4; do
             echo "level$number=$(jq -c ".levels[$number] // []" "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
           done
           echo "reused=$(jq -c '.reused // []' "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
@@ -311,14 +312,26 @@ jobs:
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
       reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
+  level4:
+    needs: [plan, level0, level1, level2, level3]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && needs.plan.outputs.level4 != '[]' }}
+    uses: ./.github/workflows/package-level.yml
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
+    with:
+      level: 4
+      packages: ${{ needs.plan.outputs.level4 }}
+      allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
+      allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
+      package-plan: ${{ toJSON(needs.plan.outputs) }}
 
   # The signing key is only in the testing-signing environment, and it signs
   # in a container without network.
   sign:
-    needs: [plan, level0, level1, level2, level3]
+    needs: [plan, level0, level1, level2, level3, level4]
     # Levels with no changed recipes (or not needed by the graph) are skipped,
     # not failed; any failed or cancelled level still blocks signing.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && (needs.level4.result == 'success' || needs.level4.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     environment: testing-signing
     permissions:
@@ -425,7 +438,7 @@ jobs:
   publish:
     needs: [plan, sign]
     # GitHub Actions skips downstream jobs with an implicit success() when any
-    # transitive ancestor (level2/level3) was skipped, even after sign succeeds.
+    # transitive ancestor (level2..level4) was skipped, even after sign succeeds.
     if: ${{ !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     outputs:
