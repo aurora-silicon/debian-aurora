@@ -57,6 +57,28 @@ class LegacyConfigTests(unittest.TestCase):
             self.assertEqual(backup.read_text(), content)
             self.assertIn('M1N1=/old.bin', migrated.read_text())
 
+    def test_configure_refreshes_an_existing_boot_menu(self):
+        hook = (PACKAGE / 'debian/update-aura.postinst').read_text()
+        for argument, menu, status, calls in (('configure', True, 0, 1), ('configure', True, 1, 1),
+                                              ('configure', False, 0, 0), ('abort-upgrade', True, 0, 0)):
+            with self.subTest(argument=argument, menu=menu, status=status), \
+                    tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                if menu:
+                    (root / 'grub.cfg').touch()
+                command = root / 'update-grub'
+                command.write_text(f'#!/bin/sh\necho run >> {root}/calls\nexit {status}\n')
+                command.chmod(0o755)
+                script = (hook.replace('/boot/grub/grub.cfg', f'{root}/grub.cfg').replace(CONFIG, f'{root}/')
+                          .replace('/etc/profile.d/', f'{root}/'))
+                # A failing update-grub is reported, but must not leave the package half configured.
+                result = subprocess.run(['sh', '-c', script, 'postinst', argument],
+                                        env={'PATH': f'{root}:/usr/bin:/bin'}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                log = root / 'calls'
+                self.assertEqual(len(log.read_text().splitlines()) if log.exists() else 0, calls)
+                self.assertEqual('update-grub failed' in result.stderr, status == 1)
+
     def test_path_includes_sbin_without_shadowing(self):
         with tempfile.TemporaryDirectory() as directory:
             script = (PACKAGE / 'debian/update-aura.sh').read_text().split('if [[ -n ${AURA:-} ]]', 1)[0]
