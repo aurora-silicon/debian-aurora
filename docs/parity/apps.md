@@ -4,7 +4,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+aurora1 | built (emulated, nocheck) |
+| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora1 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
 | udisks2 | udisks2 | debian | 2.12.1-1 | debian (upstream f032f09cc760) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
@@ -41,8 +41,7 @@ to save emulation time; the native CI build runs the test suites.
   gobject-introspection for the host architecture beside the build
   architecture's meson, which apt cannot resolve in a cross build root. Built
   emulated in 15 minutes with nocheck.
-- Open: Debian testing's arm64 binaries are the binNMU `1.58.1-1+b1`, which
-  sorts above `1.58.1-1+aurora1` (see Build notes).
+- Version: `1.58.1-1+b1+aurora1` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
 
 ### iwd (iwd-aurora)
 

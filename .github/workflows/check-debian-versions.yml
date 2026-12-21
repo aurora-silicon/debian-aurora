@@ -1,0 +1,25 @@
+name: Debian version check
+on:
+  pull_request:
+  schedule:
+    # Daily check because Debian testing can binNMU a package with +bN even when
+    # nothing changed in this repository.
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: debian-versions-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  check-debian-versions:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Compare recipe versions with Debian testing (arm64)
+        run: python3 scripts/check-debian-versions.py
