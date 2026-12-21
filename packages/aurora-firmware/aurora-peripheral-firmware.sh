@@ -23,6 +23,13 @@ if grep -aq 'apple,j700' "$compatible"; then
   neo=true
   if has_firmware apple/j700-aop-als-cal.bin; then
     "$modprobe_command" aop
+  elif [ "${AURORA_ADMIT_BLUETOOTH:-0}" = 1 ]; then
+    # The boot service runs once all firmware is installed, so the file is not
+    # coming (the installer leaves it out when this Mac's record has a zero
+    # gain). Only the light sensor stays off without it, while the sound card
+    # and the microphones also need aop.
+    echo 'Aurora: ALS calibration missing; the light sensor stays off' >&2
+    "$modprobe_command" aop
   else
     echo 'Aurora: ALS calibration missing; Neo AOP probe deferred' >&2
   fi
