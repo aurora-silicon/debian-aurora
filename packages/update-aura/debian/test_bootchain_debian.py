@@ -196,9 +196,23 @@ class DebianLayout(unittest.TestCase):
         self.apply()
         self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
 
+    def test_a_release_wins_over_its_release_candidates(self):
+        self.install_aurora_dropin()
+        self.kernel('7.3.0-aurora10', 4)
+        self.kernel('7.4.0-rc2-aurora1', 5)
+        candidate = self.kernel('7.4.0-rc10-aurora1', 6).read_bytes()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + candidate))
+        release = self.kernel('7.4.0-aurora1', 7).read_bytes()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + release))
+
     def test_dropin_picks_the_kernel_stage2_picks(self):
         names = ['7.3.8+deb14-asahi', '7.3.0-10-aurora', '7.3.0-aurora2', '7.3.0-aurora10', '7.3.0-aurora11.old']
-        for present, wanted in ((names, '7.3.0-aurora10'), (names[:2], '7.3.0-10-aurora'), (names[:1], None)):
+        candidates = ['7.4.0-rc2-aurora1', '7.4.0-rc10-aurora1']
+        for present, wanted in ((names, '7.3.0-aurora10'), (names[:2], '7.3.0-10-aurora'), (names[:1], None),
+                                (names + candidates, '7.4.0-rc10-aurora1'),
+                                (names + candidates + ['7.4.0-aurora1'], '7.4.0-aurora1')):
             with tempfile.TemporaryDirectory() as directory:
                 for name in present:
                     (Path(directory) / f'vmlinuz-{name}').touch()
@@ -210,12 +224,23 @@ class DebianLayout(unittest.TestCase):
     def test_a_kept_older_dropin_promotes_only_the_older_names(self):
         # dpkg keeps a conffile the admin chose to keep; GRUB then runs the old text.
         shipped = (PACKAGE / '49-aurora-kernel-first.cfg').read_text()
-        old = shipped.replace("-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$'", '-aurora 2>/dev/null')
+        old = shipped.replace(debian._AURORA_LOOP, debian._AURORA_LOOP_OLD)
         self.assertNotEqual(old, shipped)
         self.put('/etc/default/grub.d/49-aurora-kernel-first.cfg', old.encode())
         self.kernel('7.3.8+deb14-asahi', 3, generation=None)
         blob = self.kernel('7.3.0-10-aurora', 5).read_bytes()
         self.kernel('7.3.0-aurora1', 6)
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
+
+    def test_a_kept_first_shared_kernel_dropin_keeps_its_own_order(self):
+        # 20261023-17's text puts a candidate after its release; Stage 2 must follow GRUB.
+        shipped = (PACKAGE / '49-aurora-kernel-first.cfg').read_text()
+        kept = shipped.replace(debian._AURORA_LOOP, debian._AURORA_LOOP_17)
+        self.assertNotEqual(kept, shipped)
+        self.put('/etc/default/grub.d/49-aurora-kernel-first.cfg', kept.encode())
+        self.kernel('7.4.0-aurora1', 5)
+        blob = self.kernel('7.4.0-rc1-aurora1', 6).read_bytes()
         self.apply()
         self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
 
