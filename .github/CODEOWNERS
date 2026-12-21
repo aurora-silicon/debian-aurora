@@ -6,6 +6,7 @@
 /keys/ @aurora-silicon/core @RyanTheTide @DjDeveloperr
 /packages/aurora-archive-keyring/ @aurora-silicon/core @RyanTheTide @DjDeveloperr
 /scripts/archive-keyring @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/check-repository.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
 /scripts/deb_provenance.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
 /scripts/dev-signing-key @aurora-silicon/core @RyanTheTide @DjDeveloperr
 /scripts/edge.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
