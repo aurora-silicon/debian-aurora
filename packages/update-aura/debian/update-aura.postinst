@@ -15,6 +15,11 @@ if [ -f "$old" ] && [ ! -L "$old" ] && grep -q M1N1_UPDATE_DISABLED "$old"; then
     fi
 fi
 # End legacy migration
+# Put the kernel order from /etc/default/grub.d into the boot menu. An image
+# build has no grub.cfg yet and runs update-grub itself.
+if [ -f /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+    update-grub || echo "update-aura: update-grub failed; the boot menu is unchanged" >&2
+fi
 if [ -r /etc/profile.d/aurora-upgrade-offer.sh ]; then
     (AURORA_OFFER_FORCE=1 . /etc/profile.d/aurora-upgrade-offer.sh) || true
 fi
