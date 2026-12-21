@@ -7,8 +7,8 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | --- | --- | --- | --- | --- |
 | aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-17 | built (cross) |
 | speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-25 | source package checked, arm64 pending |
-| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-27 | recipe moved, package build pending |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-26 | source package checked, arm64 pending |
+| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-28 | recipe moved, package build pending |
 | speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
 | speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
@@ -208,7 +208,11 @@ uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
-Revision 25 uses [bc6e92f3](https://github.com/aurora-silicon/speakerguardd/commit/bc6e92f3bdb4859f52f04aeca7896142649c7764).
+Revision 26 uses [76bb599d](https://github.com/aurora-silicon/speakerguardd/commit/76bb599da98d90dbf0dffa29ffe9c37410dbac64).
+The self-check accepts Macs whose speaker graph has no sense node, and the
+upgrade also works on a second try (speakerguardd#463, #461).
+
+Revision 25 used [bc6e92f3](https://github.com/aurora-silicon/speakerguardd/commit/bc6e92f3bdb4859f52f04aeca7896142649c7764).
 When no usable sink is chosen, the session helper makes the voicing sink the
 default (speakerguardd#455). A sink the user chose is left alone. It also
 brings in speakerguardd#447, #448, #449, #450, #456 and #457.
@@ -238,7 +242,7 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-Revision 27 pins the same bc6e92f3 source as the v2 daemon. The package
+Revision 28 pins the same 76bb599d source as the v2 daemon. The package
 installs the unit for the next boot with `dh_installsystemd --no-start`.
 The image builder checks for the link in `multi-user.target.wants`.
 
