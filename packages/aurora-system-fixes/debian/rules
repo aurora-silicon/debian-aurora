@@ -28,6 +28,8 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'ManagerEnvironment=SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=50' 90-aurora-mount-ratelimit.conf
 	grep -Fqx 'SUBSYSTEM=="accel", KERNEL=="accel[0-9]*", GROUP="accel", MODE="0660", TAG+="uaccess"' 70-aurora-accel.rules
 	grep -Fqx 'g accel -' aurora-accel.sysusers
+	grep -qx 'After=time-sync.target' fwupd-refresh-time-sync.conf
+	grep -qx 'Restart=on-failure' fwupd-refresh-time-sync.conf
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -64,6 +66,7 @@ override_dh_auto_install:
 	install -Dm644 99-aurora-mthp-2m.conf $(PKG)/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf
 	install -Dm644 binfmt-eager-mount.conf $(SYSTEMD)/system/systemd-binfmt.service.d/50-aurora-eager-mount.conf
 	install -Dm644 rsyslog-ordering.conf $(SYSTEMD)/system/rsyslog.service.d/50-aurora-ordering.conf
+	install -Dm644 fwupd-refresh-time-sync.conf $(SYSTEMD)/system/fwupd-refresh.service.d/50-aurora-time-sync.conf
 
 # alarm-aurora's package neither starts the unit on installation nor stops it
 # on upgrade; it applies from the next boot.

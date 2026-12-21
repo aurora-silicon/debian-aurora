@@ -19,7 +19,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-2+aurora1 | recipe (synced to Forky 26.134.222-2) |
 | plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
-| power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+aurora2 | recipe (emulated build pending) |
+| power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+b1+aurora1 | recipe (emulated build pending) |
 | upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora2 | rebuilt against 20261221T143900Z (idevice/libplist-2.0-12 enabled) |
 | wlroots0.20 | wlroots | libwlroots-0.20, libwlroots-0.20-dev, libwlroots-0.20-examples | rebuild | 0.20.2-1+aurora1 | built (cross) |
 

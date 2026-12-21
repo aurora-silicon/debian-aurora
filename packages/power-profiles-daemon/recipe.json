@@ -1,10 +1,15 @@
 {
   "source": "power-profiles-daemon",
-  "version": "0.30-2+aurora2",
+  "version": "0.30-2+b1+aurora1",
   "kind": "rebuild",
-  "debian": {"source": "power-profiles-daemon", "version": "0.30-2"},
-  "changes": "Keep Power Saver and Balanced on platform profile class devices without Performance. Restore the platform to Balanced when an independent CPU driver supplies Performance.",
+  "debian": {
+    "source": "power-profiles-daemon",
+    "version": "0.30-2"
+  },
+  "changes": "Bump version to 0.30-2+b1+aurora1 so Aurora's build sorts above Debian testing's 0.30-2+b1 binNMU.\nKeep Power Saver and Balanced on platform profile class devices without Performance. Restore the platform to Balanced when an independent CPU driver supplies Performance.",
   "cross": false,
-  "alarm": ["power-profiles-daemon"],
+  "alarm": [
+    "power-profiles-daemon"
+  ],
   "notes": "Built emulated, not cross: Debian's Build-Depends name python3 and python3-gi without :native, so a cross build root cannot install them next to dh-python. Apply the class interface patch before the two-profile patch. Both add cases to the upstream integration suite."
 }
