@@ -12,7 +12,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-fido | aurora-fido | aurora-fido | upstream | 0.2.0-2 | built |
 | aurora-touchid-rearm | aurora-touchid-rearm | aurora-touchid-rearm | upstream | 1-1 | built |
 | libfprint-aurora | libfprint | libfprint-2-2, libfprint-2-dev, gir1.2-fprint-2.0, libfprint-2-doc, libfprint-2-tests | upstream (Debian's packaging) | 1:1.94.100-1+aurora1 | built |
-| fprintd-aurora | fprintd | fprintd, libpam-fprintd, fprintd-doc | rebuild | 1.94.5-4+aurora2 | patched source tested, arm64 pending |
+| fprintd-aurora | fprintd | fprintd, libpam-fprintd, fprintd-doc | rebuild | 1.94.5-4+b2+aurora1 | patched source tested, arm64 pending |
 | aurora-xart | aurora-xart | aurora-xart (all) | upstream | 0.2.0-1 | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
@@ -199,7 +199,7 @@ The architecture-independent package built with `dpkg-buildpackage -A` on Debian
 - **Version.** Keeps epoch 1 and sorts above Debian's 1:1.94.10-1. It also sorts above a future Debian 1:1.94.100-1.
 - **Tests.** An emulated native build passed alarm's two checks and meson test (131 OK, 0 failed; the lid-switch uinput subtests skip in the build root).
 
-### fprintd (rebuild, 1.94.5-4+aurora2)
+### fprintd (rebuild, 1.94.5-4+b2+aurora1)
 
 Patches 0007 and 0008 carry [the ALARM daemon change and test](https://github.com/aurora-silicon/alarm-aurora/tree/8564282957d12a2b14a437c6e2db2356d5964d0e/packages/fprintd-aurora).
 The daemon reports full storage without deleting prints from another OS.
