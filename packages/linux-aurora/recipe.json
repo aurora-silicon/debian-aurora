@@ -6,7 +6,7 @@
     "pin": "kernel-aurora",
     "payload": true
   },
-  "changes": "Package the kernel that aurora-silicon/linux builds once for every distribution, so uname -r is the same on each of them (7.3.0-aurora1). It has SELinux beside AppArmor, IMA, a TPM driver and sched_ext; security=apparmor on the kernel command line keeps AppArmor active.\nEach kernel build now has its own packages (linux-image-7.3.0-aurora1), so an upgrade keeps the previous kernel until apt autoremove. Use apt upgrade or apt full-upgrade: apt-get upgrade alone holds a new kernel back.",
+  "changes": "Package the kernel that aurora-silicon/linux builds once for every distribution, so uname -r is the same on each of them (<version>-aurora<build>). It has SELinux beside AppArmor, IMA, a TPM driver and sched_ext; security=apparmor on the kernel command line keeps AppArmor active.\nEach kernel build now has its own packages (linux-image-<version>-aurora<build>), so an upgrade keeps the previous kernel until apt autoremove. Use apt upgrade or apt full-upgrade: apt-get upgrade alone holds a new kernel back.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
