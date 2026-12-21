@@ -2,7 +2,7 @@ Source: linux-aurora
 Section: kernel
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13), libelf1t64 <!cross>, libssl3t64 <!cross>
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/linux
 Rules-Requires-Root: no
