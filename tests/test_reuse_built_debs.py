@@ -142,7 +142,7 @@ class ReuseBuiltTests(unittest.TestCase):
         self.assertIn("if: steps.reuse.outputs.hit != 'true'", build)
         attest = level.split('- name: Hash the binary packages for provenance')[1]
         self.assertNotIn('steps.reuse', attest)
-        self.assertEqual(packages.count("reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}"), 4)
+        self.assertEqual(packages.count("reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}"), 5)
         self.assertIn('depends: ${{ steps.plan.outputs.depends }}', packages)
 
 

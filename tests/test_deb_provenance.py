@@ -108,7 +108,7 @@ class NamespaceGateTests(unittest.TestCase):
         self.assertLess(download, verify)
         self.assertLess(verify, build)
         caller = yaml.load((ROOT / '.github/workflows/packages.yml').read_text(), Loader=yaml.BaseLoader)
-        for level in ('level1', 'level2', 'level3'):
+        for level in ('level1', 'level2', 'level3', 'level4'):
             self.assertEqual(caller['jobs'][level]['with']['package-plan'], '${{ toJSON(needs.plan.outputs) }}')
 
     def test_deploy_pages_workflow_call_forwards_signing_secrets(self):
@@ -130,12 +130,12 @@ class NamespaceGateTests(unittest.TestCase):
         level_wf = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
         self.assertIn('rebuild-all', packages['on']['workflow_dispatch']['inputs'])
         self.assertIn('reused', packages['jobs']['plan']['outputs'])
-        for level in ('level0', 'level1', 'level2', 'level3'):
+        for level in ('level0', 'level1', 'level2', 'level3', 'level4'):
             self.assertIn(f"needs.plan.outputs.{level} != '[]'", packages['jobs'][level]['if'])
-        for level in ('level1', 'level2', 'level3'):
+        for level in ('level1', 'level2', 'level3', 'level4'):
             self.assertIn("needs.level0.result == 'skipped'", packages['jobs'][level]['if'])
         sign_if = packages['jobs']['sign']['if']
-        for level in ('level0', 'level1', 'level2', 'level3'):
+        for level in ('level0', 'level1', 'level2', 'level3', 'level4'):
             self.assertIn(f"needs.{level}.result == 'success' || needs.{level}.result == 'skipped'", sign_if)
         sign_steps = packages['jobs']['sign']['steps']
         verify_plan = next(i for i, s in enumerate(sign_steps) if '--verify-plan' in s.get('run', ''))
@@ -156,7 +156,7 @@ class NamespaceGateTests(unittest.TestCase):
 class ArtifactSelectionTests(unittest.TestCase):
     def setUp(self):
         self.plan = {'allow-namespace': 'true', 'level0': json.dumps([planned('aura'), planned('mesa')]),
-                     'level1': json.dumps([planned('linux-aurora')]), 'level2': '[]', 'level3': '[]'}
+                     'level1': json.dumps([planned('linux-aurora')]), 'level2': '[]', 'level3': '[]', 'level4': '[]'}
         self.jobs = [job('aura', 2, 12), job('aura', 1, 11), job('mesa', 1, 13),
                      job('mesa', 2, 15, runner_id=501, runner_name='hosted-1',
                          started_at='2026-12-01T11:00:00Z', completed_at='2026-12-01T11:05:00Z'),
@@ -303,6 +303,7 @@ class ArtifactSelectionTests(unittest.TestCase):
             'level1': json.dumps([planned('linux-aurora')]),
             'level2': '[]',
             'level3': '[]',
+            'level4': '[]',
             'reused': json.dumps([
                 {'level': 0, 'name': 'aura', 'source': 'aura', 'version': '2:1-1', 'binaries': {'aura': 'arm64'}},
                 {'level': 1, 'name': 'mesa', 'source': 'mesa', 'version': '2:1-1', 'binaries': {'mesa': 'arm64'}},
