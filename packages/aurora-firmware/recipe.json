@@ -1,6 +1,6 @@
 {
   "source": "aurora-firmware",
-  "version": "20261018.4",
+  "version": "20261018.5",
   "kind": "native",
   "changes": "Admit the peripherals that need this Mac's own firmware (AOP, MT7932 Wi-Fi and Bluetooth, DockChannel HID) once the initrd has extracted it, depending on update-aura for 99aurora-firmware extraction.",
   "alarm": [
