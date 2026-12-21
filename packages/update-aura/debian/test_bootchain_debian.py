@@ -187,6 +187,38 @@ class DebianLayout(unittest.TestCase):
             self.apply()
         self.unchanged()
 
+    def test_shared_kernel_name_is_promoted_beside_asahi_and_older_aurora_kernels(self):
+        self.install_aurora_dropin()
+        self.kernel('7.3.8+deb14-asahi', 3, generation=None)
+        self.kernel('7.3.0-10-aurora', 5)
+        self.kernel('7.3.0-aurora2', 6)
+        blob = self.kernel('7.3.0-aurora10', 7).read_bytes()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
+
+    def test_dropin_picks_the_kernel_stage2_picks(self):
+        names = ['7.3.8+deb14-asahi', '7.3.0-10-aurora', '7.3.0-aurora2', '7.3.0-aurora10', '7.3.0-aurora11.old']
+        for present, wanted in ((names, '7.3.0-aurora10'), (names[:2], '7.3.0-10-aurora'), (names[:1], None)):
+            with tempfile.TemporaryDirectory() as directory:
+                for name in present:
+                    (Path(directory) / f'vmlinuz-{name}').touch()
+                script = (PACKAGE / '49-aurora-kernel-first.cfg').read_text().replace('/boot/', directory + '/')
+                found = subprocess.run(['sh', '-euc', script + '\nprintf %s "${GRUB_TOP_LEVEL-}"'], check=True,
+                                       capture_output=True, text=True).stdout
+                self.assertEqual(found, f'{directory}/vmlinuz-{wanted}' if wanted else '')
+
+    def test_a_kept_older_dropin_promotes_only_the_older_names(self):
+        # dpkg keeps a conffile the admin chose to keep; GRUB then runs the old text.
+        shipped = (PACKAGE / '49-aurora-kernel-first.cfg').read_text()
+        old = shipped.replace("-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$'", '-aurora 2>/dev/null')
+        self.assertNotEqual(old, shipped)
+        self.put('/etc/default/grub.d/49-aurora-kernel-first.cfg', old.encode())
+        self.kernel('7.3.8+deb14-asahi', 3, generation=None)
+        blob = self.kernel('7.3.0-10-aurora', 5).read_bytes()
+        self.kernel('7.3.0-aurora1', 6)
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
+
     def test_newest_kernel_trees_are_written_with_a_backup_and_no_boot_dtb(self):
         self.kernel('7.3.0-1-aurora')
         blob = self.kernel('7.3.0-2-aurora', 5).read_bytes()
