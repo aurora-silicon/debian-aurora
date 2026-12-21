@@ -4,6 +4,6 @@
   "kind": "upstream",
   "upstream": {"url": "https://github.com/asahi-alarm/asahi-scripts/archive/refs/tags/20261023.tar.gz",
                "sha256": "64c7e8d50f7ad37d58a64d1f1bc7c8848d7507093f40172e6dbce75c72b26ce4"},
-  "changes": "Keep updating Stage 2 when a rescue kernel copy matches no installed kernel. Such a copy is checked by DT ABI generation only, and an older generation is still refused.",
+  "changes": "Keep updating Stage 2 when a rescue kernel copy matches no installed kernel. Such a copy is checked by DT ABI generation only, and an older generation is still refused. That refusal now names a command that removes the copy.",
   "alarm": ["update-aura"]
 }
