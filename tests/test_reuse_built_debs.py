@@ -95,6 +95,14 @@ class ReuseBuiltTests(unittest.TestCase):
         with patch.object(module.served, 'build_inputs_unchanged', return_value=False):
             self.assertFalse(module.same_inputs(COMMIT, names, self.metadata))
 
+    def test_unpublished_packages_also_need_the_current_tooling_and_configuration(self):
+        for name, config in (('demo', ()), ('linux-aurora', module.served.RECIPE_BUILD_PATHS['linux-aurora'])):
+            with self.subTest(name=name), \
+                 patch.object(module.served, 'build_inputs_unchanged', return_value=False) as unchanged:
+                self.assertFalse(module.same_inputs(COMMIT, [name], self.metadata))
+                self.assertEqual(set(unchanged.call_args.args[1]),
+                                 {*module.served.GLOBAL_BUILD_PATHS, *module.served.TOOLING_PATHS, *config})
+
     def test_a_refused_build_falls_back_to_the_next_and_leaves_nothing(self):
         def verify(directory, item, repository, commit, run, attempt):
             if run == 9:

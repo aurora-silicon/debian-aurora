@@ -8,8 +8,9 @@ run fails or is cancelled nothing is published, and every recipe that did
 finish would build again. Its artifact is still there, attested by
 package-level.yml on main. This stages those packages when
 
-- the recipe, its sources.json pin, every recipe it build-depends on and the
-  global build inputs are the same at that run's commit and at HEAD, and
+- the recipe, its sources.json pin, every recipe it build-depends on, the
+  archive snapshot and the build tooling are the same at that run's commit and
+  at HEAD, and
 - the attestation names that run, that commit and main, the packages match the
   attested checksums, and each is one the plan expects at this version.
 
@@ -77,7 +78,12 @@ def build_inputs(name, depends):
 
 
 def same_inputs(commit, names, metadata):
-    return (served.build_inputs_unchanged(commit)
+    # These packages were never published, so unlike a served .deb they must
+    # also come from the current tooling and build configuration.
+    paths = [*served.GLOBAL_BUILD_PATHS, *served.TOOLING_PATHS]
+    for name in names:
+        paths += served.RECIPE_BUILD_PATHS.get(name, ())
+    return (served.build_inputs_unchanged(commit, tuple(paths))
             and all(served.recipe_unchanged(commit, name, metadata[name][1]) for name in names))
 
 
