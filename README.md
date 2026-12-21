@@ -22,10 +22,6 @@ sudo apt full-upgrade
 
 Kernel, Aura and U-Boot updates rebuild Stage 2 on the EFI system partition by themselves (`update-aura`); there is nothing to run by hand.
 
-### Known issues
-
-- **GNOME Settings > About shows "Disk Capacity: Unknown".** This is cosmetic: the disk itself is fine, only the size reported to the desktop is missing. Debian-only; the other distributions show the size. Images built from the current base snapshot carry a udisks2 that cannot size the Mac's internal SSD. The fix, udisks2 `2.11.2-1+aurora2`, is in [debian-aurora#259](https://github.com/aurora-silicon/debian-aurora/pull/259) and reaches installed systems through a normal update once it is published. Debian testing's own udisks2 2.12 sizes the drive the same way, so updating your packages and restarting may already clear it.
-
 ## Layout
 
 | Path | What |
