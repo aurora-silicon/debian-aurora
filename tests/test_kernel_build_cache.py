@@ -40,6 +40,10 @@ class KernelBuildCacheTests(unittest.TestCase):
         build = next(s for s in steps if s.get('name') == 'Build natively in a Debian testing container')
         self.assertIn('AURORA_BUILD_JOBS="$(nproc)"', build['run'])
 
+    def test_the_kernel_package_has_no_debconf_script(self):
+        rules = (ROOT / 'packages/linux-aurora/debian/rules').read_text()
+        self.assertIn('\noverride_dh_installdebconf:\n\n', rules)
+
     def test_the_shared_kernel_is_verified_before_it_is_packaged(self):
         workflow = yaml.safe_load((ROOT / '.github/workflows/package-level.yml').read_text())
         steps = workflow['jobs']['build']['steps']

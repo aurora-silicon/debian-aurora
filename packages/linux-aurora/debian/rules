@@ -59,6 +59,10 @@ endif
 	  $(USERPAGES)/usr/share/doc/aurora-userpages/README.rst
 	install -Dm644 debian/50-aurora-user4k.cfg $(USERPAGES)/etc/default/grub.d/50-aurora-user4k.cfg
 
+# debconf is not used here. dh would take debian/config, the kernel configuration
+# of the older packages, for a debconf script, and purging the kernel would fail.
+override_dh_installdebconf:
+
 # The modules are signed: stripping them would break the signatures. The
 # headers' host tools are stripped in the shared build.
 override_dh_strip:
