@@ -6,7 +6,7 @@
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Pin aurora-silicon/linux c05d7b655ab9: The last tested 7.3 main (a8f87bd4b157) with SME hidden by default again. Electron apps older than version 45 crash at start on M4 and newer Macs when SME is shown.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
+  "changes": "Pin aurora-silicon/linux 9a11280f695c: The last tested 7.3 main (a8f87bd4b157) with SME hidden by default again. Electron apps older than version 45 crash at start on M4 and newer Macs when SME is shown. External monitors on the MacBook Neo work with the default graphics driver.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
