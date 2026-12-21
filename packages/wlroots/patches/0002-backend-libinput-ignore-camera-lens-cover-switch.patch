@@ -1,0 +1,52 @@
+From cade5237a429c224cabb006c729704818acd8376 Mon Sep 17 00:00:00 2001
+From: DjDeveloperr <hey@djdev.me>
+Date: Sun, 20 Dec 2026 21:10:24 -0500
+Subject: [PATCH] backend/libinput: ignore LIBINPUT_SWITCH_CAMERA_LENS_COVER on
+ libinput >= 1.33
+
+libinput 1.33 added LIBINPUT_SWITCH_CAMERA_LENS_COVER to enum
+libinput_switch. wlroots 0.20.2 builds with -Werror=switch and does not
+handle that enumerator in switch_type_from_libinput(), breaking builds
+against libinput 1.33.1.
+
+Handle LIBINPUT_SWITCH_CAMERA_LENS_COVER when building against libinput
+>= 1.33.0 by returning false (ignoring the event, matching upstream
+commit c1452d881147's pattern for libinput 1.31) without extending the
+public enum wlr_switch_type ABI in wlroots 0.20.
+
+Signed-off-by: DjDeveloperr <hey@djdev.me>
+---
+ backend/libinput/meson.build | 4 ++++
+ backend/libinput/switch.c    | 4 ++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/backend/libinput/meson.build b/backend/libinput/meson.build
+index 091b0e0..569ec4c 100644
+--- a/backend/libinput/meson.build
++++ b/backend/libinput/meson.build
+@@ -33,3 +33,7 @@ internal_config.set10(
+ 	'HAVE_LIBINPUT_SWITCH_KEYPAD_SLIDE',
+ 	libinput.version().version_compare('>=1.30.901')
+ )
++internal_config.set10(
++	'HAVE_LIBINPUT_SWITCH_CAMERA_LENS_COVER',
++	libinput.version().version_compare('>=1.33.0')
++)
+diff --git a/backend/libinput/switch.c b/backend/libinput/switch.c
+index 2055d88..1514ef2 100644
+--- a/backend/libinput/switch.c
++++ b/backend/libinput/switch.c
+@@ -36,6 +36,10 @@ static bool switch_type_from_libinput(enum libinput_switch type, enum wlr_switch
+ 	case LIBINPUT_SWITCH_KEYPAD_SLIDE:
+ 		*out = WLR_SWITCH_TYPE_KEYPAD_SLIDE;
+ 		return true;
++#endif
++#if HAVE_LIBINPUT_SWITCH_CAMERA_LENS_COVER
++	case LIBINPUT_SWITCH_CAMERA_LENS_COVER:
++		return false;
+ #endif
+ 	}
+ 	return false;
+-- 
+2.56.0
+

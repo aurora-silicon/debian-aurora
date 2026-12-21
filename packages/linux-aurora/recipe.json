@@ -1,12 +1,12 @@
 {
   "source": "linux-aurora",
-  "version": "7.3.0-25",
+  "version": "7.3.0-26",
   "kind": "upstream",
   "upstream": {
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Pin aurora-silicon/linux main 9e644d8c8d06: MacBook Neo (J700) external 4K60 DP PIODMA + legacy-DTB fallback (linux#7060), Classic agx_stats frequency telemetry (linux#7064), M4 Max render park (linux#6797), and ANS/dm-inlinecrypt updates (linux#7066-#7069).\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
+  "changes": "Pin aurora-silicon/linux main 5d87fa79150a: M1/M2 GPU stall under sustained compute (linux#7126), brcmfmac flowring use-after-free (linux#7109), stale GPU page lists after reclaim (linux#7105), drm_aurora queue slot race (linux#7160), and linux#7163, linux#7164.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",

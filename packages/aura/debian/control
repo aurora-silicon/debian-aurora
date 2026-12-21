@@ -10,7 +10,8 @@ Rules-Requires-Root: no
 
 Package: aura
 Architecture: arm64
-Depends: update-aura (>= 20261023-5), aurora-stage2-ctxr-slot, aurora-stage2-trial, uboot-aurora,
+Depends: update-aura (>= 20261023-5), aurora-stage2-ctxr-slot, aurora-stage2-trial,
+ uboot-aurora (>= 2026.07.aurora16-1),
  ${aura:CtxrKernel}, ${misc:Depends}
 Provides: m1n1 (= 1.6.1.aurora20)
 Conflicts: m1n1

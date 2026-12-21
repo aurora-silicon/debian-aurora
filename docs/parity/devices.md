@@ -15,10 +15,10 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | fprintd-aurora | fprintd | fprintd, libpam-fprintd, fprintd-doc | rebuild | 1.94.5-4+aurora2 | patched source tested, arm64 pending |
 | aurora-xart | aurora-xart | aurora-xart (all) | upstream | 0.2.0-1 | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
-| aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-4 | built on amd64 |
-| aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-1 | built |
-| aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise | upstream | 0.1.0-1 | built |
-| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.32.0-1+aurora1 | built (cross) |
+| aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
+| aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
+| aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | both arm64 packages built and checked |
+| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora1 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-11 | source and staged install checked |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
@@ -235,35 +235,39 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
   - aurora-panel-nits.service is static and is try-restarted on upgrade. pacman never restarts it; this is a minor deviation.
 - **Tests.** cargo test runs only in native builds.
 
-### aurora-diag (upstream, 0.6.0-4, all)
+### aurora-diag (upstream, 0.6.0-5, all)
 
 - Depends: python3.
-- alarm's optdepends become Suggests: python3-textual, alsa-utils, vulkan-tools, mesa-utils, iw, smartmontools, bluez and libglib2.0-bin.
-- Built the architecture-independent package with `dpkg-buildpackage -A` on
-  amd64. The package includes the GPU suite for `drm_aurora`, `agx_stats`
-  and `aurora-gpu-ready`. The upstream host suite ran 427 tests with two
-  skips. Device checks on a Mac remain pending.
+- alarm's optdepends become Suggests: python3-textual, alsa-utils, vulkan-tools, wayland-utils, mesa-utils, iw, smartmontools, bluez and libglib2.0-bin.
+- At `7b8c1ab2`, the host suite ran 443 tests with two skips. The amd64
+  build of the architecture-independent package ran the same suite with
+  seven skips. The optional
+  Wayland utility reports color management support for the HDR section.
 
-### aurora-kbd-light (upstream, 0.1.0-1)
+### aurora-kbd-light (upstream, 0.1.0-6)
+
+- The arm64 cross build compiled and ran the display-light checks with the target compiler. A clean installation and upgrades from the signed Testing package `0.1.0-5` passed in a container.
+- Debian uses upstream's `install-core` target. It retains the unlock helper and omits the mkinitcpio hook and configuration. On upgrade, dpkg saves an edited `/etc/mkinitcpio.conf.d/95-aurora-kbd-light.conf` as `.dpkg-bak` and removes an unmodified copy.
+- At `919b003d`, eight synthetic input cases passed on two Arm Macs. They covered key presses and releases, touch, mouse buttons, pointer movement, sync events and the lid switch.
 
 - alarm's udev rule is installed as /usr/lib/udev/rules.d/90-aurora-kbd-light.rules.
 - The service is enabled, not started at installation, and try-restarted on upgrade, as alarm's .install does.
 
-### aurora-camera-denoise (upstream, 0.1.0-1)
+### aurora-camera-denoise (upstream, 0.1.0-10)
 
-- **Build.** Configured as alarm configures it: daemon enabled, GPU backend disabled.
-- **Units.** The user unit is enabled globally by dh_installsystemduser and not started.
-- **Deviations:**
-  - The backends directory is /usr/lib/aarch64-linux-gnu/aurora-camera-denoise (Debian's libdir, built into the daemon). alarm uses /usr/lib/aurora-camera-denoise.
-  - README.md and docs/ are installed.
-- **Open question.** The upstream Neural Engine programs (`/usr/share/aurora-camera-denoise/ane/h16g-960x540/*.bin`, `model.hwx`) are shipped, as alarm ships them. Someone should confirm they are Aurora-built and contain nothing Apple-derived.
+- The Debian and Arch recipes enable the daemon and framing plugin and disable the GPU backend. The optional framing package contains the plugin and YuNet model.
+- At `3e8792dd`, the host Meson suite passed 18 tests without framing and 17 with OpenCV 4.13 on Fedora 45. The staged install included both WirePlumber scripts and the model. The Debian arm64 build under emulation passed all 17 tests with OpenCV 4.10. The built packages matched the source copies of both WirePlumber scripts and the YuNet model. Live camera quality remains untested.
+- The user unit is enabled globally by dh_installsystemduser. Installation leaves it stopped.
+- Backends use Debian's multiarch directory `/usr/lib/aarch64-linux-gnu/aurora-camera-denoise`. Arch uses `/usr/lib/aurora-camera-denoise`. Debian also installs README.md and docs/.
+- [Upstream documents the ANE model source](https://github.com/aurora-silicon/camera-denoise/blob/3e8792dd1c8042f0e2c314a45330b892f3b6f052/docs/ane-backend.md). The project trained the weights on its own clips and uses `tools/ane/build-model.py` and vane to compile the programs.
 
-### libinput (rebuild, 1.32.0-1+aurora1)
+### libinput (rebuild, 1.33.1-1+aurora1)
 
-Use the Debian source snapshot with 1.32.0 so the seven numbered patches
-from alarm-aurora apply unchanged. The image and build root keep the
-normal testing snapshot. The series covers typing, palm rejection, resting
-contacts and gesture recognition when a finger is replaced.
+Take libinput 1.33.1-1 from the December 20, 2026 Debian unstable
+source snapshot. The image and build root stay on testing. The seven
+patches from alarm-aurora apply unchanged and cover typing, palm
+rejection, resting contacts and gesture recognition when a finger
+is replaced.
 
 ### aurora-neo-platform-config (upstream, 0.1.0-4, all)
 

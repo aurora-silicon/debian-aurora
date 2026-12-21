@@ -1,11 +1,11 @@
 {
   "kernel-aurora": {
     "repository": "https://github.com/aurora-silicon/linux",
-    "commit": "9e644d8c8d067413fb42a91ca4613e436794a53e",
+    "commit": "5d87fa79150ac61d161df0f5e2408d04d9a296c8",
     "version": "7.3.0",
-    "source_url": "https://codeload.github.com/aurora-silicon/linux/tar.gz/9e644d8c8d067413fb42a91ca4613e436794a53e",
-    "archive_root": "linux-9e644d8c8d067413fb42a91ca4613e436794a53e",
-    "sha256": "0dce11e590f763f912c374e98b0d901f2bba870bb45738ee108fbd184ce828b2",
+    "source_url": "https://codeload.github.com/aurora-silicon/linux/tar.gz/5d87fa79150ac61d161df0f5e2408d04d9a296c8",
+    "archive_root": "linux-5d87fa79150ac61d161df0f5e2408d04d9a296c8",
+    "sha256": "a667e46b2acb0f55e4c8484329d8f2773e5e3716bc3f0cdea3d3884f42ffd2b6",
     "extra_sources": {
       "apfs": {
         "repository": "https://github.com/aurora-silicon/apfs",
@@ -113,19 +113,19 @@
   },
   "aurora-camera-denoise": {
     "repository": "https://github.com/aurora-silicon/camera-denoise",
-    "commit": "d531eb1cf9d00002bfe57154368dd8f61e719bdd",
+    "commit": "3e8792dd1c8042f0e2c314a45330b892f3b6f052",
     "version": "0.1.0",
-    "source_url": "https://codeload.github.com/aurora-silicon/camera-denoise/tar.gz/d531eb1cf9d00002bfe57154368dd8f61e719bdd",
-    "archive_root": "camera-denoise-d531eb1cf9d00002bfe57154368dd8f61e719bdd",
-    "sha256": "b9ddb35d2620641ec15fe1cbadb2e92c268ed35fc2468059b965ccc155658eb4"
+    "source_url": "https://codeload.github.com/aurora-silicon/camera-denoise/tar.gz/3e8792dd1c8042f0e2c314a45330b892f3b6f052",
+    "archive_root": "camera-denoise-3e8792dd1c8042f0e2c314a45330b892f3b6f052",
+    "sha256": "2d9ccc32c0e0407462bb962914ccd2b29983596ba87ce9ffdcd40cfa42bfb9e6"
   },
   "aurora-kbd-light": {
     "repository": "https://github.com/aurora-silicon/kbd-light",
-    "commit": "7e61ca4a472458c62ce28c306b73ae7058df4d2b",
+    "commit": "919b003d1c7856a61cc6fa13328b236759f92013",
     "version": "0.1.0",
-    "source_url": "https://codeload.github.com/aurora-silicon/kbd-light/tar.gz/7e61ca4a472458c62ce28c306b73ae7058df4d2b",
-    "archive_root": "kbd-light-7e61ca4a472458c62ce28c306b73ae7058df4d2b",
-    "sha256": "56e9ac1af2269e638bcae8e791b03581e6bc46559e7f132dffa28f151e6aa099"
+    "source_url": "https://codeload.github.com/aurora-silicon/kbd-light/tar.gz/919b003d1c7856a61cc6fa13328b236759f92013",
+    "archive_root": "kbd-light-919b003d1c7856a61cc6fa13328b236759f92013",
+    "sha256": "ab3d746f1f34b737d7cda59347f2a139625ad29ff6ef39bf71ffbaecb66c1aea"
   },
   "aurora-xart": {
     "repository": "https://github.com/aurora-silicon/aurora-xart",
@@ -185,11 +185,11 @@
   },
   "aurora-cec": {
     "repository": "https://github.com/aurora-silicon/aurora-platform",
-    "commit": "661f308941e2331d4dc404cbcc8896e8e7a638fe",
+    "commit": "3ef4cd0df1703c17966f24f92a19431f85c492e9",
     "version": "0.1.13",
-    "source_url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/661f308941e2331d4dc404cbcc8896e8e7a638fe",
-    "archive_root": "aurora-platform-661f308941e2331d4dc404cbcc8896e8e7a638fe",
-    "sha256": "947743a8c0a004c96a9bbcb656adac29bb4e5b8dee5c418b771f99a7b3591dd6"
+    "source_url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/3ef4cd0df1703c17966f24f92a19431f85c492e9",
+    "archive_root": "aurora-platform-3ef4cd0df1703c17966f24f92a19431f85c492e9",
+    "sha256": "e2bbbcc308991b922ee8e2f022c1be03e7b745a1a2557156cbcdedeab3c7bbff"
   },
   "libva-v4l2-request-avd": {
     "repository": "https://github.com/aurora-silicon/libva-v4l2_request",
@@ -428,11 +428,11 @@
   },
   "aurora-diag": {
     "repository": "https://github.com/aurora-silicon/aurora-diag",
-    "commit": "7dee4265eca18850583681e0d9275438c3ad00ef",
+    "commit": "7b8c1ab2b3f2a337eab2bf89577add12a42b8c2d",
     "version": "0.6.0",
-    "source_url": "https://codeload.github.com/aurora-silicon/aurora-diag/tar.gz/7dee4265eca18850583681e0d9275438c3ad00ef",
-    "archive_root": "aurora-diag-7dee4265eca18850583681e0d9275438c3ad00ef",
-    "sha256": "ac5dc0ec01455c13ca4df0837a20390f2c7c2fe1971e9e1232fcd163c980f8ba"
+    "source_url": "https://codeload.github.com/aurora-silicon/aurora-diag/tar.gz/7b8c1ab2b3f2a337eab2bf89577add12a42b8c2d",
+    "archive_root": "aurora-diag-7b8c1ab2b3f2a337eab2bf89577add12a42b8c2d",
+    "sha256": "a2f6b7e91e0cf503f9f96af9d4a955634441ab186c97f7c5860bd03531699e3b"
   },
   "aurora-wifi-firmware": {
     "repository": "https://github.com/aurora-silicon/aurora-installer",

@@ -89,8 +89,12 @@ def build_candidate_packages(kernel_version: str, kernel_control_text: str, aura
 
     uboot_control = (ROOT / 'packages/uboot-aurora/debian/control').read_text()
     uboot = next(s for s in parse_control_stanzas(uboot_control) if s.get('Package') == 'uboot-aurora')
+    # Only aura's U-Boot relation: the simulation has no update-aura.
+    aura_control = (ROOT / 'packages/aura/debian/control').read_text()
+    aura = next(s for s in parse_control_stanzas(aura_control) if s.get('Package') == 'aura')
+    aura_uboot = [d.strip() for d in aura['Depends'].split(',') if d.split()[:1] == ['uboot-aurora']]
     for pkg, ver, control in (
-        ('aura', aura_version, {}),
+        ('aura', aura_version, {'Depends': ', '.join(aura_uboot)}),
         ('uboot-aurora', uboot_version, uboot),
     ):
         stanzas.append(format_stanza({
@@ -234,6 +238,17 @@ class KernelAptUpgradeTests(unittest.TestCase):
         upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
         self.assertIn('uboot-aurora', kept_back, out)
         self.assertNotIn('uboot-aurora', upgraded, out)
+        self.assertEqual(removed, [], out)
+
+    def test_upgrade_holds_aura_until_its_uboot_is_available(self):
+        # 2026.07.aurora16-1 is the first e03891d1 build; aurora15-2 (2b7cca5b) is older.
+        status = build_installed_status(include_headers=False)
+        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version,
+                                            '2026.07.aurora15-2')
+        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
+        self.assertIn('aura', kept_back, out)
+        self.assertNotIn('aura', upgraded, out)
+        self.assertEqual(upgraded.get('uboot-aurora'), '2026.07.aurora15-2', out)
         self.assertEqual(removed, [], out)
 
     def test_rules_abinum_matches_control_and_baseline(self):

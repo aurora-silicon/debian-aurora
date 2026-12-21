@@ -1,11 +1,11 @@
 {
   "source": "aurora-cec",
-  "version": "0.1.13-4",
+  "version": "0.1.13-5",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-cec"
   },
-  "changes": "Refresh the shared aurora-platform source to 661f308941e2. The HDMI-CEC files are unchanged.",
+  "changes": "Refresh the shared aurora-platform source to 3ef4cd0df170. The HDMI-CEC files are unchanged.",
   "alarm": [
     "aurora-cec"
   ]
