@@ -10,7 +10,7 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-28 | recipe moved, package build pending |
 | (asahi-alarm's speakersafetyd) | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora2 | for the user opt-out only |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
-| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+aurora2 | source patches and GStreamer format tests checked, package build pending |
+| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+aurora3 | rebuilt against 20261221T143900Z (libcamera0.8) |
 | lsp-plugins-lv2 | lsp-plugins → lsp-plugins-lv2, … | rebuild of 1.2.37-1 | 1.2.37-1+aurora1 | built (cross) |
 | bankstown | bankstown-lv2 | debian | 1.1.0-3+b10 | debian |
 | triforce-lv2 | triforce-lv2 | debian | 0.4.0-1 | debian |

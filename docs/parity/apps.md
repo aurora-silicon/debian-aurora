@@ -62,23 +62,10 @@ to save emulation time; the native CI build runs the test suites.
 
 ### udisks2
 
-- Binaries: udisks2, udisks2-btrfs, udisks2-lvm2, udisks2-doc, libudisks2-0,
-  libudisks2-dev, gir1.2-udisks-2.0.
-- Patch: `0001-size-nvme-drives-from-their-namespaces.patch`, unchanged
-  (alarm-aurora's 2.11.x build, fedora-aurora's f44 spec and nixos-aurora's
-  overlay carry the same file).
-- `2.11.2-1+aurora2` restores the rebuild that `2.11.2-1+aurora1` was dropped
-  for. Forky's `udisks2 2.12.0-1` has the fix upstream (`f032f09cc760`), but it
-  needs `libblockdev >= 3.6` and images install from `images/base.json`'s
-  `20261120T000000Z` snapshot, which has `udisks2 2.11.2-1` and
-  `libblockdev 3.5.0-2`. Without the rebuild a fresh image's Apple SSD drive
-  reports `Drive.Size` 0 and GNOME Settings > About shows "Disk Capacity:
-  Unknown" (J616s, Debian KDE respin 3, 2026-12-20).
-- Drop the rebuild again when `images/base.json` moves to a snapshot with
-  `udisks2 >= 2.12.0`. Until then the Aurora pin (995) keeps installed systems
-  on this build instead of live Forky's 2.12.0-1; both size the drive the same
-  way (sum of the controller's namespaces), and a system already on 2.12.0-1
-  is not downgraded.
+- Dropped: Debian testing snapshot `20261221T143900Z` carries `udisks2 2.12.1-1`
+  and `libblockdev3 3.6.0-2`, which already include upstream commit
+  `f032f09cc760` (sizing NVMe drives from their namespaces). The earlier
+  `2.11.2-1+aurora2` rebuild is no longer needed.
 
 ### docker.io (docker)
 
