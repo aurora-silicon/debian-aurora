@@ -143,20 +143,10 @@ jobs:
           set -euo pipefail
           cat > "$RUNNER_TEMP/levels.py" <<'PY'
           from concurrent.futures import ThreadPoolExecutor
-          import json, os, re, subprocess, sys
+          import json, os, re, sys
           from pathlib import Path
 
-          from recipe import dsc_binary_architectures
-
-          def fields(path):
-              values, key = {}, None
-              for line in path.read_text().splitlines():
-                  if line[:1] in (' ', '\t') and key:
-                      values[key] += '\n' + line.strip()
-                  elif ':' in line:
-                      key, _, value = line.partition(':')
-                      values[key] = value.strip()
-              return values
+          from recipe import dsc_binary_architectures, metadata
 
           def names(relation):
               found = set()
@@ -166,19 +156,16 @@ jobs:
                       found.add(alternative.split(':')[0])
               return found
 
-          def prepare_one(name):
-              # recipe.py prints the .dsc last; patch output may come before it.
-              output = subprocess.run([sys.executable, 'scripts/recipe.py', 'prepare', name, f'out/work/{name}'],
-                                      stdout=subprocess.PIPE, text=True, check=True).stdout
-              return name, Path(output.splitlines()[-1])
+          def inspect_one(name):
+              return name, metadata(name, Path(f'out/work/{name}'))
 
           recipes = sorted(path.parent.name for path in Path('packages').glob('*/recipe.json'))
           workers = max(1, min(8, os.cpu_count() or 4, len(recipes)))
           with ThreadPoolExecutor(max_workers=workers) as pool:
-              prepared = dict(pool.map(prepare_one, recipes))
+              inspected = dict(pool.map(inspect_one, recipes))
           built, needs, identities = {}, {}, {}
           for name in recipes:
-              source = fields(prepared[name])
+              source = inspected[name]
               for binary in source['Binary'].split(','):
                   binary = binary.strip()
                   if binary in built:
