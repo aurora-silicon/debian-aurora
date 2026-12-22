@@ -182,6 +182,28 @@ class UpgradeOfferTests(unittest.TestCase):
                 "update-aura",
             ])
 
+    def test_kernel_hook_keeps_standard_output_free_for_debconf(self):
+        # dpkg --purge of a kernel with debconf runs the hook with debconf on
+        # standard output: any line there is read as a command.
+        hook_src = (REPO_ROOT / "packages/update-aura/debian/zz-aurora-update-aura").read_text()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "bin").mkdir()
+            (root / "postrm.d").mkdir()
+            (root / "bin/uname").write_text("#!/bin/sh\necho aarch64\n")
+            hook = root / "postrm.d/zz-aurora-update-aura"
+            hook.write_text(hook_src.replace("/usr/bin/update-aura", str(root / "bin/update-aura")))
+            env = dict(os.environ, PATH=f'{root / "bin"}:{os.environ["PATH"]}',
+                       DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.3.0-17-aurora", DPKG_MAINTSCRIPT_NAME="postrm")
+            for rc in (0, 1):
+                (root / "bin/update-aura").write_text(f'#!/bin/sh\necho "Stage 2 verified"\nexit {rc}\n')
+                for p in (root / "bin/uname", root / "bin/update-aura", hook):
+                    p.chmod(0o755)
+                res = subprocess.run([str(hook)], env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout, "")
+                self.assertIn("Stage 2 verified", res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

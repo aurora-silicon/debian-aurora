@@ -9,6 +9,8 @@ version=$1
 image=${2:-/boot/vmlinuz-$version}
 [ -f /etc/aurora/secboot.conf ] && [ -n "$version" ] || exit 0
 case $0 in
-    */postrm.d/*) exec /usr/bin/aurora-secboot hook remove "$version" ;;
+    # A kernel package with debconf purges with debconf on standard output,
+    # which takes each line for a command, and the purge fails.
+    */postrm.d/*) exec /usr/bin/aurora-secboot hook remove "$version" >&2 ;;
 esac
 exec /usr/bin/aurora-secboot hook add "$version" --image "$image" --initrd "/boot/initrd.img-$version"
