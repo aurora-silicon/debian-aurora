@@ -79,6 +79,17 @@ if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 202610
     fi
 fi
 
+# Images built before 20261018.17 left AppArmor off in the same way, and a stock
+# Debian install has it on. It is only enabled here, not started: profiles
+# apply to programs started after they are loaded, so the next start is what
+# puts them on everything.
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 20261018.17 \
+    && [ -f "${DPKG_ROOT:-}/etc/systemd/system/ssh.service.d/10-aurora-host-keys.conf" ]; then
+    for unit in $(aurora_off_by_image apparmor.service); do
+        aurora_systemctl --quiet --preset-mode=enable-only preset "$unit" || true
+    done
+fi
+
 #DEBHELPER#
 
 exit 0

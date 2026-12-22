@@ -22,6 +22,8 @@ with Debian's file names:
              and Plasma's automatic date and time work
   standard   Debian's standard system is installed (man pages, bash
              completion, wget, reportbug)
+  apparmor   AppArmor is installed and its profiles are loaded at boot, as on
+             a stock Debian install
   lid        logind still suspends on lid close; sleep is not masked
   touchid    sudo (sudo and sudo-i), polkit and the lock screen offer a
              fingerprint, and sudo and polkit still reach the password; the
@@ -291,6 +293,13 @@ def check_standard(root):
             installed.add(fields.get('Package'))
     missing = [name for name in STANDARD_PACKAGES if name not in installed]
     return f"Debian's standard system is incomplete: no {', '.join(missing)}" if missing else None
+
+
+def check_apparmor(root):
+    if not root.path('/usr/lib/systemd/system/apparmor.service').is_file():
+        return 'AppArmor is not installed'
+    wants = root.path('/etc/systemd/system/sysinit.target.wants') / 'apparmor.service'
+    return None if wants.is_symlink() or wants.exists() else 'apparmor.service is installed but not enabled'
 
 
 # Units Debian's packages enable on a desktop. The image build turns them off
@@ -878,6 +887,7 @@ def main():
         checks.append(('time', check_time(root)))
         checks.append(('printing', check_printing(root, args.profile)))
         checks.append(('standard', check_standard(root)))
+        checks.append(('apparmor', check_apparmor(root)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))

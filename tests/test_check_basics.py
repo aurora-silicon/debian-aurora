@@ -139,6 +139,8 @@ class CheckBasicsTests(unittest.TestCase):
         write(u / 'lib/systemd/system/systemd-timesyncd.service', '[Service]\nExecStart=/usr/lib/systemd/systemd-timesyncd\n')
         link(e / 'systemd/system/sysinit.target.wants/systemd-timesyncd.service',
              '/usr/lib/systemd/system/systemd-timesyncd.service')
+        write(u / 'lib/systemd/system/apparmor.service', '[Service]\nExecStart=/lib/apparmor/apparmor.systemd reload\n')
+        link(e / 'systemd/system/sysinit.target.wants/apparmor.service', '/usr/lib/systemd/system/apparmor.service')
         write(root / 'var/lib/dpkg/status', '\n\n'.join(
             f'Package: {name}\nStatus: install ok installed\nVersion: 1' for name in
             ('bash-completion', 'man-db', 'manpages', 'reportbug', 'wget')) + '\n')
@@ -491,6 +493,16 @@ class CheckBasicsTests(unittest.TestCase):
             with self.subTest(profile=profile):
                 self.assert_fails(profile, without_manpages, 'no manpages')
                 self.fresh()
+
+    def test_image_without_apparmor_fails(self):
+        for profile in ('gnome', 'kde', 'minimal'):
+            with self.subTest(profile=profile):
+                self.assert_fails(profile, lambda root: (
+                    root / 'etc/systemd/system/sysinit.target.wants/apparmor.service').unlink(),
+                    'apparmor.service is installed but not enabled')
+                self.fresh()
+        self.assert_fails('minimal', lambda root: (
+            root / 'usr/lib/systemd/system/apparmor.service').unlink(), 'AppArmor is not installed')
 
     def test_chrony_instead_of_timesyncd_passes(self):
         def mutate(root):

@@ -42,6 +42,9 @@ enable cups-browsed.service
 enable avahi-daemon.socket
 enable avahi-daemon.service
 
+# AppArmor's profiles, as on a stock Debian install.
+enable apparmor.service
+
 # Debian's maintenance jobs.
 enable apt-daily.timer
 enable apt-daily-upgrade.timer

@@ -13,6 +13,7 @@ Depends: dracut, zstd, grub-efi-arm64-bin, grub2-common, update-aura, aura (>= 1
  linux-image-aurora (>= 7.3.0-1), uboot-aurora, aurora-firmware, aurora-firstboot, aurora-power-budget,
  aurora-cec, aurora-neo-platform-config, aurora-m5-platform-config,
  aurora-archive-keyring, systemd-timesyncd | time-daemon, ${misc:Depends}
+Recommends: apparmor
 Description: Aurora boot integration for Apple Silicon Macs (Debian)
  The initrd Aurora boots with (Apple hardware modules and the Mac's vendor
  firmware, the USB4 router, the display chain and early KMS, encrypted root

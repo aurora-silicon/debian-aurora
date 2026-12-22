@@ -158,6 +158,8 @@ packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot
   aurora-system-fixes aurora-logos aurora-audio alsa-utils alsa-ucm-conf-aurora aurora-bless
   aurora-nvram aurora-btsync aurora-wifisync aurora-panel-nits aurora-camera-denoise aurora-kbd-light aurora-wifi-firmware lzfse
   aurora-fido aurora-sep-sk tiny-dfr pipewire-pulse pipewire-alsa openssh-server openssh-client)
+# Debian's kernel packages recommend AppArmor, so every stock install has it.
+packages+=(apparmor)
 # alarm-aurora's linux-firmware includes the Realtek, MediaTek and Atheros
 # firmware that USB network adapters (r8152, mt76, ath9k_htc) load; Debian's
 # firmware-linux leaves them out.
