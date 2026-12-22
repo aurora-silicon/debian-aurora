@@ -202,6 +202,32 @@ def check_wallpaper(root, profile):
     return None
 
 
+def check_dock(root):
+    """GNOME silently leaves out dock entries whose desktop file is missing."""
+    schemas = root.path('/usr/share/glib-2.0/schemas')
+    docks = {}
+    schema = schemas / 'org.gnome.shell.gschema.xml'
+    if schema.is_file():
+        found = re.search(r'<key name="favorite-apps"[^>]*>.*?<default>(.*?)</default>', schema.read_text(), re.S)
+        if found:
+            docks['org.gnome.shell'] = found[1]
+    for override in sorted(schemas.glob('*.gschema.override')):
+        section = ''
+        for line in override.read_text(errors='replace').splitlines():
+            line = line.strip()
+            if line.startswith('['):
+                section = line.strip('[]').strip()
+            elif section.split(':')[0] == 'org.gnome.shell' and re.match(r'favorite-apps\s*=', line):
+                docks[section] = line
+    if not docks:
+        return 'GNOME Shell has no default dock'
+    for section, dock in docks.items():
+        browsers = [name for name in re.findall(r"'([^']*)'", dock) if 'firefox' in name]
+        if not any(root.path(f'/usr/share/applications/{name}').is_file() for name in browsers):
+            return f'Firefox is missing from the default dock ({section}): {browsers or "not listed"}'
+    return None
+
+
 def check_network(root, profile):
     unit = root.path('/etc/systemd/system/multi-user.target.wants') / 'NetworkManager.service'
     if not (unit.is_symlink() or unit.exists()):
@@ -777,6 +803,8 @@ def main():
             checks.append(('terminal', check_terminal(root, args.profile)))
             checks.append(('wallpaper', check_wallpaper(root, args.profile)))
             checks.append(('logos', check_logos(root)))
+        if args.profile == 'gnome':
+            checks.append(('dock', check_dock(root)))
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
