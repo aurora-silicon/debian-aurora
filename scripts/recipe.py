@@ -11,6 +11,7 @@ import argparse
 import datetime
 import email.utils
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -106,6 +107,11 @@ def sha256(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+@functools.lru_cache(maxsize=None)
+def _arch_matches(target, pattern):
+    return subprocess.run(['dpkg-architecture', f'-a{target}', f'-i{pattern}'], check=False).returncode == 0
+
+
 def dsc_binary_architectures(package_list, target='arm64'):
     """Return the .deb names and concrete architectures from a prepared .dsc."""
     binaries = {}
@@ -116,10 +122,83 @@ def dsc_binary_architectures(package_list, target='arm64'):
         architecture = dict(attribute.split('=', 1) for attribute in attributes)['arch']
         if architecture == 'all':
             binaries[name] = 'all'
-        elif any(subprocess.run(['dpkg-architecture', f'-a{target}', f'-i{pattern}'], check=False).returncode == 0
-                 for pattern in architecture.split(',')):
+        elif any(_arch_matches(target, pattern) for pattern in architecture.split(',')):
             binaries[name] = target
     return binaries
+
+
+def parse_deb822_stanzas(text, *, strip_comments=False):
+    """Parse RFC-822/deb822 stanzas into a list of field dicts."""
+    stanzas = []
+    current = {}
+    key = None
+    for line in text.splitlines():
+        if strip_comments and line.startswith('#'):
+            continue
+        if not line.strip():
+            if current:
+                stanzas.append(current)
+                current = {}
+                key = None
+            continue
+        if line[:1] in (' ', '\t') and key is not None:
+            current[key] += '\n' + line.strip()
+        elif ':' in line:
+            key, _, value = line.partition(':')
+            key = key.strip()
+            current[key] = value.strip()
+    if current:
+        stanzas.append(current)
+    return stanzas
+
+
+def _field(stanza, name, default=''):
+    target = name.lower()
+    for key, value in stanza.items():
+        if key.lower() == target:
+            return value
+    return default
+
+
+_CONTROL_PATCH_HEADER = re.compile(r'^(?:---|\+\+\+)\s+(?:a/|b/)?debian/control(?:\s|$)', re.M)
+
+
+def packaging_patch_touches_control(directory):
+    """Return True if packages/<name>/packaging.patch edits debian/control."""
+    packaging = directory / 'packaging.patch'
+    return packaging.is_file() and bool(_CONTROL_PATCH_HEADER.search(packaging.read_text(errors='ignore')))
+
+
+def metadata_from_control(control_path, version):
+    """Build .dsc-equivalent planning fields directly from debian/control."""
+    stanzas = parse_deb822_stanzas(control_path.read_text(), strip_comments=True)
+    if len(stanzas) < 2:
+        raise RecipeError(f'{control_path}: expected source and binary stanzas')
+    source, binaries = stanzas[0], stanzas[1:]
+    default_section = _field(source, 'Section', 'misc') or 'misc'
+    default_priority = _field(source, 'Priority', 'optional') or 'optional'
+    names = []
+    package_list = []
+    for stanza in binaries:
+        pkg = _field(stanza, 'Package')
+        arch = _field(stanza, 'Architecture')
+        if not pkg or not arch:
+            raise RecipeError(f'{control_path}: binary stanza missing Package or Architecture')
+        names.append(pkg)
+        pkg_type = _field(stanza, 'Package-Type') or _field(stanza, 'XC-Package-Type') or 'deb'
+        section = _field(stanza, 'Section', default_section) or default_section
+        priority = _field(stanza, 'Priority', default_priority) or default_priority
+        package_list.append(f'{pkg} {pkg_type} {section} {priority} arch={",".join(arch.split())}')
+    result = {
+        'Version': version,
+        'Binary': ', '.join(names),
+        'Package-List': '\n'.join(package_list),
+    }
+    for key in ('Build-Depends', 'Build-Depends-Arch', 'Build-Depends-Indep'):
+        value = _field(source, key)
+        if value:
+            result[key] = value
+    return result
 
 
 def download(url, digest, cache):
@@ -278,8 +357,10 @@ def copy_tree(source, destination, skip=()):
             shutil.copy2(path, target)
 
 
-def debian_source(recipe, base, work, cache):
-    """Download and unpack the pinned Debian source package with apt, which checks the archive signature."""
+def _apt_sources_options(recipe, base, work, cache):
+    """Configure an isolated deb-src apt state, reusing verified lists for immutable snapshots."""
+    work = Path(work).resolve()
+    cache = Path(cache).resolve()
     apt = work / 'apt'
     for directory in ('archives/partial', 'etc/preferences.d', 'etc/apt.conf.d'):
         (apt / directory).mkdir(parents=True, exist_ok=True)
@@ -293,7 +374,7 @@ def debian_source(recipe, base, work, cache):
     (apt / 'etc/sources.list').write_text(sources_list)
     # Reuse verified apt lists across recipes sharing the exact same immutable
     # snapshot sources.list, locking outside Dir::State::Lists so parallel
-    # recipe.py prepare calls run apt-get update at most once per snapshot/suite.
+    # recipe.py calls run apt-get update at most once per snapshot/suite.
     # Moving mirrors stay private per work dir so cached indexes never go stale.
     use_shared_lists = bool(IMMUTABLE_SNAPSHOT_MIRROR.fullmatch(mirror))
     if use_shared_lists:
@@ -318,6 +399,12 @@ def debian_source(recipe, base, work, cache):
                 ready.touch()
     else:
         subprocess.run(['apt-get', *options, '-qq', 'update'], check=True)
+    return options
+
+
+def debian_source(recipe, base, work, cache):
+    """Download and unpack the pinned Debian source package with apt, which checks the archive signature."""
+    options = _apt_sources_options(recipe, base, work, cache)
     download_dir = cache / 'debian' / recipe['debian']['source']
     download_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run(['apt-get', *options, '-qq', 'source', '--only-source', '--download-only',
@@ -330,6 +417,103 @@ def debian_source(recipe, base, work, cache):
     for path in download_dir.glob(f'{recipe["source"]}_{upstream}.orig*'):
         shutil.copy2(path, work / path.name)
     return tree
+
+
+def _debian_tar_from_stanza(stanza):
+    """Return (filename, sha256) for a 3.0 (quilt) .debian.tar.* entry in a Sources stanza."""
+    for line in _field(stanza, 'Checksums-Sha256').splitlines():
+        parts = line.split()
+        if len(parts) == 3 and '.debian.tar.' in parts[2]:
+            return parts[2], parts[0]
+    return None, None
+
+
+def _patched_debian_control_metadata(recipe, base, stanza, work, cache):
+    """Download only the verified .debian.tar.*, apply packaging.patch, and parse debian/control."""
+    directory_field = _field(stanza, 'Directory').strip('/')
+    filename, digest = _debian_tar_from_stanza(stanza)
+    if not directory_field or not filename or not re.fullmatch(r'[0-9a-f]{64}', digest):
+        return None
+    snapshot = recipe['debian'].get('snapshot')
+    mirror = (f'https://snapshot.debian.org/archive/debian/{snapshot}' if snapshot else base['mirror']).rstrip('/')
+    archive = download(f'{mirror}/{directory_field}/{filename}', digest, cache / 'debian-meta')
+    meta_tree = work / 'debian-meta'
+    if meta_tree.exists():
+        shutil.rmtree(meta_tree)
+    unpack(archive, meta_tree, strip=0)
+    control = meta_tree / 'debian/control'
+    if not control.is_file():
+        return None
+    packaging = recipe['directory'] / 'packaging.patch'
+    result = subprocess.run(['patch', '-p1', '--no-backup-if-mismatch', '-i', str(packaging)],
+                            cwd=meta_tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    if result.returncode != 0:
+        return None
+    return metadata_from_control(control, recipe['version'])
+
+
+def rebuild_metadata(recipe, base, work, cache, *, apply_packaging_patch=False):
+    """Read planning fields for a rebuild recipe from apt's verified Sources index without downloading orig tarballs."""
+    options = _apt_sources_options(recipe, base, work, cache)
+    result = subprocess.run(['apt-cache', *options, 'showsrc', recipe['debian']['source']],
+                            stdout=subprocess.PIPE, text=True, check=False)
+    if result.returncode != 0:
+        return None
+    wanted = recipe['debian']['version']
+    for stanza in parse_deb822_stanzas(result.stdout):
+        if _field(stanza, 'Version') != wanted:
+            continue
+        if apply_packaging_patch:
+            return _patched_debian_control_metadata(recipe, base, stanza, work, cache)
+        binary = _field(stanza, 'Binary')
+        package_list = _field(stanza, 'Package-List')
+        if not binary or not package_list:
+            continue
+        out = {
+            'Version': recipe['version'],
+            'Binary': binary,
+            'Package-List': package_list,
+        }
+        for key in ('Build-Depends', 'Build-Depends-Arch', 'Build-Depends-Indep'):
+            value = _field(stanza, key)
+            if value:
+                out[key] = value
+        return out
+    return None
+
+
+def metadata(name, work, root=ROOT, cache=None):
+    """Return .dsc planning fields for a recipe without downloading or packing source tarballs when possible."""
+    recipe = load(name, root)
+    work = Path(work).resolve()
+    cache = (cache or root / 'cache').resolve()
+    directory = recipe['directory']
+    if recipe['kind'] in ('native', 'upstream'):
+        control = directory / 'debian/control'
+        if control.is_file():
+            return metadata_from_control(control, recipe['version'])
+    elif recipe['kind'] == 'rebuild':
+        base = json.loads((root / 'images/base.json').read_text())
+        work.mkdir(parents=True, exist_ok=True)
+        found = rebuild_metadata(recipe, base, work, cache,
+                                 apply_packaging_patch=packaging_patch_touches_control(directory))
+        if found is not None:
+            return found
+    dsc = prepare(name, work, root=root, cache=cache)
+    stanzas = parse_deb822_stanzas(dsc.read_text())
+    if not stanzas:
+        raise RecipeError(f'{dsc}: empty .dsc')
+    stanza = stanzas[0]
+    out = {
+        'Version': _field(stanza, 'Version'),
+        'Binary': _field(stanza, 'Binary'),
+        'Package-List': _field(stanza, 'Package-List'),
+    }
+    for key in ('Build-Depends', 'Build-Depends-Arch', 'Build-Depends-Indep'):
+        value = _field(stanza, key)
+        if value:
+            out[key] = value
+    return out
 
 
 def prepare(name, work, root=ROOT, cache=None, components=()):
@@ -456,6 +640,9 @@ def main():
     command.add_argument('work', type=Path)
     command.add_argument('--component', action='append', default=[], metavar='NAME=ARCHIVE',
                          help='attach an additional 3.0 (quilt) component tarball (orig-NAME)')
+    command = commands.add_parser('metadata', help='print .dsc planning fields as JSON without unpacking sources')
+    command.add_argument('name')
+    command.add_argument('work', type=Path)
     command = commands.add_parser('fetch', help='download the pinned upstream archive and print COMMIT PATH')
     command.add_argument('name')
     command = commands.add_parser('field', help='print one recipe field (for build-package)')
@@ -471,6 +658,8 @@ def main():
                     raise RecipeError(f'--component expects NAME=ARCHIVE, got {item!r}')
                 components.append(tuple(item.split('=', 1)))
             print(prepare(args.name, args.work.resolve(), components=components))
+        elif args.command == 'metadata':
+            print(json.dumps(metadata(args.name, args.work.resolve())))
         elif args.command == 'fetch':
             commit, archive, suffix = fetch_upstream(args.name)
             print(f'{commit} {archive} {suffix}')
