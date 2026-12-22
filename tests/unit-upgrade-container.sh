@@ -2,18 +2,25 @@
 # aurora-boot's upgrade from an image that had printing, Avahi and two timers
 # off, against Debian's real packages and a running systemd.
 #
-#   tests/unit-upgrade-container.sh [postinst]
+#   tests/unit-upgrade-container.sh [postinst [preset directory]]
 #
-# Not part of scripts/test: it needs Docker and a privileged container.
+# Not part of scripts/test: it needs Docker. The container is not privileged,
+# and the units that would reach the host's console or binfmt_misc are masked
+# before its systemd starts.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 postinst=$(realpath "${1:-$root/packages/aurora-boot/debian/aurora-boot.postinst}")
+presets=$(realpath "${2:-$root/packages/aurora-boot/preset}")
 name=aurora-unit-upgrade-$$
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
-docker run -d --name "$name" --privileged --cgroupns=private --tmpfs /run ${DOCKER_ARGS:-} \
-  -v "$postinst:/aurora-boot.postinst:ro" -v "$root/packages/aurora-boot/preset:/preset:ro" debian:testing sh -c '
+docker run -d --name "$name" --cgroupns=private --security-opt writable-cgroups=true --tmpfs /run --tmpfs /tmp ${DOCKER_ARGS:-} \
+  -v "$postinst:/aurora-boot.postinst:ro" -v "$presets:/preset:ro" debian:testing sh -c '
   apt-get update -qq
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus >/dev/null 2>&1
+  for unit in systemd-binfmt.service proc-sys-fs-binfmt_misc.automount proc-sys-fs-binfmt_misc.mount \
+    systemd-vconsole-setup.service keyboard-setup.service console-setup.service \
+    systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service systemd-sysctl.service; do
+    ln -sf /dev/null "/etc/systemd/system/$unit"; done
   rm -f /usr/sbin/policy-rc.d; mkdir -p /var/log/journal; exec /lib/systemd/systemd' >/dev/null
 for _ in $(seq 100); do
   state=$(docker exec "$name" systemctl is-system-running 2>/dev/null || true)
