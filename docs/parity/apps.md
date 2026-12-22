@@ -186,6 +186,7 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | 60_aurora-apple-keys.gschema.override | /usr/share/glib-2.0/schemas/ | kept; glib's trigger compiles it. `dh_installgsettings` is skipped so the package does not pull in a GSettings backend (alarm-aurora has none either) |
 | 90-aurora-reboot-watchdog.conf | /usr/lib/systemd/system.conf.d/ | kept |
 | aurora-power-defaults.service | /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | kept; `/usr/bin/sysctl` changed to `/usr/sbin/sysctl` (Debian's procps). Not started on installation and not stopped on upgrade (`dh_installsystemd --no-start --no-stop-on-upgrade`), as with pacman |
+| aurora-install-keys, aurora-install-keys.service | /usr/lib/aurora/ and /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | added (1.32): makes the BrlAPI key and ssl-cert's default TLS pair on each Mac, once; the same files as alarm-aurora's |
 | drkonqi-ordering.conf | /usr/lib/systemd/user/{drkonqi-coredump-cleanup.timer,drkonqi-sentry-postman.path}.d/50-aurora-ordering.conf | kept; Debian's drkonqi 6.7.4 ships both units unchanged |
 | nm-dispatcher-persist.conf | /usr/lib/systemd/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf | kept; `ExecStart=/usr/lib/nm-dispatcher` changed to `/usr/libexec/nm-dispatcher` (Debian's libexecdir) |
 | 60-aurora-gpu-switcheroo.hwdb | /usr/lib/udev/hwdb.d/ | added (1.16): Apple Silicon platform GPU names for switcheroo-control |
