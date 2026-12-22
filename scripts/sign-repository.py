@@ -231,12 +231,20 @@ def assemble(packages, output, channel, now, edge_record=None):
     return dists
 
 
-def refresh(snapshot, output, channel, fingerprint, now):
-    """Re-sign the Release file of snapshot, a signed snapshot of channel, with a new Date and Valid-Until."""
+def refresh(snapshot, output, channel, fingerprint, now, production=False):
+    """Re-sign the Release file of snapshot, a signed snapshot of channel, with a new Date and Valid-Until.
+
+    In production the snapshot may be signed by any archive key aurora-archive-keyring
+    ships: after a key is replaced, snapshots of the previous one are still served.
+    """
     source = snapshot / 'dists' / distribution(channel)
     with tempfile.TemporaryDirectory() as temporary:
         keyring = Path(temporary) / 'keyring.gpg'
-        keyring.write_bytes(subprocess.check_output(['gpg', '--batch', '--export', fingerprint]))
+        if production:
+            keyring = Path(subprocess.check_output(['bash', str(ROOT / 'scripts/archive-keyring'), temporary],
+                                                   text=True).strip())
+        else:
+            keyring.write_bytes(subprocess.check_output(['gpg', '--batch', '--export', fingerprint]))
         with tempfile.TemporaryDirectory() as unpacked:
             signed = Path(unpacked) / 'Release'
             gpgv(keyring, '--output', signed, source / 'InRelease')
@@ -294,7 +302,7 @@ def main():
     if args.packages:
         dists = assemble(args.packages, args.output, args.channel, now, args.edge_record)
     else:
-        dists = refresh(args.refresh, args.output, args.channel, fingerprint, now)
+        dists = refresh(args.refresh, args.output, args.channel, fingerprint, now, args.production)
     sign(dists, fingerprint)
     verify(dists, fingerprint, args.channel, indexes=bool(args.packages))
     print(f'{args.output}: {distribution(args.channel)} for the {args.channel} channel, valid until '

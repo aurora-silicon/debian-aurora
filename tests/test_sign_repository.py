@@ -776,6 +776,99 @@ class AptClient(unittest.TestCase):
                 self.assertRegex(policy, rf'(?m)^\s*995\s+\S+\s+{re.escape(dist)}/main\b')
 
 
+@unittest.skipUnless(HAVE_GPG, 'needs gpg and gpgv')
+class KeyReplacement(unittest.TestCase):
+    """While the archive key is replaced the keyring has two keys, and exactly one of them signs."""
+
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp(prefix='aurora-keys-'))
+        self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
+        self.root = self.work / 'root'
+        self.keys = self.root / 'packages/aurora-archive-keyring/keys'
+        for directory in (self.root / 'scripts', self.root / 'keys', self.keys):
+            directory.mkdir(parents=True)
+        for name in (*(path.name for path in (ROOT / 'scripts').glob('*.py')), 'archive-keyring'):
+            shutil.copy2(ROOT / 'scripts' / name, self.root / 'scripts' / name)
+        self.old, self.new = KEYS['key'], KEYS['other']
+
+    def commit(self, signing, name=None, other=None):
+        """Commit signing as the archive key and other as aurora-debian-archive-<name>.asc."""
+        for path in self.keys.glob('*.asc'):
+            path.unlink()
+        (self.root / 'keys/fingerprint.txt').write_text(signing + '\n')
+        for suffix, key in (('', signing), *(((f'-{name}', other),) if name else ())):
+            (self.keys / f'aurora-debian-archive{suffix}.asc').write_bytes(
+                subprocess.check_output(['gpg', '--batch', '--armor', '--export', key]))
+
+    def refresh(self, snapshot, secret):
+        """The deploy workflow's daily signing with secret as the only private key; (status, output, site)."""
+        home = Path(tempfile.mkdtemp(dir=self.work))
+        environment = dict(os.environ, GNUPGHOME=str(home), PYTHONDONTWRITEBYTECODE='1')
+        self.addCleanup(subprocess.run, ['gpgconf', '--homedir', str(home), '--kill', 'gpg-agent'], check=False)
+        exported = subprocess.check_output(['gpg', '--batch', '--export-secret-keys', secret])
+        subprocess.run(['gpg', '--batch', '--quiet', '--import'], input=exported, env=environment, check=True,
+                       capture_output=True)
+        output = home / 'site'
+        result = subprocess.run([sys.executable, str(self.root / 'scripts/sign-repository.py'), '--production',
+                                 '--refresh', str(snapshot), '--channel', 'testing', '--output', str(output)],
+                                env=environment, capture_output=True, text=True)
+        return result.returncode, result.stdout + result.stderr, output
+
+    def keyring(self):
+        """What the publication checks verify with."""
+        directory = Path(tempfile.mkdtemp(dir=self.work))
+        return Path(subprocess.check_output(['bash', str(self.root / 'scripts/archive-keyring'), str(directory)],
+                                            text=True).strip())
+
+    def signed_by(self, site):
+        status = subprocess.run(['gpgv', '--status-fd', '1', '--keyring', str(self.all_keys()),
+                                 str(site / 'dists/aurora/InRelease')], capture_output=True, text=True).stdout
+        return re.findall(r'^\[GNUPG:\] VALIDSIG \S+ .* (\S+)$', status, re.MULTILINE)
+
+    def all_keys(self):
+        path = self.work / 'all.gpg'
+        path.write_bytes(subprocess.check_output(['gpg', '--batch', '--export', self.old, self.new]))
+        return path
+
+    def test_the_old_key_signs_while_the_next_one_ships(self):
+        self.commit(self.old, 'next', self.new)
+        status, output, site = self.refresh(make_snapshot(self.work / 'snapshot'), self.old)
+        self.assertEqual(status, 0, output)
+        self.assertEqual(self.signed_by(site), [self.old])
+        status, output, _ = self.refresh(self.work / 'snapshot', self.new)
+        self.assertNotEqual(status, 0)
+        self.assertIn('not the production key', output)
+
+    def test_after_the_switch_snapshots_of_the_previous_key_are_signed_with_the_new_one(self):
+        snapshot = make_snapshot(self.work / 'snapshot', key=self.old)
+        self.commit(self.new, 'previous', self.old)
+        # The deploy workflow reads the snapshot and the live Release file with this keyring.
+        signer.verified_release(snapshot / 'dists/aurora', self.keyring())
+        status, output, site = self.refresh(snapshot, self.new)
+        self.assertEqual(status, 0, output)
+        self.assertEqual(self.signed_by(site), [self.new])
+        status, output, _ = self.refresh(snapshot, self.old)
+        self.assertNotEqual(status, 0)
+        self.assertIn('not the production key', output)
+
+    def test_a_removed_key_is_refused(self):
+        snapshot = make_snapshot(self.work / 'snapshot', key=self.old)
+        self.commit(self.new)
+        with self.assertRaises(SystemExit):
+            signer.verified_release(snapshot / 'dists/aurora', self.keyring())
+        status, output, _ = self.refresh(snapshot, self.new)
+        self.assertNotEqual(status, 0)
+        self.assertIn('gpgv refused', output)
+
+    def test_a_development_key_is_not_a_publication_key(self):
+        self.commit(self.old)
+        (self.keys / 'development.asc').write_bytes(
+            subprocess.check_output(['gpg', '--batch', '--armor', '--export', self.new]))
+        listing = subprocess.check_output(['gpg', '--batch', '--show-keys', '--with-colons', str(self.keyring())],
+                                          text=True)
+        self.assertEqual([line.split(':')[9] for line in listing.splitlines() if line.startswith('fpr:')], [self.old])
+
+
 @unittest.skipUnless(shutil.which('dpkg') and shutil.which('cmp'), 'needs dpkg and cmp')
 class ArchiveKeyringUpgrade(unittest.TestCase):
     """aurora-archive-keyring's postinst and the apt configuration images kept from their build."""
