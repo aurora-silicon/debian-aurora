@@ -169,7 +169,7 @@ recommends=--no-install-recommends
 # kde-plasma-desktop recommends, is refused (the trailing -).
 case $desktop in
   kde) recommends=--install-recommends
-    packages+=(kwin-wayland iio-sensor-proxy kde-plasma-desktop plasma-workspace-wallpapers kinfocenter
+    packages+=(kwin-wayland iio-sensor-proxy kde-plasma-desktop plasma-workspace-wallpapers desktop-base kinfocenter
       plasma-login-manager konsole dolphin plasma-nm firefox xdg-desktop-portal-kde plasma-setup plymouth
       plymouth-theme-aurora gamemode aurora-gamemode sddm-);;
   gnome) recommends=--install-recommends

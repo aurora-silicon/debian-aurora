@@ -165,6 +165,7 @@ class CheckBasicsTests(unittest.TestCase):
             write(u / 'share/applications/kcm_networkmanagement.desktop')
             for name in ('Next', 'Air', 'Horos', 'Altai', 'Kokkini', 'Canopee', 'Cluster', 'Flow', 'Mountain'):
                 write(u / f'share/wallpapers/{name}/contents/images/1920x1080.png')
+            write(u / 'share/plasma/look-and-feel/org.debian.desktop/contents/defaults')
             # systemctl enable plasmalogin.service links its Alias=.
             write(u / 'lib/systemd/system/plasmalogin.service', '[Service]\nExecStart=/usr/bin/plasmalogin\n')
             link(e / 'systemd/system/display-manager.service', '/usr/lib/systemd/system/plasmalogin.service')
@@ -368,6 +369,11 @@ class CheckBasicsTests(unittest.TestCase):
             for name in ('Altai', 'Kokkini', 'Canopee', 'Cluster', 'Flow', 'Mountain'):
                 (root / f'usr/share/wallpapers/{name}/contents/images/1920x1080.png').unlink()
         self.assert_fails('kde', mutate, 'plasma-workspace-wallpapers')
+
+    def test_missing_distribution_plasma_look_fails(self):
+        def mutate(root):
+            (root / 'usr/share/plasma/look-and-feel/org.debian.desktop/contents/defaults').unlink()
+        self.assert_fails('kde', mutate, 'desktop-base')
 
     # Network
 
