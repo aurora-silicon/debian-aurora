@@ -61,7 +61,7 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 
 ### Units
 
-- The images contain no account, no machine ID, no hostname and no ssh host keys. mmdebstrap copies the build host's `/etc/hostname`, so the build removes it. `aurora-firstboot` asks for a name on the console, and Plasma's setup offers one. GNOME's setup doesn't, so a GNOME install uses the name NetworkManager gets from the network until the owner sets one, as on alarm-aurora. Debian's `ssh.service` expects host keys, so a drop-in (`ssh.service.d/10-aurora-host-keys.conf`) runs `ssh-keygen -A` before sshd starts. Remote login stays off until the owner enables it.
+- The images contain no account, no machine ID, no hostname, no ssh host keys and no other private key (check-basics `keys`). `aurora-install-keys` makes the keys of brltty and ssl-cert on each Mac. mmdebstrap copies the build host's `/etc/hostname`, so the build removes it. `aurora-firstboot` asks for a name on the console, and Plasma's setup offers one. GNOME's setup doesn't, so a GNOME install uses the name NetworkManager gets from the network until the owner sets one, as on alarm-aurora. Debian's `ssh.service` expects host keys, so a drop-in (`ssh.service.d/10-aurora-host-keys.conf`) runs `ssh-keygen -A` before sshd starts. Remote login stays off until the owner enables it.
 - Debian's unit names: `ssh.service` and `ssh.socket` (`sshd.service` is an alias), `gdm.service`, `plasmalogin.service`. `systemd-resolved` is its own package. NetworkManager uses it for DNS, and systemd-networkd is disabled.
 
 ### Presets

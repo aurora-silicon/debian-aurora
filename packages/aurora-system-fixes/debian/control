@@ -11,7 +11,7 @@ Package: aurora-system-fixes
 Architecture: all
 Multi-Arch: foreign
 Depends: systemd, udev, bluez (>= 5.87), ethtool, iw, procps,
- aurora-panel-nits, aurora-nvram, aurora-btsync, ${misc:Depends}
+ aurora-panel-nits, aurora-nvram, aurora-btsync, aurora-control, ${misc:Depends}
 Description: Aurora system drop-ins awaiting named upstream fixes
  systemd, udev and GSettings defaults for Apple Silicon Macs, each
  waiting for a named upstream fix or recording a platform decision:
