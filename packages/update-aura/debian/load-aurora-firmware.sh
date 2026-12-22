@@ -45,6 +45,13 @@ if [ ! -e "$VENDORFW/firmware.cpio" ]; then
     return 1
 fi
 
-( cd /; cpio --quiet -i < "$VENDORFW/firmware.cpio" )
+if ! ( cd / && cpio --quiet -i < "$VENDORFW/firmware.cpio" ); then
+    # The manifest can precede a failed entry. Neither the next pre-udev
+    # hook nor the cleanup hook should see an incomplete firmware tree.
+    warn ":: Aurora: Vendor firmware extraction failed"
+    rm -rf /vendorfw
+    umount /run/.system-efi
+    return 1
+fi
 info ":: Aurora: Vendor firmware unpacked successfully"
 umount /run/.system-efi

@@ -166,12 +166,18 @@ class CheckBasicsTests(unittest.TestCase):
             write(u / 'share/backgrounds/gnome/adwaita-l.jxl')
             write(u / 'share/glib-2.0/schemas/org.gnome.desktop.background.gschema.xml',
                   "<key name=\"picture-uri\" type=\"s\">\n<default>'file:///usr/share/backgrounds/gnome/adwaita-l.jxl'</default>")
+            write(u / 'share/applications/firefox.desktop')
+            write(u / 'share/glib-2.0/schemas/org.gnome.shell.gschema.xml',
+                  "<key name=\"favorite-apps\" type=\"as\">\n<default>\n[ 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop' ]\n</default>")
+            write(u / 'share/glib-2.0/schemas/95_aurora-dock.gschema.override',
+                  "[org.gnome.shell]\nfavorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop']\n")
         if profile == 'kde':
             write(u / 'bin/konsole', mode=0o755)
             write(u / 'share/applications/org.kde.konsole.desktop')
             write(u / 'share/applications/kcm_networkmanagement.desktop')
             for name in ('Next', 'Air', 'Horos', 'Altai', 'Kokkini', 'Canopee', 'Cluster', 'Flow', 'Mountain'):
                 write(u / f'share/wallpapers/{name}/contents/images/1920x1080.png')
+            write(u / 'share/plasma/look-and-feel/org.debian.desktop/contents/defaults')
             # systemctl enable plasmalogin.service links its Alias=.
             write(u / 'lib/systemd/system/plasmalogin.service', '[Service]\nExecStart=/usr/bin/plasmalogin\n')
             link(e / 'systemd/system/display-manager.service', '/usr/lib/systemd/system/plasmalogin.service')
@@ -369,12 +375,28 @@ class CheckBasicsTests(unittest.TestCase):
             link(root / 'etc/alternatives/desktop-theme', '/usr/share/desktop-base/ceratopsian-theme')
         self.assert_passes('gnome', mutate)
 
+    def test_dock_without_installed_firefox_fails(self):
+        def mutate(root):
+            (root / 'usr/share/glib-2.0/schemas/95_aurora-dock.gschema.override').unlink()
+        self.assert_fails('gnome', mutate, 'firefox-esr.desktop')
+
+    def test_session_dock_without_installed_firefox_fails(self):
+        def mutate(root):
+            write(root / 'usr/share/glib-2.0/schemas/10_session.gschema.override',
+                  "[org.gnome.shell:ubuntu]\nfavorite-apps = [ 'firefox-esr.desktop' ]\n")
+        self.assert_fails('gnome', mutate, 'org.gnome.shell:ubuntu')
+
     def test_missing_plasma_wallpapers_fails(self):
         def mutate(root):
             # What plasma-workspace alone ships: Next, Air and Horos.
             for name in ('Altai', 'Kokkini', 'Canopee', 'Cluster', 'Flow', 'Mountain'):
                 (root / f'usr/share/wallpapers/{name}/contents/images/1920x1080.png').unlink()
         self.assert_fails('kde', mutate, 'plasma-workspace-wallpapers')
+
+    def test_missing_distribution_plasma_look_fails(self):
+        def mutate(root):
+            (root / 'usr/share/plasma/look-and-feel/org.debian.desktop/contents/defaults').unlink()
+        self.assert_fails('kde', mutate, 'desktop-base')
 
     # Network
 

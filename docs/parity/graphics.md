@@ -10,9 +10,9 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | aurora-flatpak-gl | aurora-flatpak-gl → same | upstream (mesa-aurora pin, network) | 26.3.0~devel.202612070125.73256d5c5e0-3 | native Flatpak extension build pending |
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
-| fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612200153.8b495979316-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
-| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612200618.3c5f21ff0b8-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
-| aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora5 | FEX archive and submodule pins match fex-emu, native arm64 build pending |
+| fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612200912.735512b5587-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
+| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612202008.048670c2edc-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
+| aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora6 | FEX pins match fex-emu, Wine yield backoff tested on the patched GE tree, native arm64 build pending |
 
 ## mesa
 
@@ -239,9 +239,9 @@ coprocessor, not host code (linux-aurora depends on it by this name).
 
 ## fex-emu
 
-Aurora's FEX fork at 8b495979316 with its submodules, alarm-aurora's three
+Aurora's FEX fork at 735512b5587 with its submodules, alarm-aurora's three
 patches (all apply unchanged), built with clang and lld, LTO,
-`-DTUNE_CPU=none`, OVERRIDE_VERSION `FEX-2610-aurora-g8b49597`,
+`-DTUNE_CPU=none`, OVERRIDE_VERSION `FEX-2610-aurora-g735512b`,
 plus the separate Steam compatibility tool build ("FEX (Aurora)",
 fex-emu-steam, in `/usr/share/steam/compatibilitytools.d/fex-aurora`).
 Native arm64 builds also compile standalone `thunkgen` and the 64-bit Vulkan
@@ -333,7 +333,8 @@ checks probe isolation, preference for stateful H.264 and driver failure with
 The launcher also ships `steam-shader-cache.so` in the same directory so
 Steam can find Borealis single-file caches for Vulkan shader replay. The
 launch loop registers `aurora-steamfossilize_arm64.json` per user when the
-capture library is available and Steam lacks its own manifest.
+capture library is available and Steam lacks its own manifest. It also restores
+execute permissions for the replay worker and both driver queries on existing installs.
 `make -C shader-cache check` tests cache detection and preload isolation.
 
 ## aurora-proton
@@ -347,7 +348,7 @@ ABI checks), Valve Wine `981e2f0b`, Wine-Staging `6cc805ea`, Vulkan-Docs
 `v1.4.357` `vk.xml`/`video.xml`, `llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64`,
 `aurora-silicon/fex` (matched to `fex-emu`'s commit and 10 submodules),
 `vkd3d-proton` `bfdb811c` (plus 6 submodules), DXVK `71ec7b5b` and `aurora-steam-native`
-(for the eight ntdll patches, both DXVK fixes and all 18 Borealis `vkd3d-*.patch` patches plus GE's swapchain-drain patch).
+(for the nine ntdll patches, both DXVK fixes and all 18 Borealis `vkd3d-*.patch` patches plus GE's swapchain-drain patch).
 
 The build produces and ABI-verifies against GE-Proton11-9's originals:
 - Unix `ntdll.so` and ARM64X `ntdll.dll` from the same prepared Wine tree

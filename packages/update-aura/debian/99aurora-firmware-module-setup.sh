@@ -30,7 +30,7 @@ install() {
     aurorafwdir="/usr/share/aurora-vendor-firmware"
     inst_dir "$aurorafwdir"
     $DRACUT_CP -R -L -t "${initdir}/${aurorafwdir}" "${dracutsysrootdir}${aurorafwdir}"/*
-    inst_multiple cpio cut dirname grep head mkdir modprobe mount sed seq sleep tr umount
+    inst_multiple cp cpio cut dirname grep head mkdir modprobe mount rm sed seq sleep tr umount
     inst_hook pre-udev 10 "${moddir}/load-aurora-firmware.sh"
     inst_hook cleanup 99 "${moddir}/install-aurora-firmware.sh"
 }

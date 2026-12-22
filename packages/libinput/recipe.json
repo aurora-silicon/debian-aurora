@@ -1,15 +1,16 @@
 {
   "source": "libinput",
-  "version": "1.32.0-1+aurora1",
+  "version": "1.33.1-1+aurora1",
   "kind": "rebuild",
   "debian": {
     "source": "libinput",
-    "version": "1.32.0-1",
-    "snapshot": "20261213T000000Z"
+    "version": "1.33.1-1",
+    "snapshot": "20261220T000000Z",
+    "suite": "unstable"
   },
   "patch_bundle": {
-    "url": "https://codeload.github.com/aurora-silicon/alarm-aurora/tar.gz/e6f68066b6ec52df195ec6c8cb1dfb26c45ea1e0",
-    "sha256": "cb21468e5e10f079725d4a6bca71bef2241e7ef8947bf552e9870e86983a9abf",
+    "url": "https://codeload.github.com/aurora-silicon/alarm-aurora/tar.gz/5f938d181f975a4deae014a0cbcbd6082494b8e7",
+    "sha256": "ca40dff086d395794d9d6af13495d9ee21f629486953e5db6e501d5c2a0a5eca",
     "directory": "packages/libinput"
   },
   "changes": "Apply the shared Apple trackpad patches for landing, typing, resting contacts and gesture replacement.",
@@ -17,5 +18,5 @@
     "libinput",
     "libinput-tools"
   ],
-  "notes": "Use the Debian testing snapshot with libinput 1.32.0. The image snapshot has 1.31.3, which cannot take the same patch series."
+  "notes": "Use libinput 1.33.1 from Debian unstable for source only. Keep the image and build root on the normal testing snapshot."
 }

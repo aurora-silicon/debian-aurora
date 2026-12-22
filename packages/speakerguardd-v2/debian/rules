@@ -9,7 +9,7 @@ JOBS := $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 export CARGO_HOME := $(CURDIR)/debian/.cargo
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER := $(DEB_HOST_GNU_TYPE)-gcc
 # The crates this package ships; the rig and benchmark crates stay out.
-CARGO_FLAGS := --locked --release --target $(DEB_HOST_RUST_TYPE) -j$(or $(JOBS),1) \
+CARGO_FLAGS := --locked --target $(DEB_HOST_RUST_TYPE) -j$(or $(JOBS),1) \
 	-p sgv2-core -p sgv2-lv2 -p sgv2-supervisor -p aurora-speaker-tuning
 OUT := target/$(DEB_HOST_RUST_TYPE)/release
 LX := /usr/libexec/speakerguardd-v2
@@ -24,12 +24,15 @@ override_dh_auto_configure:
 	python3 debian/units.py $(LX) $(UNITS)
 
 override_dh_auto_build:
-	cargo build $(CARGO_FLAGS)
+	cargo build --release $(CARGO_FLAGS)
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
-	cargo test $(CARGO_FLAGS)
+	# The tests use the release profile without LTO: LTO took most of the test build.
+	# Its own profile name keeps them out of target/release, which this package ships.
+	CARGO_PROFILE_PKGTEST_INHERITS=release CARGO_PROFILE_PKGTEST_LTO=off \
+	  cargo test --profile pkgtest $(CARGO_FLAGS)
 endif
 	python3 -I packaging/session/test_provision.py
 	python3 -I packaging/session/test_wiring.py

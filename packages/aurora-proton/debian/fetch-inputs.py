@@ -71,6 +71,16 @@ def untar_strip1(archive, dest):
     subprocess.run(['tar', '-xf', str(archive), '-C', str(dest), '--strip-components=1'], check=True)
 
 
+def prepare_steam_native(spec, inputs_dir, dest):
+    # GE-Proton11-9 needs the fast-wake patch and ABI verifier removed in
+    # later Steam Native snapshots. Take only the yield fix and its tests from the newer one.
+    untar_strip1(inputs_dir / f"aurora-steam-native-{spec['steam_native_commit']}.tar.gz", dest)
+    root = f"aurora-steam-native-{spec['yield_backoff_commit']}"
+    files = ('wine-arm64-yield-spin-backoff.patch', 'test-yield-spin-backoff.sh', 'yield-spin-backoff-test.c')
+    subprocess.run(['tar', '-xf', inputs_dir / f'{root}.tar.gz', '-C', dest, '--strip-components=1',
+                    *(f'{root}/proton/{name}' for name in files)], check=True)
+
+
 def prepare_trees(spec, inputs_dir, build_dir):
     for subdir in ('bundle', 'fex-src', 'llvm-mingw', 'vkd3d-src', 'steam-native'):
         target = build_dir / subdir
@@ -84,7 +94,7 @@ def prepare_trees(spec, inputs_dir, build_dir):
     untar_strip1(inputs_dir / f"vkd3d-proton-{spec['vkd3d_commit']}.tar.gz", build_dir / 'vkd3d-src')
     for sub in spec['vkd3d_submodules']:
         untar_strip1(inputs_dir / sub['filename'], build_dir / 'vkd3d-src' / sub['dest'])
-    untar_strip1(inputs_dir / f"aurora-steam-native-{spec['steam_native_commit']}.tar.gz", build_dir / 'steam-native')
+    prepare_steam_native(spec, inputs_dir, build_dir / 'steam-native')
 
     for name in spec['vkd3d_patches']:
         patch_file = build_dir / 'steam-native' / 'proton' / f'vkd3d-{name}.patch'
