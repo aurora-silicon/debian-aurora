@@ -1,12 +1,12 @@
 {
   "source": "aurora-flatpak-gl",
-  "version": "27.0.0~devel.202612220151.ede6b1ff5d1-1",
+  "version": "27.0.0~devel.202612221818.2ab6c2b1292-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora"
   },
   "network": true,
-  "changes": "Update Mesa to ede6b1ff5d1: 3D games: cut-out textures such as leaves and fences no longer show wrong colours in the gaps.\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
+  "changes": "Update Mesa to 2ab6c2b1292: KDE Plasma uses about 400 MB less memory, and desktops set to draw through zink no longer lose memory with every new screen buffer.\norg.freedesktop.Platform.GL.aurora for the Freedesktop 25.08 and 26.08 runtimes: Aurora's Mesa (the same commit as the host mesa) built with flatpak-builder as alarm-aurora builds it, in a local OSTree repository that the package installs into the system Flatpak installation and enables ahead of Flathub's GL.default.\nRevision 2 accepts Mesa's new Vulkan names (libvulkan_aurora.so, aurora_icd.aarch64.json, 00-borealis-defaults.conf) or the current ones, shadows GL.default's legacy asahi_icd.aarch64.json when shipping aurora_icd.aarch64.json, and sets the Flatpak override from the installed extensions. It moves with mesa, whose libgl1-mesa-dri and mesa-vulkan-drivers it depends on at exactly its own version.",
   "alarm": [
     "aurora-flatpak-gl"
   ],
