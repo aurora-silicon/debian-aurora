@@ -219,6 +219,40 @@ class DebianLayout(unittest.TestCase):
         self.apply()
         self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
 
+    def assert_renamed_image_durable(self, run):
+        """The rename over the live image keeps the old file open, then syncs the directory and the new file."""
+        events, replace, fsync = [], os.replace, os.fsync
+
+        def held(path):
+            for fd in Path('/proc/self/fd').iterdir():
+                try:
+                    if os.path.samestat(fd.stat(), os.stat(path)):
+                        return True
+                except OSError:
+                    continue
+            return False
+
+        def rename(src, dst):
+            event = ('rename', held(dst)) if dst == self.target else None
+            replace(src, dst)
+            if event:
+                events.append(event)
+
+        def sync(fd):
+            fsync(fd)
+            for name, path in (('file', self.target), ('directory', self.target.parent)):
+                if os.path.samestat(os.fstat(fd), os.stat(path)):
+                    events.append(name)
+
+        with patch.object(os, 'replace', rename), patch.object(os, 'fsync', sync):
+            run()
+        start = next(i for i, event in enumerate(events) if event[0] == 'rename')
+        self.assertEqual(events[start:start + 3], [('rename', True), 'directory', 'file'], events)
+
+    def test_direct_update_makes_the_renamed_image_durable(self):
+        self.kernel('7.3.0-10-aurora')
+        self.assert_renamed_image_durable(self.apply)
+
     def test_newest_kernel_trees_are_written_with_a_backup_and_no_boot_dtb(self):
         self.kernel('7.3.0-1-aurora')
         blob = self.kernel('7.3.0-2-aurora', 5).read_bytes()
