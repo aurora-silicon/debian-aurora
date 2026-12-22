@@ -60,6 +60,9 @@ override_dh_auto_install:
 	install -Dm644 aurora-power-defaults.service $(SYSTEMD)/system/aurora-power-defaults.service
 	install -d $(SYSTEMD)/system/sysinit.target.wants
 	ln -s ../aurora-power-defaults.service $(SYSTEMD)/system/sysinit.target.wants/aurora-power-defaults.service
+	install -Dm755 aurora-install-keys $(PKG)/usr/lib/aurora/aurora-install-keys
+	install -Dm644 aurora-install-keys.service $(SYSTEMD)/system/aurora-install-keys.service
+	ln -s ../aurora-install-keys.service $(SYSTEMD)/system/sysinit.target.wants/aurora-install-keys.service
 	set -e; for unit in drkonqi-coredump-cleanup.timer drkonqi-sentry-postman.path; do \
 	  install -Dm644 drkonqi-ordering.conf $(SYSTEMD)/user/$$unit.d/50-aurora-ordering.conf; \
 	done

@@ -4,7 +4,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora1 | built (emulated, nocheck) |
+| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora2 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
 | udisks2 | udisks2 | debian | 2.12.1-1 | debian (upstream f032f09cc760) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
@@ -30,6 +30,11 @@ to save emulation time; the native CI build runs the test suites.
   network-manager-config-connectivity-debian, libnm0, libnm-dev, gir1.2-nm-1.0.
 - Patch: `0101-manager-keep-wake-on-lan-devices-that-are-still-activated-after-wake.patch`,
   unchanged from alarm-aurora (applies with a 30-line offset).
+- Upstream fixes from nm-1-58, the same as alarm-aurora's, until Debian ships
+  1.58.2: `0002-n-dhcp4-probe-only-raise-lease-events-once-the-lease-is-valid.patch`
+  (CVE-2026-132787) and
+  `0003-dhcp-fix-use-after-free-after-repeated-DHCPv6-leases-with-DAD-pending.patch`
+  (CVE-2026-135229).
 - Not carried: alarm-aurora's `0001-libnm-glib-aux-rename-_s1-variable-to-avoid-shadowing.patch`
   (Arch's GLib 2.89 test fix); Debian 1.58.1-1 already has the same fix as
   `Fix-test-suite-failure-with-glib-2.89.patch`.
@@ -41,7 +46,7 @@ to save emulation time; the native CI build runs the test suites.
   gobject-introspection for the host architecture beside the build
   architecture's meson, which apt cannot resolve in a cross build root. Built
   emulated in 15 minutes with nocheck.
-- Version: `1.58.1-1+b1+aurora1` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
+- Version: `1.58.1-1+b1+aurora2` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
 
 ### iwd (iwd-aurora)
 
@@ -186,6 +191,7 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | 60_aurora-apple-keys.gschema.override | /usr/share/glib-2.0/schemas/ | kept; glib's trigger compiles it. `dh_installgsettings` is skipped so the package does not pull in a GSettings backend (alarm-aurora has none either) |
 | 90-aurora-reboot-watchdog.conf | /usr/lib/systemd/system.conf.d/ | kept |
 | aurora-power-defaults.service | /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | kept; `/usr/bin/sysctl` changed to `/usr/sbin/sysctl` (Debian's procps). Not started on installation and not stopped on upgrade (`dh_installsystemd --no-start --no-stop-on-upgrade`), as with pacman |
+| aurora-install-keys, aurora-install-keys.service | /usr/lib/aurora/ and /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | added (1.32): makes the BrlAPI key and ssl-cert's default TLS pair on each Mac, once; the same files as alarm-aurora's |
 | drkonqi-ordering.conf | /usr/lib/systemd/user/{drkonqi-coredump-cleanup.timer,drkonqi-sentry-postman.path}.d/50-aurora-ordering.conf | kept; Debian's drkonqi 6.7.4 ships both units unchanged |
 | nm-dispatcher-persist.conf | /usr/lib/systemd/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf | kept; `ExecStart=/usr/lib/nm-dispatcher` changed to `/usr/libexec/nm-dispatcher` (Debian's libexecdir) |
 | 60-aurora-gpu-switcheroo.hwdb | /usr/lib/udev/hwdb.d/ | added (1.16): Apple Silicon platform GPU names for switcheroo-control |
