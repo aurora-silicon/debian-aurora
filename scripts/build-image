@@ -180,8 +180,11 @@ case $desktop in
       aurora-gnome-topbar nautilus gnome-keyring gvfs firefox xdg-desktop-portal-gnome gnome-initial-setup
       gnome-backgrounds plymouth plymouth-theme-aurora
       libreoffice-gnome libreoffice-writer libreoffice-calc libreoffice-impress
-      evolution gnome-sound-recorder gnome-tweaks seahorse file-roller);;
+      evolution gnome-sound-recorder gnome-tweaks seahorse file-roller
+      libgsf-bin wsdd libreoffice-help-en-us mythes-en-us hyphen-en-us);;
 esac
+# What Debian's task-desktop adds to every desktop.
+[[ $desktop == minimal ]] || packages+=(anacron fonts-symbola)
 # Image builds only install pinned packages and never need localized package
 # descriptions; skipping Translation-* indices matches mmdebstrap and avoids
 # snapshot.debian.org CDN truncations on Translation-en.xz.
@@ -189,6 +192,10 @@ chroot "$mountroot" apt-get -o Acquire::Languages=none update
 # scripts/build-package prepares the extension outside sbuild. Require it
 # alongside the matching host Mesa, including on non-Edge images.
 packages+=(aurora-flatpak-gl)
+# Debian's standard system, which its installer selects on every install (man
+# pages, bash completion, wget, reportbug, ...).
+standard=$(chroot "$mountroot" apt-cache dumpavail | "$root/scripts/standard-packages")
+mapfile -t -O "${#packages[@]}" packages <<<"$standard"
 if [[ $channel == edge ]]; then
   # Install the exact binaries authenticated by the Edge receipt. A version
   # string alone can match another build from a second apt source.

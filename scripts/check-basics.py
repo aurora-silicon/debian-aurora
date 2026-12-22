@@ -20,6 +20,8 @@ with Debian's file names:
              (systemd-timesyncd, as Debian's systemd recommends, or chrony
              or ntpsec), so the clock is set over the network and GNOME's
              and Plasma's automatic date and time work
+  standard   Debian's standard system is installed (man pages, bash
+             completion, wget, reportbug)
   lid        logind still suspends on lid close; sleep is not masked
   touchid    sudo (sudo and sudo-i), polkit and the lock screen offer a
              fingerprint, and sudo and polkit still reach the password; the
@@ -275,6 +277,20 @@ def check_time(root):
     if installed:
         return f'{installed[0]} is installed but not enabled'
     return 'no network time service (systemd-timesyncd, chrony or ntpsec) is installed'
+
+
+# A few packages of Debian's standard system that a user misses first.
+STANDARD_PACKAGES = ('bash-completion', 'man-db', 'manpages', 'reportbug', 'wget')
+
+
+def check_standard(root):
+    installed = set()
+    for stanza in (root.text('/var/lib/dpkg/status') or '').split('\n\n'):
+        fields = dict(re.findall(r'^(Package|Status): (.+)$', stanza, re.M))
+        if fields.get('Status') == 'install ok installed':
+            installed.add(fields.get('Package'))
+    missing = [name for name in STANDARD_PACKAGES if name not in installed]
+    return f"Debian's standard system is incomplete: no {', '.join(missing)}" if missing else None
 
 
 # Units Debian's packages enable on a desktop. The image build turns them off
@@ -861,6 +877,7 @@ def main():
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('time', check_time(root)))
         checks.append(('printing', check_printing(root, args.profile)))
+        checks.append(('standard', check_standard(root)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
