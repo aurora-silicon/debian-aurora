@@ -1,0 +1,36 @@
+name: Test kernel build
+# Test branch only: builds linux-aurora once on the 32-core machine for a hardware test. Signs and publishes nothing.
+on:
+  push:
+    branches: [test/kernel-namespace-32]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/test/kernel-namespace-32'
+    runs-on: nscloud-ubuntu-24.04-arm64-32x64
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build in a Debian testing container
+        run: |
+          mkdir -p "$RUNNER_TEMP/w/out"
+          docker run --rm -v "$PWD:/repo" -v "$RUNNER_TEMP/w:/w" debian:testing bash -exc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get -qq update
+            apt-get -qq -y install python3 dpkg-dev git ca-certificates curl devscripts xz-utils build-essential >/dev/null
+            git config --global --add safe.directory "*"
+            cd /repo; dsc=$(python3 scripts/recipe.py prepare linux-aurora /w/work | tail -1)
+            dpkg-source --no-check -x "$dsc" /w/src
+            cd /w/src; apt-get -qq -y build-dep ./ >/dev/null
+            export HOME=/w/home; mkdir -p $HOME
+            DEB_BUILD_OPTIONS="parallel=$(nproc) nocheck" dpkg-buildpackage -b -uc -us
+            cp /w/*.deb /w/*.buildinfo /w/out/; chmod -R a+rX /w/out'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: test-linux-aurora
+          path: ${{ runner.temp }}/w/out/
+          if-no-files-found: error
