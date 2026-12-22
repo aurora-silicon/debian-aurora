@@ -6,7 +6,7 @@
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Pin aurora-silicon/linux 461837dc6091: MacBook Pro and Mac mini with M4 Pro: the Mac goes into deep sleep with the lid closed or when told to sleep, and uses less battery. A USB-C hub or monitor no longer keeps the Mac from going to sleep.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
+  "changes": "Pin aurora-silicon/linux 461837dc6091: 14- and 16-inch MacBook Pro with M4 Pro: the Mac goes into deep sleep with the lid closed or when told to sleep. A USB-C hub or monitor no longer keeps it from going to sleep.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
