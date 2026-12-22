@@ -82,10 +82,10 @@ def build_candidate_packages(kernel_version: str, kernel_control_text: str, aura
             'SHA256': '0' * 64,
             'Description': stanza.get('Description', pkg),
         }
-        if 'Depends' in stanza:
-            deps = expand_depends(stanza['Depends'], kernel_version)
+        for field in ('Pre-Depends', 'Depends'):
+            deps = expand_depends(stanza.get(field, ''), kernel_version)
             if deps:
-                entry['Depends'] = deps
+                entry[field] = deps
         if 'Provides' in stanza:
             entry['Provides'] = stanza['Provides']
         stanzas.append(format_stanza(entry))
@@ -255,6 +255,36 @@ class KernelAptUpgradeTests(unittest.TestCase):
         self.assertIn('aura', kept_back, out)
         self.assertNotIn('aura', upgraded, out)
         self.assertEqual(upgraded.get('uboot-aurora'), '2026.07.aurora15-2', out)
+        self.assertEqual(removed, [], out)
+
+
+    def simulate_update_aura(self, offered: str) -> tuple[dict[str, str], list[str], list[str], str]:
+        """An installed update-aura without the initrd check, and `offered` in the repository."""
+        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
+        packages += '\n' + format_stanza({
+            'Package': 'update-aura', 'Version': offered, 'Architecture': 'arm64',
+            'Maintainer': 'Aurora Silicon <noreply@aurorasilicon.org>',
+            'Filename': f'pool/main/update-aura_{offered}_arm64.deb', 'Size': '1024',
+            'SHA256': '0' * 64, 'Description': 'update-aura',
+        })
+        status = build_installed_status(False)
+        current = format_stanza({'Package': 'update-aura', 'Status': 'install ok installed', 'Architecture': 'arm64',
+                                 'Version': dict(DUMMY_DEPS)['update-aura'], 'Description': 'update-aura'})
+        self.assertIn(current, status)
+        return run_apt_sim(status.replace(current, current.replace(dict(DUMMY_DEPS)['update-aura'], '20261023-17')),
+                           packages, 'dist-upgrade')
+
+    def test_update_aura_is_configured_before_the_kernel_is_unpacked(self):
+        # Until the new update-aura is configured, the kernel would be the default without its initrd.
+        upgraded, _, removed, out = self.simulate_update_aura('20261023-18')
+        self.assertEqual(upgraded.get('update-aura'), '20261023-18', out)
+        self.assertIn(f'linux-image-{self.release}', upgraded, out)
+        self.assertLess(out.index('\nConf update-aura '), out.index(f'\nInst linux-image-{self.release} '), out)
+        self.assertEqual(removed, [], out)
+
+    def test_the_kernel_waits_for_an_update_aura_with_the_initrd_check(self):
+        upgraded, _, removed, out = self.simulate_update_aura('20261023-17')
+        self.assertFalse([name for name in upgraded if name.startswith('linux-image-')], out)
         self.assertEqual(removed, [], out)
 
 
