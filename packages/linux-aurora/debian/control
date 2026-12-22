@@ -13,7 +13,10 @@ Architecture: arm64
 # without an initrd from being the default. With a plain Depends, another
 # package's update-grub makes this one the default before dracut has run.
 Pre-Depends: update-aura (>= 20261023-18)
-Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
+# The second choice is for a Mac that still has a kernel the new U-Boot, and with
+# it the new aura, cannot be installed beside: it gets this kernel first, and
+# both of them once the old kernel is gone.
+Depends: kmod, dracut, aura (>= 1.0.0~b23.1) | linux-image-7.3.0-10-aurora (<< 7.3.0-17), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
 # drm/aurora drives M3 and newer GPUs; older Mesa does not find them under it.
 Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109)
