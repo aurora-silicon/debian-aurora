@@ -16,7 +16,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | gnome-shell-aurora | gnome-shell | gnome-shell, gnome-shell-common | stock | Debian testing | not rebuilt for Beta 1: the 51.0-4+aurora rebuild failed its multiMonitor test (fatal Gjs-CRITICAL at shell teardown); the six alarm-aurora patches return once it builds and passes |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
 | aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 3 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
-| plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-2+aurora1 | recipe (synced to Forky 26.134.222-2) |
+| plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-3+aurora1 | recipe (synced to Forky 26.134.222-3) |
 | plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
 | power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+b1+aurora1 | recipe (emulated build pending) |
