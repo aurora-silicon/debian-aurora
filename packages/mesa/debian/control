@@ -10,6 +10,7 @@ Build-Depends:
  cbindgen <!cross>,
  chrpath <!cross>,
  flex,
+ lld-21:native <!nocheck>,
  glslang-tools,
  libclang-21-dev:native,
  libclang-cpp21-dev:native,

@@ -1,0 +1,17 @@
+# ccache configuration for mesa CI builds. Meson uses ccache on its own when it
+# is installed, so the recipe does not change.
+$manual_depends = ['ccache:native'];
+# Keep absolute source paths stable across package revisions for ccache hits.
+$dsc_dir = 'mesa';
+my $cache = '/var/cache/aurora-mesa';
+$unshare_bind_mounts = [{ directory => $cache, mountpoint => $cache }];
+$external_commands->{'starting-build-commands'} = [
+    ['chown', '-R', 'sbuild:sbuild', $cache],
+];
+$build_environment = {
+    CCACHE_DIR => $cache,
+    CCACHE_MAXSIZE => '2G',
+    CCACHE_COMPILERCHECK => 'content',
+    CCACHE_SLOPPINESS => 'time_macros,include_file_mtime,include_file_ctime,random_seed',
+};
+1;

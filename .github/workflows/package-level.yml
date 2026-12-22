@@ -214,6 +214,16 @@ jobs:
           key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
           restore-keys: |
             deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-
+      # One copy per Mesa recipe: a pin starts from the cache of the one before.
+      - name: Restore the Mesa ccache
+        id: mesa-ccache
+        if: steps.reuse.outputs.hit != 'true' && matrix.package.name == 'mesa'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/aurora-mesa-ccache
+          key: deb-mesa-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/mesa/**', 'sources.json', 'images/base.json') }}
+          restore-keys: |
+            deb-mesa-ccache-v1-${{ runner.arch }}-
       # aurora-silicon/mesa builds the extension once for every distribution.
       # Without a verified payload the package builds it from source.
       - name: Fetch the shared Flatpak GL build
@@ -254,12 +264,18 @@ jobs:
               -e AURORA_KERNEL_TOOLCHAIN
             )
           fi
+          if [[ $PACKAGE == mesa ]]; then
+            mkdir -p "$RUNNER_TEMP/aurora-mesa-ccache"
+            docker_args+=(-v "$RUNNER_TEMP/aurora-mesa-ccache:/var/cache/aurora-mesa")
+          fi
           docker run --rm --privileged -v "$PWD:/src" -w /src -e PACKAGE -e CROSS \
             -e BUILDER_UID="$(id -u)" -e BUILDER_GID="$(id -g)" "${docker_args[@]}" \
             debian:testing bash -euo pipefail -c '
               cleanup_cache_perms() {
                 if [[ $PACKAGE == linux-aurora ]]; then
                   chown -R "$BUILDER_UID:$BUILDER_GID" /var/cache/aurora-kernel /run/aurora-kernel-ccache 2>/dev/null || true
+                elif [[ $PACKAGE == mesa ]]; then
+                  chown -R "$BUILDER_UID:$BUILDER_GID" /var/cache/aurora-mesa 2>/dev/null || true
                 fi
               }
               trap cleanup_cache_perms EXIT
@@ -267,7 +283,7 @@ jobs:
               extra_pkgs=()
               if [[ $PACKAGE == aurora-flatpak-gl ]]; then
                 extra_pkgs=(binutils bubblewrap dbus-daemon elfutils flatpak flatpak-builder libarchive-tools ostree zstd)
-              elif [[ $PACKAGE == linux-aurora ]]; then
+              elif [[ $PACKAGE == linux-aurora || $PACKAGE == mesa ]]; then
                 extra_pkgs=(ccache)
               fi
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
@@ -285,7 +301,14 @@ jobs:
                 chown -R "$root_uid:$root_gid" /var/cache/aurora-kernel /run/aurora-kernel-ccache
                 build_env+=(SBUILD_CONFIG=/src/.github/ci/kernel.sbuildrc AURORA_KERNEL_TOOLCHAIN="$AURORA_KERNEL_TOOLCHAIN")
               fi
+              if [[ $PACKAGE == mesa ]]; then
+                read -r _ _ root_uid _ < <(getsubids builder)
+                read -r _ _ root_gid _ < <(getsubids -g builder)
+                chown -R "$root_uid:$root_gid" /var/cache/aurora-mesa
+                build_env+=(SBUILD_CONFIG=/src/.github/ci/mesa.sbuildrc)
+              fi
               runuser -u builder -- env "${build_env[@]}" scripts/build-package $CROSS "$PACKAGE"
+              if [[ $PACKAGE == mesa ]]; then CCACHE_DIR=/var/cache/aurora-mesa ccache --show-stats || true; fi
               if [[ $PACKAGE == linux-aurora && -f /run/aurora-kernel-ccache/job/stats.log ]]; then
                 echo "=== Kernel ccache stats ==="
                 CCACHE_DIR=/var/cache/aurora-kernel/objects \
@@ -305,6 +328,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/aurora-kernel-ccache
           key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
+      - name: Save the Mesa ccache
+        if: success() && steps.reuse.outputs.hit != 'true' && matrix.package.name == 'mesa' && steps.mesa-ccache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/aurora-mesa-ccache
+          key: ${{ steps.mesa-ccache.outputs.cache-primary-key }}
       - name: Hash the binary packages for provenance
         working-directory: out/built
         env:
