@@ -130,15 +130,21 @@ class DebianRecipeAdapterTests(unittest.TestCase):
         self.assertIn(f'Depends: linux-image-{upstream}-{abi}-aurora (= ${{binary:Version}})', control)
 
     def test_kernel_upstream_bump_resets_abi_and_adds_config_review_note(self):
-        item = self.prepare_item('kernel-aurora', version='7.4.0-rc1', upstream_version='7.4.0-rc1')
+        # One minor release past the pinned recipe, so the test keeps working as
+        # the pin moves and after `plan` stages an upstream kernel bump.
+        upstream, _ = module.split_deb_version(self.recipe_version('linux-aurora'))
+        major, minor = (int(part) for part in re.match(r'^(\d+)\.(\d+)', upstream).groups())
+        next_raw = f'{major}.{minor + 1}.0-rc1'
+        next_deb = f'{major}.{minor + 1}.0~rc1'
+        item = self.prepare_item('kernel-aurora', version=next_raw, upstream_version=next_raw)
         notes = module.update_recipe(self.root, item, TODAY)
         self.assertTrue(any('debian/config' in note for note in notes))
-        self.assertEqual(self.recipe_version('linux-aurora'), '7.4.0~rc1-1')
+        self.assertEqual(self.recipe_version('linux-aurora'), f'{next_deb}-1')
         rules = (self.root / 'packages/linux-aurora/debian/rules').read_text()
         self.assertRegex(rules, r'(?m)^ABINUM := 1$')
         control = (self.root / 'packages/linux-aurora/debian/control').read_text()
-        self.assertIn('Package: linux-image-7.4.0~rc1-1-aurora', control)
-        self.assertIn('Description: Linux 7.4.0~rc1 for Apple Silicon Macs', control)
+        self.assertIn(f'Package: linux-image-{next_deb}-1-aurora', control)
+        self.assertIn(f'Description: Linux {next_deb} for Apple Silicon Macs', control)
 
     def test_mesa_syncs_guest_and_flatpak_and_preserves_extra_sources(self):
         ver = self.pins['mesa-aurora']['version']
@@ -184,6 +190,34 @@ class DebianRecipeAdapterTests(unittest.TestCase):
         item = self.prepare_item('aura')
         module.update_recipe(self.root, item, TODAY)
         self.assertEqual(self.recipe_version('aura'), f'{upstream}-{int(old_rev) + 1}')
+
+    def test_aura_lagging_upstream_version_keeps_point_release_and_bumps_revision(self):
+        self.assertEqual(module.deb_prerelease('1.0.0b23.1'), '1.0.0~b23.1')
+        old_ver = self.recipe_version('aura')
+        upstream, old_rev = module.split_deb_version(old_ver)
+        old_pin_ver = tl.load_pins(self.root)['aura']['version']
+        # Simulate aura main VERSION lagging behind a packaged hotfix point release
+        # (e.g. recipe at 1.0.0~b23.1-1 while upstream VERSION still reads 1.0.0b23).
+        base = int(re.fullmatch(r'1\.0\.0~b(\d+)(?:\.\d+)?', upstream)[1])
+        lagging = f'1.0.0b{base}' if '.' in upstream.split('~b', 1)[1] else f'1.0.0b{base - 1}'
+        archive = self.root / 'aura-lagging.tar.gz'
+        make_archive(archive, f'aura-{NEW}', {'VERSION': f'{lagging}\n'})
+        item = self.prepare_item('aura', archive_path=str(archive))
+        module.update_recipe(self.root, item, TODAY)
+        self.assertEqual(self.recipe_version('aura'), f'{upstream}-{int(old_rev) + 1}')
+        self.assertEqual(tl.load_pins(self.root)['aura']['version'], old_pin_ver)
+
+    def test_aura_dotted_point_release_advances_upstream_version(self):
+        old_ver = self.recipe_version('aura')
+        upstream, _ = module.split_deb_version(old_ver)
+        match = re.fullmatch(r'1\.0\.0~b(\d+)(?:\.(\d+))?', upstream)
+        nxt_point = f'1.0.0b{match[1]}.{int(match[2] or 0) + 1}'
+        archive = self.root / 'aura-point.tar.gz'
+        make_archive(archive, f'aura-{NEW}', {'VERSION': f'{nxt_point}\n'})
+        item = self.prepare_item('aura', archive_path=str(archive))
+        module.update_recipe(self.root, item, TODAY)
+        self.assertEqual(self.recipe_version('aura'), f'{module.deb_prerelease(nxt_point)}-1')
+        self.assertEqual(tl.load_pins(self.root)['aura']['version'], nxt_point)
 
     def test_uboot_fex_steam_and_simple_recipes(self):
         uboot_old = self.recipe_version('uboot-aurora')
