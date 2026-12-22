@@ -1,12 +1,12 @@
 {
   "source": "linux-aurora",
-  "version": "7.3.0-31",
+  "version": "7.3.0-32",
   "kind": "upstream",
   "upstream": {
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Pin aurora-silicon/linux 461837dc6091: 14- and 16-inch MacBook Pro with M4 Pro: the Mac goes into deep sleep with the lid closed or when told to sleep. A USB-C hub or monitor no longer keeps it from going to sleep.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
+  "changes": "Pin aurora-silicon/linux ecade607cd56: 80 fixes that Linux released for 7.3 up to 7.3.10, against data loss, crashes and security problems in file systems, networking, Bluetooth and memory management. A Mac with a USB disk in use now sleeps lightly instead of cutting the disk off. MacBook Neo: Wi-Fi joins networks more reliably. M4 Macs and external monitors: dark colours no longer turn black while the pointer is visible. M4 Pro Macs no longer restart in deep sleep when the security chip driver is missing. A crash in the graphics driver is fixed. The hardware video decoder refuses broken H.264 and AV1 streams. Normal users can no longer load BPF programs.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
