@@ -1,9 +1,11 @@
 #!/bin/bash
-# aurora-boot's upgrade from an image that had printing, Avahi and two timers
+# aurora-boot's upgrade from an image that had printing, Avahi, AppArmor and two timers
 # off, against Debian's real packages and a running systemd.
 #
 #   tests/unit-upgrade-container.sh [postinst [preset directory]]
 #
+# AURORA_TEST_IMAGE names a prepared image that already has the packages, so
+# runs don't download them again.
 # Not part of scripts/test: it needs Docker. The container is not privileged,
 # and the units that would reach the host's console or binfmt_misc are masked
 # before its systemd starts.
@@ -14,9 +16,9 @@ presets=$(realpath "${2:-$root/packages/aurora-boot/preset}")
 name=aurora-unit-upgrade-$$
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$name" --cgroupns=private --security-opt writable-cgroups=true --tmpfs /run --tmpfs /tmp ${DOCKER_ARGS:-} \
-  -v "$postinst:/aurora-boot.postinst:ro" -v "$presets:/preset:ro" debian:testing sh -c '
-  apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus >/dev/null 2>&1
+  -v "$postinst:/aurora-boot.postinst:ro" -v "$presets:/preset:ro" "${AURORA_TEST_IMAGE:-debian:testing}" sh -c '
+  [ -x /lib/systemd/systemd ] || { apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-sysv dbus; } >/dev/null 2>&1
   for unit in systemd-binfmt.service proc-sys-fs-binfmt_misc.automount proc-sys-fs-binfmt_misc.mount \
     systemd-vconsole-setup.service keyboard-setup.service console-setup.service \
     systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service systemd-sysctl.service; do
@@ -29,8 +31,8 @@ done
 docker exec -i "$name" bash -s <<'IN'
 set -u
 export DEBIAN_FRONTEND=noninteractive
-units="cups.socket cups.path cups.service cups-browsed.service avahi-daemon.socket avahi-daemon.service man-db.timer"
-apt-get install -y -qq --no-install-recommends cups cups-browsed avahi-daemon man-db >/dev/null 2>&1 || { echo 'setup failed'; exit 2; }
+units="cups.socket cups.path cups.service cups-browsed.service avahi-daemon.socket avahi-daemon.service man-db.timer apparmor.service"
+apt-get install -y -qq --no-install-recommends cups cups-browsed avahi-daemon man-db apparmor >/dev/null 2>&1 || { echo 'setup failed'; exit 2; }
 # Docker keeps AppArmor's kernel interface away from the container, so nothing
 # confines cupsd here.
 mkdir -p /etc/systemd/system/ssh.service.d
@@ -59,6 +61,15 @@ for u in cups.socket cups.path cups-browsed.service avahi-daemon.socket avahi-da
   expect 'image had it off' $u enabled active; done
 expect 'image had it off' cups.service enabled active
 
+expect 'image had it off, on from the next start' apparmor.service enabled inactive
+
+image; upgrade 20261018.16
+expect 'from .16, AppArmor only' apparmor.service enabled any
+expect 'from .16, AppArmor only' cups.service disabled inactive
+
+image; systemctl mask --quiet apparmor.service; upgrade
+expect 'masked' apparmor.service masked inactive
+
 image; systemctl mask --quiet cups.service avahi-daemon.service; upgrade
 expect 'masked' cups.service masked inactive
 expect 'masked, same service' cups.socket disabled inactive
@@ -83,12 +94,14 @@ expect "administrator's preset, other service" cups.socket enabled active
 
 image; rm /etc/systemd/system/ssh.service.d/10-aurora-host-keys.conf; upgrade
 expect 'not installed from an image' cups.service disabled inactive
+expect 'not installed from an image' apparmor.service disabled inactive
 
 image; printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d; chmod 755 /usr/sbin/policy-rc.d; upgrade
 expect 'policy-rc.d denies starts' cups.service enabled inactive
 expect 'policy-rc.d denies starts' avahi-daemon.service enabled inactive
 
-image; upgrade; systemctl disable --quiet $units 2>/dev/null; off; upgrade 20261018.14
+image; upgrade; systemctl disable --quiet $units 2>/dev/null; off; upgrade 20261018.17
 expect 'only once' cups.service disabled inactive
+expect 'only once' apparmor.service disabled inactive
 exit $failed
 IN
