@@ -33,7 +33,9 @@ Description: Linux 7.4.0-aurora3 for Apple Silicon Macs
 Package: linux-headers-7.4.0-aurora3
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: pahole, ${shlibs:Depends}, ${misc:Depends}
+# The kernel is built with clang, and DKMS calls the unversioned clang for it.
+# gcc rejects flags of this configuration. clang 21, 22 and 23 all work.
+Depends: pahole, clang, lld, llvm, ${shlibs:Depends}, ${misc:Depends}
 Description: Header files for Linux 7.4.0-aurora3
  Headers, configuration and build scripts for building out-of-tree modules
  against the Aurora kernel 7.4.0-aurora3.

@@ -32,6 +32,9 @@ DUMMY_DEPS = (
     ('avd-fw', '1.0-1'),
     ('aurora-stage2-trial', '1.0-1'),
     ('pahole', '1.29-1'),
+    ('clang', '1:21.1.8-74'),
+    ('lld', '1:21.1.8-74'),
+    ('llvm', '1:21.1.8-74'),
     # The first version that never boots a kernel without its initrd (debian-aurora#352).
     ('update-aura', '20261023-18'),
 )
@@ -235,6 +238,12 @@ class KernelAptUpgradeTests(unittest.TestCase):
                     self.assertNotIn(f'linux-image-{BASELINE_KERNEL_RELEASE}', upgraded, out)
                     self.assertEqual(upgraded.get('aura'), self.aura_version, out)
                     self.assertEqual(upgraded.get('uboot-aurora'), self.uboot_version, out)
+
+    def test_headers_bring_the_compiler_dkms_calls(self):
+        headers = next(s for s in parse_control_stanzas(self.kernel_control)
+                       if s.get('Package') == f'linux-headers-{self.release}')
+        depends = {item.split()[0] for item in headers['Depends'].split(',')}
+        self.assertLessEqual({'clang', 'lld', 'llvm', 'pahole'}, depends)
 
     def test_plain_apt_get_upgrade_only_holds_the_kernel_back(self):
         upgraded, kept_back, removed, out = self.simulate('upgrade')
