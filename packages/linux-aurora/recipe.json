@@ -1,12 +1,12 @@
 {
   "source": "linux-aurora",
-  "version": "7.3.0-28",
+  "version": "7.3.0-30",
   "kind": "upstream",
   "upstream": {
     "pin": "kernel-aurora"
   },
   "network": true,
-  "changes": "Pin aurora-silicon/linux 9a11280f695c: The last tested 7.3 main (a8f87bd4b157) with SME hidden by default again. Electron apps older than version 45 crash at start on M4 and newer Macs when SME is shown. External monitors on the MacBook Neo work with the default graphics driver. The kernel now asks for a Mesa that supports drm/aurora, so an update of the kernel alone cannot leave the desktop without the GPU.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
+  "changes": "Pin aurora-silicon/linux 94f58732cb79: MacBook Pro, Mac mini, Mac Studio and Mac Pro with M2 Pro, M2 Max or M2 Ultra: Aurora starts again after an install or update. MacBook Neo: the pointer shows on an external monitor. MacBook Neo: the \"Adjust for TV\" setting no longer freezes an external monitor. MacBook Pro with M4 Pro or M5 Pro: several quick restarts no longer lead to Apple's \"reinstall macOS\" screen. MacBook Pro with M5 Pro: the Mac can go back to sleep after Wi-Fi or Bluetooth wakes it, instead of staying on with black screens. MacBook Neo: open Wi-Fi networks without a password work.\nAurora's shared kernel for Apple Silicon, configured and built as alarm-aurora builds it (one universal configuration plus the source-pinned asahi.config), packaged with Debian's kernel conventions.\napfs.ko from aurora-silicon/apfs (pinned as the kernel-aurora pin's apfs component) is built with the kernel and installed in /usr/lib/modules/<release>/extra, signed with the build's key and indexed in modules.dep, so 'modprobe apfs' works on a stock install.",
   "alarm": [
     "linux-aurora",
     "linux-aurora-headers",
