@@ -95,6 +95,7 @@ jobs:
     # (AF_ALG kernel support, arm64 TSan, ACPI boot without speakerless DT,
     # and >16 GiB RAM for Firefox gkrust LTO) off Namespace 8x16 microVMs so
     # full test coverage runs unmodified while other packages use Namespace.
+    # The kernel and Mesa use Namespace's 32-core machines.
     # With AURORA_UBICLOUD_ARM64 on, the same arm64 recipes build on Ubicloud
     # (Mesa only, 30 vCPU; the rest keep Namespace); deb_provenance.py accepts
     # only that exact label on a Ubicloud runner in this run.
@@ -106,6 +107,7 @@ jobs:
           needs.gate.outputs.namespace-allowed == 'true' &&
           !contains(fromJSON('["aurora-sep-luks","firefox","libva-v4l2-request","speakerguardd-v2"]'), matrix.package.name) &&
           (matrix.package.runner == 'ubuntu-24.04' && 'namespace-profile-linux-amd64-build' ||
+           contains(fromJSON('["linux-aurora","mesa"]'), matrix.package.name) && 'nscloud-ubuntu-24.04-arm64-32x64' ||
            'namespace-profile-linux-arm64-8x16') ||
           (matrix.package.runner == 'ubuntu-24.04' && 'ubuntu-24.04' || 'ubuntu-24.04-arm') }}
     # GitHub's limit for a hosted job.
