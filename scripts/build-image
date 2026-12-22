@@ -308,6 +308,7 @@ printf '[Service]\nExecStartPre=\nExecStartPre=/usr/bin/ssh-keygen -A\nExecStart
 # that Debian's maintainer scripts enabled against them (aurora-boot's
 # 81-aurora-image-enable.preset names the units the image keeps on). A full
 # pass also drops /etc/systemd/system/default.target, which is set below.
+"$root/scripts/image-presets" start "$mountroot"
 chroot "$mountroot" systemctl preset-all --preset-mode=full
 enable=(NetworkManager.service bluetooth.service aurora-peripherals.service systemd-resolved.service)
 [[ ! -e $mountroot/usr/lib/systemd/system/aurora-fex-mesa.service ]] || enable+=(aurora-fex-mesa.service)
@@ -392,6 +393,9 @@ printf 'Types: deb\nURIs: https://aurorasilicon.org/debian-aurora/%s\nSuites: %s
   "$channel" "$distribution" > "$mountroot/etc/apt/sources.list.d/aurora.sources"
 chroot "$mountroot" apt-get clean
 rm -rf "$mountroot"/var/lib/apt/lists/*
+# Name the units that are off instead of turning off everything unnamed, or
+# services installed later would stay off.
+"$root/scripts/image-presets" finish "$mountroot"
 # The first boot must find nothing left to change. A unit the image keeps off
 # although a preset enables it needs a line in aurora-boot's 80-aurora-image.preset.
 presets=$(chroot "$mountroot" systemctl preset-all --preset-mode=enable-only 2>&1) || { printf '%s\n' "$presets" >&2; exit 1; }

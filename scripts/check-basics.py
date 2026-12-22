@@ -278,7 +278,7 @@ def check_time(root):
 
 
 # Units Debian's packages enable on a desktop, which a full preset pass with
-# 99-aurora-default.preset turns off unless 81-aurora-image-enable.preset
+# the image build turns off unless 81-aurora-image-enable.preset
 # names them: without them GNOME Settings shows "No Print Service".
 PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
                   ('cups.path', 'multi-user.target.wants'),
