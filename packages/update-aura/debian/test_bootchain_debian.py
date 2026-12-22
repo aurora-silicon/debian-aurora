@@ -52,9 +52,11 @@ class DebianLayout(unittest.TestCase):
                   dart {{ compatible = "apple,t8110-dart"; #iommu-cells = <{cells}>; }}; }};'''
         return subprocess.check_output(['dtc', '-q', '-I', 'dts', '-O', 'dtb'], input=dts.encode())
 
-    def kernel(self, release, cells=1, board='j413', generation=1):
-        """A kernel package as linux-aurora's linux-image-<release> installs it."""
+    def kernel(self, release, cells=1, board='j413', generation=1, initrd=True):
+        """A kernel package as linux-aurora's linux-image-<release> installs it, and dracut's initrd."""
         self.put(f'/boot/vmlinuz-{release}', release.encode())
+        if initrd:
+            self.put(f'/boot/initrd.img-{release}', b'initrd')
         if generation is not None:
             self.put(f'/usr/lib/modules/{release}/dtb-abi', f'{generation}\n'.encode())
         return self.put(f'/usr/lib/modules/{release}/dtb/apple/t8112-{board}.dtb', self.dtb(board, cells))
@@ -196,12 +198,30 @@ class DebianLayout(unittest.TestCase):
         self.apply()
         self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
 
+    def test_a_kernel_without_its_initrd_is_not_promoted(self):
+        # dpkg configures update-aura before a new kernel's dracut run, which
+        # can also fail; that kernel could not reach the root disk.
+        self.install_aurora_dropin()
+        self.kernel('7.3.8+deb14-asahi', 3, generation=None)
+        blob = self.kernel('7.3.0-10-aurora', 5).read_bytes()
+        newer = self.kernel('7.4.0-aurora2', 6, initrd=False).read_bytes()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
+        self.put('/boot/initrd.img-7.4.0-aurora2', b'initrd')
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + newer))
+
     def test_dropin_picks_the_kernel_stage2_picks(self):
         names = ['7.3.8+deb14-asahi', '7.3.0-10-aurora', '7.3.0-aurora2', '7.3.0-aurora10', '7.3.0-aurora11.old']
-        for present, wanted in ((names, '7.3.0-aurora10'), (names[:2], '7.3.0-10-aurora'), (names[:1], None)):
+        for present, without_initrd, wanted in (
+                (names, (), '7.3.0-aurora10'), (names[:2], (), '7.3.0-10-aurora'), (names[:1], (), None),
+                (names, ('7.3.0-aurora10',), '7.3.0-aurora2'),
+                (names[:2], ('7.3.0-10-aurora',), None)):
             with tempfile.TemporaryDirectory() as directory:
                 for name in present:
                     (Path(directory) / f'vmlinuz-{name}').touch()
+                    if name not in without_initrd:
+                        (Path(directory) / f'initrd.img-{name}').touch()
                 script = (PACKAGE / '49-aurora-kernel-first.cfg').read_text().replace('/boot/', directory + '/')
                 found = subprocess.run(['sh', '-euc', script + '\nprintf %s "${GRUB_TOP_LEVEL-}"'], check=True,
                                        capture_output=True, text=True).stdout
@@ -210,14 +230,22 @@ class DebianLayout(unittest.TestCase):
     def test_a_kept_older_dropin_promotes_only_the_older_names(self):
         # dpkg keeps a conffile the admin chose to keep; GRUB then runs the old text.
         shipped = (PACKAGE / '49-aurora-kernel-first.cfg').read_text()
-        old = shipped.replace("-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$'", '-aurora 2>/dev/null')
-        self.assertNotEqual(old, shipped)
+        without_check = ''.join(line for line in shipped.splitlines(True) if '|| continue' not in line)
+        self.assertNotEqual(without_check, shipped)
+        old = without_check.replace("-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$'", '-aurora 2>/dev/null')
+        self.assertNotEqual(old, without_check)
         self.put('/etc/default/grub.d/49-aurora-kernel-first.cfg', old.encode())
         self.kernel('7.3.8+deb14-asahi', 3, generation=None)
         blob = self.kernel('7.3.0-10-aurora', 5).read_bytes()
         self.kernel('7.3.0-aurora1', 6)
         self.apply()
         self.assertTrue(self.target.read_bytes().startswith(b'AURA' + blob))
+
+        # The drop-in of 20261023-17 promotes the newer names, with or without an initrd.
+        self.put('/etc/default/grub.d/49-aurora-kernel-first.cfg', without_check.encode())
+        newer = self.kernel('7.4.0-aurora1', 7, initrd=False).read_bytes()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA' + newer))
 
     def test_newest_kernel_trees_are_written_with_a_backup_and_no_boot_dtb(self):
         self.kernel('7.3.0-1-aurora')

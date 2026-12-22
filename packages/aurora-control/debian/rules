@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -m unittest tests.test_control
+endif
+
+override_dh_auto_install:
+	$(MAKE) install-control DESTDIR=$(CURDIR)/debian/aurora-control PREFIX=/usr
+
+# The package wants its restore unit from graphical.target itself, and the unit
+# only runs once a choice was saved: nothing to enable, start or restart.
+override_dh_installsystemd:
