@@ -22,6 +22,7 @@ with Debian's file names:
   ssh        no ssh unit is enabled; remote login is the owner's choice
   plymouth   the greeter and splash can start without a circular wait
   units      no unit file or drop-in is executable (systemd warns every boot)
+  keys       no private key is in the image; each Mac makes its own
   privileges sudo, su, passwd, mount and the other set-user-ID programs keep
              their bit; polkit's agent helper is set-user-ID or its socket
              (polkit-agent-helper.socket) is enabled, so graphical
@@ -44,6 +45,7 @@ import importlib.util
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import sys
 
@@ -354,6 +356,40 @@ def check_unit_modes(root):
                 continue
             if path.stat().st_mode & 0o111:
                 return f'{directory}/{path.relative_to(base)} is marked executable'
+    return None
+
+
+# Keys are made on each Mac, never in the image. Private keys in PEM form are
+# found by content; these known ones have no such mark.
+KEY_FILES = ('etc/brlapi.key', 'etc/ssh/ssh_host_*_key', 'etc/pacman.d/gnupg/private-keys-v1.d/*',
+             'var/lib/NetworkManager/secret_key', 'var/lib/systemd/credential.secret',
+             'var/lib/systemd/random-seed')
+PRIVATE_KEY = re.compile(rb'-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY')
+# ImageMagick's file type table names the PEM header.
+KEYS_ALLOWED = ('etc/ImageMagick-*/mime.xml',)
+# Flatpak's content is the same downloaded files on every system.
+KEYS_SKIPPED = ('var/lib/flatpak',)
+
+
+def check_keys(root):
+    """No private key made during the build is in the image."""
+    base = root.root
+    found = {str(path.relative_to(base)) for pattern in KEY_FILES for path in base.glob(pattern)}
+    for top in ('etc', 'var', 'root', 'home'):
+        for directory, directories, files in os.walk(base / top):
+            here = Path(directory).relative_to(base)
+            directories[:] = [name for name in directories if str(here / name) not in KEYS_SKIPPED]
+            for name in files:
+                path = Path(directory, name)
+                if not stat.S_ISREG(path.lstat().st_mode):
+                    continue
+                with path.open('rb') as stream:
+                    if PRIVATE_KEY.search(stream.read(1 << 20)):
+                        found.add(str(here / name))
+    found = sorted(name for name in found
+                   if not any(PurePosixPath(name).match(pattern) for pattern in KEYS_ALLOWED))
+    if found:
+        return 'private keys made during the build: ' + ', '.join('/' + name for name in found)
     return None
 
 
@@ -813,6 +849,7 @@ def main():
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
         checks.append(('units', check_unit_modes(root)))
+        checks.append(('keys', check_keys(root)))
         checks.append(('privileges', check_privileges(root)))
         checks.append(('greeter', check_greeter(root, args.profile)))
         if args.profile != 'minimal':
