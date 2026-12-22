@@ -10,7 +10,9 @@ override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	bash -n aurora-wake-for-network
 	sh -n 90-aurora-vaapi
+	sh -n debian/aurora-system-fixes.preinst
 	sh -n debian/aurora-system-fixes.postinst
+	sh -n debian/aurora-system-fixes.postrm
 	grep -qx 'hwdec=auto-safe' mpv.conf
 	grep -qx 'ConditionFirmware=device-tree-compatible(apple,arm-platform)' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/sbin/sysctl -q -w kernel.sched_util_clamp_min_rt_default=0' aurora-power-defaults.service
@@ -51,6 +53,7 @@ override_dh_auto_install:
 	install -Dm644 60-aurora-dmi-vendor.hwdb $(UDEV)/hwdb.d/60-aurora-dmi-vendor.hwdb
 	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb
 	install -Dm644 90-aurora-reboot-watchdog.conf $(SYSTEMD)/system.conf.d/90-aurora-reboot-watchdog.conf
+	install -Dm644 zram-generator.conf $(SYSTEMD)/zram-generator.conf
 	install -Dm644 90-aurora-mount-ratelimit.conf $(SYSTEMD)/system.conf.d/90-aurora-mount-ratelimit.conf
 	install -Dm644 90-aurora-shutdown-timeouts.conf $(SYSTEMD)/system.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 90-aurora-user-shutdown-timeouts.conf $(SYSTEMD)/user.conf.d/90-aurora-shutdown-timeouts.conf
