@@ -4,7 +4,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora1 | built (emulated, nocheck) |
+| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora2 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
 | udisks2 | udisks2 | debian | 2.12.1-1 | debian (upstream f032f09cc760) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
@@ -30,6 +30,11 @@ to save emulation time; the native CI build runs the test suites.
   network-manager-config-connectivity-debian, libnm0, libnm-dev, gir1.2-nm-1.0.
 - Patch: `0101-manager-keep-wake-on-lan-devices-that-are-still-activated-after-wake.patch`,
   unchanged from alarm-aurora (applies with a 30-line offset).
+- Upstream fixes from nm-1-58, the same as alarm-aurora's, until Debian ships
+  1.58.2: `0002-n-dhcp4-probe-only-raise-lease-events-once-the-lease-is-valid.patch`
+  (CVE-2026-132787) and
+  `0003-dhcp-fix-use-after-free-after-repeated-DHCPv6-leases-with-DAD-pending.patch`
+  (CVE-2026-135229).
 - Not carried: alarm-aurora's `0001-libnm-glib-aux-rename-_s1-variable-to-avoid-shadowing.patch`
   (Arch's GLib 2.89 test fix); Debian 1.58.1-1 already has the same fix as
   `Fix-test-suite-failure-with-glib-2.89.patch`.
@@ -41,7 +46,7 @@ to save emulation time; the native CI build runs the test suites.
   gobject-introspection for the host architecture beside the build
   architecture's meson, which apt cannot resolve in a cross build root. Built
   emulated in 15 minutes with nocheck.
-- Version: `1.58.1-1+b1+aurora1` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
+- Version: `1.58.1-1+b1+aurora2` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
 
 ### iwd (iwd-aurora)
 
