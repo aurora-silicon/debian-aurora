@@ -111,6 +111,7 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'ntdll_patches': {
             'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
             'commit': spec['steam_native_commit'],
+            'commit_overrides': {'proton/wine-arm64-yield-spin-backoff.patch': spec['yield_backoff_commit']},
             'order': ['proton/' + name for name in spec['ntdll_patches']],
         },
         'ntdll_sha256': ntdll_sha,

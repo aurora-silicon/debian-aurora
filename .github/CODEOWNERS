@@ -1,6 +1,15 @@
-# Reviews go to the teams that review and merge here; any one approval from a listed
-# owner satisfies code-owner review (https://github.com/aurora-silicon/agent-guidelines/blob/main/policy/access-tiers.md).
-* @aurora-silicon/core
+# One approval from any owner listed on the last matching line satisfies code-owner review.
+* @aurora-silicon/debian-ubuntu @aurora-silicon/core
 
-# Workflows and repository configuration need an Owner's review.
-/.github/ @RyanTheTide @DjDeveloperr
+# Workflows, signing keys and release configuration (and this file) need Core or an Owner.
+/.github/ @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/keys/ @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/packages/aurora-archive-keyring/ @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/archive-keyring @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/check-repository.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/deb_provenance.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/dev-signing-key @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/edge.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/recipe.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/reuse-served-debs.py @aurora-silicon/core @RyanTheTide @DjDeveloperr
+/scripts/sign-repository.py @aurora-silicon/core @RyanTheTide @DjDeveloperr

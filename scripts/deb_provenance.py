@@ -17,7 +17,7 @@ NAMESPACE_AMD64_LABEL = 'namespace-profile-linux-amd64-build'
 UBICLOUD_LABELS = frozenset({'ubicloud-standard-16-arm', 'ubicloud-standard-30-arm'})
 UBICLOUD_RUNNER_NAME = re.compile(r'gr[0-9a-z]{24}')
 RECEIPT_TITLE = 'Debian package provenance'
-LEVELS = ('level0', 'level1', 'level2', 'level3')
+LEVELS = ('level0', 'level1', 'level2', 'level3', 'level4')
 
 
 def _execution_identity(job):

@@ -1,16 +1,16 @@
 # Networking, storage and applications
 
-Debian testing (forky) at snapshot `20261120T000000Z`.
+Debian testing (forky) at snapshot `20261221T143900Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+aurora1 | built (emulated, nocheck) |
+| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora1 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
-| udisks2 | udisks2 | debian | 2.12.0-1 | debian (upstreamed f032f09cc760 in Forky 2.12.0-1) |
+| udisks2 | udisks2 | debian | 2.12.1-1 | debian (upstream f032f09cc760) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.27 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.29 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
@@ -41,8 +41,7 @@ to save emulation time; the native CI build runs the test suites.
   gobject-introspection for the host architecture beside the build
   architecture's meson, which apt cannot resolve in a cross build root. Built
   emulated in 15 minutes with nocheck.
-- Open: Debian testing's arm64 binaries are the binNMU `1.58.1-1+b1`, which
-  sorts above `1.58.1-1+aurora1` (see Build notes).
+- Version: `1.58.1-1+b1+aurora1` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
 
 ### iwd (iwd-aurora)
 
@@ -62,12 +61,10 @@ to save emulation time; the native CI build runs the test suites.
 
 ### udisks2
 
-- Dropped Aurora's `2.11.2-1+aurora1` rebuild: Debian testing (Forky) now ships
-  `udisks2 2.12.0-1`, which includes upstream commit `f032f09cc760`
-  (`udiskslinuxdrive: Calculate NVMe controller capacity from attached
-  namespaces`, Closes: #1087018) and requires `libblockdev >= 3.6`. Dropping
-  the obsolete rebuild clears the apt-pin-995 holdback so Debian Aurora systems
-  upgrade directly to stock Forky `2.12.0-1`.
+- Dropped: Debian testing snapshot `20261221T143900Z` carries `udisks2 2.12.1-1`
+  and `libblockdev3 3.6.0-2`, which already include upstream commit
+  `f032f09cc760` (sizing NVMe drives from their namespaces). The earlier
+  `2.11.2-1+aurora2` rebuild is no longer needed.
 
 ### docker.io (docker)
 

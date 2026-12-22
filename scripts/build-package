@@ -8,7 +8,10 @@
 # builds the arm64 packages with Debian's cross toolchain; without it the
 # arm64 build root runs under qemu-user binfmt emulation. Binary packages are
 # written to out/packages/ (or $AURORA_PACKAGES_DIR), which later builds in
-# the same run also use.
+# the same run also use. Set AURORA_SBUILDRC (or SBUILD_CONFIG directly) to
+# pass a custom sbuild configuration file. AURORA_FLATPAK_GL_REPO_TAR names a
+# shared Flatpak GL build (scripts/fetch-flatpak-gl.py) for aurora-flatpak-gl;
+# when that file does not exist, the extension is built from source.
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -25,8 +28,13 @@ for argument in "$@"; do
 done
 (( ${#names[@]} > 0 )) || fail 'usage: build-package [--cross] NAME...'
 
-jobs=${AURORA_BUILD_JOBS:-10}
+jobs=${AURORA_BUILD_JOBS:-$(nproc)}
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || fail 'AURORA_BUILD_JOBS must be a positive integer'
+echo "Build parallelism: $jobs jobs (nproc=$(nproc))"
+if [[ -n ${AURORA_SBUILDRC:-} ]]; then
+  [[ -f $AURORA_SBUILDRC ]] || fail "AURORA_SBUILDRC not found: $AURORA_SBUILDRC"
+  export SBUILD_CONFIG="$AURORA_SBUILDRC"
+fi
 build_arch=$(dpkg --print-architecture)
 if (( cross )); then
   [[ $build_arch != arm64 ]] || fail '--cross is for a non-arm64 build host'
@@ -77,30 +85,36 @@ for name in "${names[@]}"; do
   # chroot; build its OSTree repository outside sbuild and attach it as an
   # orig-repo component tarball so sbuild validates and packages it cleanly.
   if [[ -f $root/packages/$name/debian/gl/build-repository.sh ]]; then
-    read -r mesa_commit mesa_archive mesa_suffix < <(python3 "$root/scripts/recipe.py" fetch "$name")
     flatpak_stage=$(mktemp -d "${TMPDIR:-/tmp}/aurora-flatpak-gl.XXXXXX")
-    flatpak_state=$flatpak_stage/state
-    flatpak_repo=$flatpak_stage/repo
-    flatpak_work=$flatpak_stage/work
-    flatpak_archive=$flatpak_stage/mesa$mesa_suffix
-    ln -s "$mesa_archive" "$flatpak_archive"
-    mkdir -p "$flatpak_state/home" "$flatpak_state/data" "$flatpak_state/cache" "$flatpak_state/config"
-    install -d -m700 "$flatpak_state/runtime"
-    echo "Building Flatpak GL repository for $name (Mesa ${mesa_commit:0:10})"
-    env \
-      HOME="$flatpak_state/home" \
-      XDG_DATA_HOME="$flatpak_state/data" \
-      XDG_CACHE_HOME="$flatpak_state/cache" \
-      XDG_CONFIG_HOME="$flatpak_state/config" \
-      XDG_RUNTIME_DIR="$flatpak_state/runtime" \
-      AURORA_MESA_COMMIT="$mesa_commit" \
-      AURORA_MESA_ARCHIVE="$flatpak_archive" \
-      AURORA_BUILD_JOBS="$jobs" \
-      dbus-run-session -- sh -e "$root/packages/$name/debian/gl/build-repository.sh" \
-        "$flatpak_repo" "$flatpak_work" 25.08 26.08
     prebuild_repo_tar=$flatpak_stage/repo.tar.gz
-    GZIP=-1 tar -C "$flatpak_stage" -czf "$prebuild_repo_tar" repo
-    rm -rf "$flatpak_state" "$flatpak_work" "$flatpak_repo"
+    if [[ -n ${AURORA_FLATPAK_GL_REPO_TAR:-} && -f $AURORA_FLATPAK_GL_REPO_TAR ]]; then
+      # debian/gl/validate-repo.sh checks its Mesa commit and contents.
+      echo "Packaging the shared Flatpak GL build for $name"
+      gzip -1 -c "$AURORA_FLATPAK_GL_REPO_TAR" > "$prebuild_repo_tar"
+    else
+      read -r mesa_commit mesa_archive mesa_suffix < <(python3 "$root/scripts/recipe.py" fetch "$name")
+      flatpak_state=$flatpak_stage/state
+      flatpak_repo=$flatpak_stage/repo
+      flatpak_work=$flatpak_stage/work
+      flatpak_archive=$flatpak_stage/mesa$mesa_suffix
+      ln -s "$mesa_archive" "$flatpak_archive"
+      mkdir -p "$flatpak_state/home" "$flatpak_state/data" "$flatpak_state/cache" "$flatpak_state/config"
+      install -d -m700 "$flatpak_state/runtime"
+      echo "Building Flatpak GL repository for $name (Mesa ${mesa_commit:0:10})"
+      env \
+        HOME="$flatpak_state/home" \
+        XDG_DATA_HOME="$flatpak_state/data" \
+        XDG_CACHE_HOME="$flatpak_state/cache" \
+        XDG_CONFIG_HOME="$flatpak_state/config" \
+        XDG_RUNTIME_DIR="$flatpak_state/runtime" \
+        AURORA_MESA_COMMIT="$mesa_commit" \
+        AURORA_MESA_ARCHIVE="$flatpak_archive" \
+        AURORA_BUILD_JOBS="$jobs" \
+        dbus-run-session -- sh -e "$root/packages/$name/debian/gl/build-repository.sh" \
+          "$flatpak_repo" "$flatpak_work" 25.08 26.08
+      GZIP=-1 tar -C "$flatpak_stage" -czf "$prebuild_repo_tar" repo
+      rm -rf "$flatpak_state" "$flatpak_work" "$flatpak_repo"
+    fi
     prepare_args+=(--component "repo=$prebuild_repo_tar")
   fi
   dsc=$(python3 "$root/scripts/recipe.py" prepare "$name" "$work" "${prepare_args[@]}")

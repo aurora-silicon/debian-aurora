@@ -5,12 +5,12 @@
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → linux-image-7.3.0-10-aurora, linux-headers-7.3.0-10-aurora, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
 | aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora16-1 |
-| update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-5 |
+| update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-14 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-16 |
 | aurora-keyring | aurora-archive-keyring | native | 2026.12.1 |
-| aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs f7444325 plus aurora-installer ae7008f0 as a component) | 0.1.0-3 |
+| aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs 16766a1f plus aurora-installer 6b6126d4 as a component) | 0.1.0-4 |
 
 ## Deviations from alarm-aurora, and why
 
@@ -20,13 +20,26 @@
 - **GRUB.** `grub-efi-arm64-bin` and `grub2-common` only: the full `grub-efi-arm64` package reinstalls GRUB on every update, which would replace aurora-platform's hardened core image. The console drop-in recognises Debian's default 5 s menu (no `GRUB_TIMEOUT_STYLE`).
 - **Presets.** `80-aurora-image.preset` with Debian's ssh unit names, plus `99-aurora-default.preset` (`disable *`): Debian ships no catch-all, and the first boot's enable-only preset pass would otherwise enable every installed unit.
 - **No per-machine keyring.** alarm-aurora's `aurora-alarm-keyring.service` initialises pacman's local master key; apt has no equivalent. `aurora-archive-keyring` ships Aurora's public key and the apt pin (priority 995 for origin "Aurora Silicon").
-- **First boot.** The pinned aurora-platform (`661f308941e2`) includes Debian image finalization, the initrd keymap check, per-install filesystem IDs, and `aurora-gpu-ready.service` to load the Apple GPU driver and wait for its DRM render node before the display manager starts. Revision 14 retires the old KDE image override so Plymouth can quit before Plasma Login. Revision 15 assigns the Root UUID with `btrfstune -M` on first boot and can resume an interrupted UUID change from an earlier initrd. Revision 16 rebuilds the initrd for the install IDs after the greeter starts, as a queued `aurora-initrd-ids.service`, instead of before it. The packaged upgrade script retired the stock override in an isolated root. A physical Debian boot remains unverified.
+- **First boot.** The pinned aurora-platform (`3ef4cd0df170`) includes Debian image finalization, the initrd keymap check, per-install filesystem IDs, and `aurora-gpu-ready.service` to load the Apple GPU driver and wait for its DRM render node before the display manager starts. Revision 14 retires the old KDE image override so Plymouth can quit before Plasma Login. Revision 15 assigns the Root UUID with `btrfstune -M` on first boot and can resume an interrupted UUID change from an earlier initrd. Revision 16 rebuilds the initrd for the install IDs after the greeter starts, as a queued `aurora-initrd-ids.service`, instead of before it. Revision 17 adds `mktemp` and `rmdir` to the initrd, so an encryption interrupted by a power cut can resume. The packaged upgrade script retired the stock override in an isolated root. A physical Debian boot remains unverified.
 - **aurora-secboot.** Debian's kernel packages run `/etc/kernel` hooks rather than kernel-install plugins, so the package adds a postinst.d/postrm.d hook calling the same `aurora-secboot hook`. A later initrd rebuild through `update-initramfs` alone does not rebuild the UKI; that needs a dracut hook and is open.
 - **aura / kernel version constraints.** alarm-aurora's `Conflicts: aurora-fido<0.2.0-2` is dropped: no older Debian aurora-fido exists. `aurora-audio` and `avd-fw` are unversioned until their Debian versions settle.
+
+## aurora-cec 0.1.13-5
+
+The CEC recipe uses aurora-platform `3ef4cd0df170`, like the first-boot
+recipe since its revision 17. On Debian testing amd64,
+`dpkg-buildpackage -A` built the architecture-independent package and
+all 23 simulated CEC tests passed. The command, two service units,
+udev rule and documentation match the previous pin byte for byte.
+The preset still enables only `aurora-cec-sleep.service`.
 
 ## aurora-platform 0.1.13-15 and aurora-cec 0.1.13-3
 
 Both recipes use the same archive at `8f0cabe3247b`. On Debian testing amd64, `dpkg-buildpackage -A` built all five architecture-independent packages. The container prevented `scripts/build-package --cross` from creating its mount namespace. All seven Root UUID tests passed against the scripts extracted from `aurora-firstboot`, including recovery from interrupted `-M` and `-U` changes on Btrfs images. The HDMI-CEC files were unchanged and all 23 CEC tests passed.
+
+## update-aura 20261023-14
+
+Built both architecture-independent packages on Debian testing amd64. The dracut hooks discard a partial firmware extraction and skip the copy when the vendor tmpfs mount fails. Temporary-root tests cover both failures and a successful handoff. Boot validation is pending.
 
 ## Linux 7.3.0-17
 

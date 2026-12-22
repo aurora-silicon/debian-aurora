@@ -8,7 +8,7 @@ Force Click. The shortcut stays in the user’s KDE settings.
 
 Click Level and optional Silent Click use polkit. The helper restores
 the saved preferences after local mounts and on HID bind. It uses the
-same directory lock and level file as aurora-platform 4814bff71842.
+same directory lock and level file as aurora-platform 247092514989.
 
 The plasma-desktop 4:6.7.4-2+aurora1 and kwin 4:6.7.4-3+aurora3 source
 packages built and unpacked with dpkg-source. A Qt probe against the

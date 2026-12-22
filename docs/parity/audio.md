@@ -5,14 +5,12 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 
 | alarm-aurora | Debian source → binaries | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| aurora-audio | aurora-audio → aurora-audio | upstream | 4.1.aurora2-16 | built (cross) |
-| speakerguardd | speakerguardd → speakerguardd | upstream (network) | 0.1.12-1 | built (cross) |
-| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-24 | source package checked, arm64 pending |
-| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-26 | recipe moved, package build pending |
-| speakersafetyd | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora1 | built (emulated; its tests, including 0002 and 0003, pass) |
-| speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles → same | native | 1.2 | built (cross) |
+| aurora-audio (+legacy-speakers) | aurora-audio → aurora-audio, aurora-audio-legacy-speakers | upstream | 4.1.aurora2-18 | built |
+| speakerguardd-v2 | speakerguardd-v2 → speakerguardd-v2 | upstream (network) | 1.0.0~alpha.2-26 | source package checked, arm64 pending |
+| aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-28 | recipe moved, package build pending |
+| (asahi-alarm's speakersafetyd) | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora2 | for the user opt-out only |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
-| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+aurora2 | source patches and GStreamer format tests checked, package build pending |
+| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+b1+aurora1 | rebuilt against 20261221T143900Z (libcamera0.8) |
 | lsp-plugins-lv2 | lsp-plugins → lsp-plugins-lv2, … | rebuild of 1.2.37-1 | 1.2.37-1+aurora1 | built (cross) |
 | bankstown | bankstown-lv2 | debian | 1.1.0-3+b10 | debian |
 | triforce-lv2 | triforce-lv2 | debian | 0.4.0-1 | debian |
@@ -26,7 +24,7 @@ Debian name:
 
 - `aurora-audio` depends on `alsa-ucm-conf-aurora`, `pipewire-audio`,
   `libspa-0.2-modules-extra`, `wireplumber (>= 0.5.16)`, `bankstown-lv2`,
-  `triforce-lv2`, `lsp-plugins-lv2`, `speakersafetyd`, `speakerguardd`,
+  `triforce-lv2`, `lsp-plugins-lv2`,
   `alsa-utils (>= 1.2.16-1+aurora1)` (alarm-aurora: `alsa-utils-aurora`),
   `speakerguardd-v2 (>= 1.0.0~alpha.2-1)` and
   `aurora-speaker-upgrade (>= 0.1-1)`. It provides, conflicts with and
@@ -42,64 +40,45 @@ Debian name:
   never satisfy it, whatever its version. `libspa-0.2-modules-extra` carries
   the SPA LV2 filter-graph plugin split out of `libspa-0.2-modules` in
   PipeWire 1.6.11+. aurora-audio and speakerguardd-v2
-  depend on each other, as in alarm-aurora; neither has a maintainer script
-  that needs the other configured.
-- `speakersafetyd-aurora-profiles` depends on
-  `speakersafetyd (>= 3.0.0-1+aurora1)`, the first build that tries a
-  machine's own configuration (j575c.conf needs it). It is pulled by
-  aurora-boot in alarm-aurora, not by aurora-audio; that stays so here.
+  depend on each other, as in alarm-aurora; aurora-audio's postinst only
+  masks and enables units, which needs the other unpacked, not configured.
 - `aurora-speaker-upgrade` depends on `python3`, `python3-cryptography`,
   `util-linux`, `alsa-utils` and `systemd`, and suggests `speakerguardd-v2`
   and `lzfse` (alarm-aurora's optdepends).
 
 How the speakers are held (alarm-aurora's and fedora-aurora's chain):
 
-- speakerguardd v2 is the only speaker stack (aurora-audio 4.1.aurora2-5).
-  aurora-audio requires speakerguardd-v2 and aurora-speaker-upgrade, conflicts
-  with and replaces the speakersafetyd (<< 3.0.0-1+aurora2),
-  speakersafetyd-aurora-profiles (<< 1.3) and speakerguardd 0.1 builds this
-  repository shipped, and installs no Asahi speaker graph, so an upgrade
-  removes the legacy daemons. aurora-speaker-upgrade.service is enabled: at
-  boot it moves a Mac whose own tuning passes the silent self-check to v2; a
-  refused Mac keeps its speakers at the kernel's floor. The speakersafetyd,
-  speakersafetyd-aurora-profiles and speakerguardd source packages stay in
-  the repository for a user who installs one on purpose; no install pulls
-  them. The older notes below describe the opt-in period.
-
-Opt-in period (before aurora-audio 4.1.aurora2-5):
-
-- speakerguardd v2 is opt in, and the legacy daemons are deprecated. A
-  fresh install keeps speakersafetyd (with the profiles) and, on the J700,
-  speakerguardd 0.1 on the Macs they support, until the user runs
-  `aurora-speaker-upgrade`. The pinned kernel is a dual kernel: at every
-  card bind the legacy "Speaker Volume Unlock" interface is in charge, and
-  the gate admits v2 only after aurora-speaker-upgrade wrote its setting
-  (`/var/lib/aurora-speaker-upgrade/interface`). alarm-aurora and
-  fedora-aurora enable aurora-speaker-upgrade.service, which makes that
-  switch at the next boot; here it is installed disabled. While a legacy
-  daemon holds the speakers, aurora-speaker-upgrade's notice says the legacy
-  protection is deprecated and asks the user to bring up v2 and report the
-  result (console and SSH logins through `/etc/update-motd.d`, once per user
-  in the desktop through `/etc/xdg/autostart`, both silent once v2 holds the
-  speakers).
-
+- speakerguardd v2 is the only speaker stack an install gets. aurora-audio
+  requires speakerguardd-v2 and aurora-speaker-upgrade, and conflicts with and
+  replaces the speakersafetyd (<< 3.0.0-1+aurora2),
+  speakersafetyd-aurora-profiles and speakerguardd 0.1 builds this repository
+  shipped. Its postinst runs `aurora-speaker-stack migrate --on-upgrade`, which
+  masks the old daemons. aurora-speaker-upgrade.service is enabled: at boot it
+  moves a Mac whose own tuning passes the silent self-check to v2; a refused
+  Mac keeps its speakers at the kernel's floor.
+- Since 4.1.aurora2-18, aurora-audio installs no Asahi speaker graph, FIR or volume
+  lock on any Mac (`0001-install-no-speaker-graphs.patch`, as alarm-aurora and
+  fedora-aurora). Earlier builds still installed 20 graphs.
+- A user can opt out with `sudo aurora-speaker-stack select speakersafetyd`. It
+  installs speakersafetyd and aurora-audio-legacy-speakers (the Asahi graphs,
+  their FIRs and the volume lock), checks that the Mac's whole speaker chain is
+  there, and only then switches. The choice is kept in
+  /etc/aurora/speaker-stack.conf and later upgrades respect it;
+  `select sgv2` goes back. No package pulls either of the two in. It refuses
+  on Macs without an Asahi speaker graph.
 - The kernel keeps the speakers at its safe level until a protection daemon
   takes the lock. No package here writes a speaker amplifier control or
-  unlocks the speakers: the only writers are speakersafetyd, speakerguardd
-  0.1 and the speakerguardd v2 supervisor. alsactl (patched) now skips a
+  unlocks the speakers: the only writers are the speakerguardd v2 supervisor
+  and, after the user's opt-out, speakersafetyd. alsactl (patched) now skips a
   control another process has locked instead of failing on it; it never
   could write one.
-- speakerguardd-v2 installs `60-speakerguardd-v2-gate.conf` drop-ins on
-  `speakersafetyd.service` and `speakerguardd.service`
-  (`ExecCondition=+/usr/libexec/speakerguardd-v2/speakerguardd-gate legacy`),
-  and every v2 unit carries the gate too, so exactly one stack holds the
-  speakers on each boot. The v2 supervisor starts only on a Mac that
+- Every v2 unit carries the speakerguardd gate, and the kernel refuses
+  speakersafetyd's interface unless root selected it since the card appeared,
+  so exactly one stack holds the speakers on each boot. The v2 supervisor starts only on a Mac that
   aurora-speaker-upgrade switched and whose own tuning passed compilation,
   the parity attestation and the silent wiring self-check; provisioning
   compiles the protection parameters from the Mac's own tuning bundle at run
   time. Any failure fails closed.
-- speakerguardd 0.1 adds `50-j700-guard.conf` to `speakersafetyd.service`:
-  speakersafetyd stands down on the J700, which has no speaker sense.
 - The generated units were compared line by line with what alarm-aurora's
   prepare() produces from the same pin: identical apart from the program
   directory (`/usr/libexec/speakerguardd-v2` instead of
@@ -115,8 +94,7 @@ Current service enablement through debhelper
 | speakerguardd-v2-provision/-selfcheck/-switchtest/-seat.service | no (pulled by the supervisor's Requires=) | never |
 | user: speakerguardd-v2-graph.service, speakerguardd-v2-session.service | yes (global, WantedBy=pipewire.service) | never (compat 13 does not restart user units) |
 | aurora-speaker-upgrade.service | yes | never (`--no-start`) |
-| speakerguardd.service | no (udev starts it for the J700 card) | a running daemon is restarted on upgrade, as fedora-aurora does |
-| speakersafetyd.service | no (Debian's packaging, udev starts it) | as Debian: a running daemon is restarted on upgrade |
+| speakersafetyd.service | masked unless the user selected speakersafetyd | as Debian: a running daemon is restarted on upgrade |
 
 The presets say the same, so a full `systemctl preset` (aurora-boot ends
 the presets with `disable *`) keeps them: speakerguardd-v2 ships
@@ -130,8 +108,7 @@ which their gate keeps from running until the Mac is switched.
 Debian testing ships rust-speakersafetyd 3.0.0-1; alarm-aurora and
 fedora-aurora ship 2.0.1 with downstream patches. The Aurora stack needs
 2.0.1's daemon (its model, configuration format, flag file
-`/run/speakersafetyd/speakersafetyd.flag`, which speakerguardd 0.1 and the
-warm-restart drop-in rely on, unit name and udev activation) plus Aurora's
+`/run/speakersafetyd/speakersafetyd.flag`, unit name and udev activation) plus Aurora's
 0002 and 0003. Comparing the trees:
 
 - 3.0.0 is 2.0.1 with alarm-aurora's 0001 (j504 speaker names) merged, a
@@ -143,13 +120,11 @@ warm-restart drop-in rely on, unit name and udev activation) plus Aurora's
   in packages/speakersafetyd/patches. Debian 3.0.0 plus both is
   byte-for-byte alarm-aurora's patched 2.0.1 apart from the licence headers
   and the timestamp line.
-- The profiles were checked against 3.0.0's j316.conf and j575.conf: the
-  model values they reuse are unchanged.
 
 So the rebuild of Debian's 3.0.0 runs the same daemon as alarm-aurora's
 2.0.1-1.2, and 0001 is dropped (upstream has it).
 
-Why Aurora's build wins: 3.0.0-1+aurora1 sorts above Debian's 3.0.0-1. With
+Why Aurora's build wins: 3.0.0-1+aurora2 sorts above Debian's 3.0.0-1. With
 the planned pin of the Aurora repository at 990, Aurora's build stays the
 candidate when Debian uploads a newer speakersafetyd (990 beats 500
 regardless of version), so no epoch is needed on fresh installs or upgrades.
@@ -168,12 +143,14 @@ need an epoch or a pin of 1000 or more to replace an installed Debian build.)
 
 ### aurora-audio (upstream, arch all)
 
-Pinned fork c967141 with alarm-aurora's
-`0001-restore-legacy-speaker-graphs.patch` as a quilt patch, and
-`99-aurora-speaker-irq.conf` in `/usr/share/wireplumber/wireplumber.conf.d/`.
-The build checks, like alarm-aurora's check(), that the j316, j413, j616
-and j700 speaker graphs and j700/48.wav are installed and named in
-99-asahi.conf. Deviations:
+The pinned fork is installed from a tree with alarm-aurora's
+`0001-install-no-speaker-graphs.patch`, plus `99-aurora-speaker-irq.conf` in
+`/usr/share/wireplumber/wireplumber.conf.d/`. aurora-audio-legacy-speakers is
+cut from a full install of the same source with alarm-aurora's
+`0002-legacy-speakers-restore-plan-a-boards.patch` by `gen-legacy-speakers.py`.
+The build fails if aurora-audio has a speaker graph, a speaker FIR, a raw
+speaker rule or the volume lock, or if the two packages share a file.
+aurora-speaker-stack is alarm-aurora's, with an apt branch. Deviations:
 
 - Not carried: `90-aurora-audio.conf` (mkinitcpio `MODULES+=(snd-seq)`) and
   its pacman hook. fedora-aurora carries snd-seq in the initramfs because
@@ -191,24 +168,20 @@ and j700 speaker graphs and j700/48.wav are installed and named in
 - `pipewire-audio` is Debian's metapackage (pipewire-pulse, pipewire-alsa,
   wireplumber, libspa-0.2-bluetooth); Arch's `pipewire-audio` is the split
   that carries the SPA plugins. Both end with the same plugins installed.
-- As upstream asahi-audio does, `asahi-lock-volume.lua` holds the raw
-  speaker route at 100 % unmuted (the DSP graph carries the volume); the
-  speaker level stays bounded by the kernel and the protection daemon.
-
-### speakerguardd (upstream, network)
-
-Built with `cargo build --locked --release` (crates.io, only `libc`) and
-Debian's rustc/cargo; cross-builds with `libstd-rust-dev:arm64` and the
-cross linker. The unit is rewritten to name only AppleJ700 (exactly one
-ExecStart, verified). `use-feedback-guard` goes to
-`/usr/libexec/speakerguardd/` (alarm-aurora: `/usr/lib/speakerguardd/`,
-fedora-aurora: libexec), and `50-j700-guard.conf` points there. alarm-aurora
-lists `alsa-lib` as a dependency; the binary does not link it (the crate
-uses only libc), so `${shlibs:Depends}` (libc6, libgcc-s1) is all it needs.
 
 ### speakerguardd-v2 (upstream, network)
 
-Revision 23 uses [6fd616d1](https://github.com/aurora-silicon/speakerguardd/commit/6fd616d16ca2fcf7158f622b0f06fd45bcc95bb6)
+Revision 26 uses [8fda6b07](https://github.com/aurora-silicon/speakerguardd/commit/8fda6b077471fb1fe02e2220e36f876709d23da2).
+The self-check accepts Macs whose speaker graph has no sense node, and the
+upgrade also works on a second try (speakerguardd#463, #461). A missing sound card
+no longer holds the login screen for 35 seconds (speakerguardd#462).
+
+Revision 25 used [bc6e92f3](https://github.com/aurora-silicon/speakerguardd/commit/bc6e92f3bdb4859f52f04aeca7896142649c7764).
+When no usable sink is chosen, the session helper makes the voicing sink the
+default (speakerguardd#455). A sink the user chose is left alone. It also
+brings in speakerguardd#447, #448, #449, #450, #456 and #457.
+
+Revision 23 used [6fd616d1](https://github.com/aurora-silicon/speakerguardd/commit/6fd616d16ca2fcf7158f622b0f06fd45bcc95bb6)
 (speakerguardd main 83396b9f plus speakerguardd#451). With no user yet (a
 fresh install's first boot), provisioning is recorded as deferred instead of
 failed: nothing is granted, the self-check and the supervisor are skipped
@@ -233,7 +206,7 @@ runs none (sbuild sets nocheck). The Python suites pass on the pinned source.
 
 ### aurora-speaker-upgrade (upstream, arch all)
 
-Revision 26 pins the same 6fd616d1 source as the v2 daemon (revision 25, d08c18e3, built on amd64). The package
+Revision 28 pins the same 8fda6b07 source as the v2 daemon. The package
 installs the unit for the next boot with `dh_installsystemd --no-start`.
 The image builder checks for the link in `multi-user.target.wants`.
 
@@ -254,15 +227,6 @@ See above. Debian's librust-*-dev build dependencies are not installable
 for a cross build (`librust-configparser-dev:arm64` needs
 `librust-async-std-1+default-dev:arm64`, which has no installable
 candidate), so the recipe sets `"cross": false`.
-
-### speakersafetyd-aurora-profiles (native, arch all)
-
-alarm-aurora's four files unchanged (sha256 checked): j616.conf and
-j575c.conf in `/usr/share/speakersafetyd/apple/`,
-`96-speakersafetyd-aurora.rules` in `/usr/lib/udev/rules.d/`, and
-`50-aurora-warm-restart.conf` as a drop-in for speakersafetyd.service.
-Debian's speakersafetyd ships neither j616.conf nor j575c.conf, so there is
-no file conflict. Version 1.2 encodes alarm-aurora's 1-2.
 
 ### alsa-utils (rebuild)
 
@@ -315,10 +279,9 @@ not run it. Open question whether it is wanted in native builds.
 apt, simulating an empty arm64 system with the snapshot's arm64 index plus
 these packages and alsa-ucm-conf-aurora:
 
-- `install aurora-audio speakersafetyd-aurora-profiles lzfse` picks every
+- `install aurora-audio lzfse` picks every
   Aurora build (alsa-utils, libspa-0.2-modules and pipewire, lsp-plugins-lv2,
-  speakersafetyd 3.0.0-1+aurora1, speakerguardd, speakerguardd-v2,
-  aurora-speaker-upgrade, aurora-audio, the profiles) and Debian's
+  speakerguardd-v2, aurora-speaker-upgrade, aurora-audio) and Debian's
   wireplumber 0.5.19, bankstown-lv2, triforce-lv2 and lzfse.
 - `install aurora-audio asahi-audio` is refused (aurora-audio conflicts
   with asahi-audio).
@@ -335,18 +298,9 @@ these packages and alsa-ucm-conf-aurora:
 
 ## Decisions
 
-- Speaker protection (2026-11-21, superseded by aurora-audio 4.1.aurora2-5). The legacy
-  daemons stay installed and keep the speakers of the Macs they support:
-  speakersafetyd with its models (Debian's, plus j616.conf and j575c.conf in
-  speakersafetyd-aurora-profiles) and speakerguardd 0.1 with
-  conf/apple/j700.conf. They run on fixed per-model values, not values from
-  the machine, so they are a deliberate exception to "speakerguardd v2
-  only" and to the hardware-safety rule, and they are deprecated: users are
-  told so and asked to bring up v2 (above). speakerguardd v2, which takes
-  its values from the Mac, is opt in through aurora-speaker-upgrade. This is
-  expected to change soon: when v2 becomes the default, aurora-speaker-upgrade
-  gets its preset back, and the legacy daemons and profiles are later
-  removed.
+- Speaker protection (2026-12-21): speakerguardd v2 on every install, and
+  speakersafetyd only for a user who selects it. The speakerguardd 0.1 and
+  speakersafetyd-aurora-profiles packages are removed.
 - Pins: aurora-archive-keyring pins Debian's speakersafetyd, asahi-audio and
   alsa-ucm-conf-asahi at -1.
 

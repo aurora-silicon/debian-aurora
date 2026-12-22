@@ -13,14 +13,15 @@ ones was a cross build (`build-package --cross`) on amd64.
 | plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora1 | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
 | mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
-| gnome-shell-aurora | gnome-shell | gnome-shell, gnome-shell-common | rebuild | 51.0-3+aurora1 | recipe (six alarm-aurora patches applied cleanly to Forky 51.0-3, native arm64 CI build pending) |
+| gnome-shell-aurora | gnome-shell | gnome-shell, gnome-shell-common | stock | Debian testing | not rebuilt for Beta 1: the 51.0-4+aurora rebuild failed its multiMonitor test (fatal Gjs-CRITICAL at shell teardown); the six alarm-aurora patches return once it builds and passes |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
-| aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 1 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
+| aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 3 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
 | plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-2+aurora1 | recipe (synced to Forky 26.134.222-2) |
 | plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
-| power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+aurora2 | recipe (emulated build pending) |
-| upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora1 | recipe (synced to Forky 1.91.6-1) |
+| power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+b1+aurora1 | recipe (emulated build pending) |
+| upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora2 | rebuilt against 20261221T143900Z (idevice/libplist-2.0-12 enabled) |
+| wlroots0.20 | wlroots | libwlroots-0.20, libwlroots-0.20-dev, libwlroots-0.20-examples | rebuild | 0.20.2-1+aurora1 | built (cross) |
 
 ## kwin
 
@@ -366,7 +367,7 @@ checks on both Macs are still pending.
 ## Built-in trackpad clicks
 
 GNOME Settings 1:51.1-2+aurora7 depends on aurora-trackpad-click.
-The helper from aurora-platform 4814bff7 checks for a pressure pad with
+The helper from aurora-platform 24709251 checks for a pressure pad with
 host feedback and a sibling actuator. The active local user can set
 Click Level (Light, Medium, Firm) and Force Click Key (No Key, Info, F13)
 for all users. Each row stays hidden if its probe fails.
@@ -382,3 +383,14 @@ helper package built and passed 13 tests. The patched Mouse & Touchpad
 Blueprint compiled and both rows passed an Xvfb exercise with simulated
 authorization and synthetic input devices. The arm64 Settings build,
 installed authorization, boot and rebind still need verification.
+
+## wlroots
+
+Rebuilds Debian testing's `wlroots` `0.20.2-1` with upstream commit
+`3a4773d89a465841e5fdecbe420f1ab6c0041277` (`wlroots!4123` / MR 5488),
+which skips `drm_legacy_crtc_set_gamma()` when a CRTC has neither a
+`GAMMA_LUT` property nor a legacy gamma size (`legacy_gamma_size == 0`,
+as on `apple-dcp`). Without this fix, the first commit after turning a
+display off and back on in Sway/wlroots compositors fails and leaves the
+screen dark. Drop this rebuild once Debian testing ships `wlroots`
+`0.20.3` or later.

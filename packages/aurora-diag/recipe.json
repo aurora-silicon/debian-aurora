@@ -1,11 +1,11 @@
 {
   "source": "aurora-diag",
-  "version": "0.6.0-4",
+  "version": "0.6.0-5",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-diag"
   },
-  "changes": "Check drm_aurora telemetry and GPU readiness. Report passive speaker coverage as partial.\nAurora's bring-up diagnostics and regression checks for Apple silicon Macs (development only), as alarm-aurora packages them.",
+  "changes": "Report HDR capabilities and distinguish unavailable logs and failed audio discovery from clean results.\nAurora's bring-up diagnostics and regression checks for Apple silicon Macs (development only), as alarm-aurora packages them.",
   "alarm": [
     "aurora-diag"
   ]

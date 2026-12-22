@@ -95,6 +95,7 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	CC=clang bash $(BUILD)/steam-native/proton/test-yield-spin-backoff.sh $(BUILD)/ntdll-build/ge/wine
 	python3 -B debian/verify-proton.py \
 		$(BUILD)/bundle/files/lib/wine/aarch64-unix/ntdll.so \
 		$(BUILD)/ntdll-build/ge/wine/build/dlls/ntdll/ntdll.so
