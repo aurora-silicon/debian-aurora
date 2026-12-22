@@ -139,6 +139,9 @@ class CheckBasicsTests(unittest.TestCase):
         write(u / 'lib/systemd/system/systemd-timesyncd.service', '[Service]\nExecStart=/usr/lib/systemd/systemd-timesyncd\n')
         link(e / 'systemd/system/sysinit.target.wants/systemd-timesyncd.service',
              '/usr/lib/systemd/system/systemd-timesyncd.service')
+        write(root / 'var/lib/dpkg/status', '\n\n'.join(
+            f'Package: {name}\nStatus: install ok installed\nVersion: 1' for name in
+            ('bash-completion', 'man-db', 'manpages', 'reportbug', 'wget')) + '\n')
         write(e / 'apt/sources.list.d/aurora.sources', aurora_source('testing', 'aurora'))
         write(e / 'apt/preferences.d/aurora.pref',
               (ROOT / 'packages/aurora-archive-keyring/aurora.pref').read_text())
@@ -479,6 +482,15 @@ class CheckBasicsTests(unittest.TestCase):
         self.assert_fails('gnome', lambda root: (
             root / 'etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service').unlink(),
             'systemd-timesyncd.service is installed but not enabled')
+
+    def test_image_without_debians_standard_system_fails(self):
+        def without_manpages(root):
+            status = root / 'var/lib/dpkg/status'
+            write(status, status.read_text().replace('Package: manpages\n', 'Package: other\n'))
+        for profile in ('gnome', 'kde', 'minimal'):
+            with self.subTest(profile=profile):
+                self.assert_fails(profile, without_manpages, 'no manpages')
+                self.fresh()
 
     def test_chrony_instead_of_timesyncd_passes(self):
         def mutate(root):

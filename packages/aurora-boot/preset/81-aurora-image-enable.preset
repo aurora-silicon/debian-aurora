@@ -52,4 +52,8 @@ enable e2scrub_reap.service
 enable fstrim.timer
 enable logrotate.timer
 enable man-db.timer
+enable anacron.service
+enable anacron.timer
+enable apt-listchanges.timer
+enable wtmpdb-update-boot.service
 enable fwupd-refresh.timer

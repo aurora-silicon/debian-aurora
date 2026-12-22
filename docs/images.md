@@ -51,6 +51,7 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 - Desktops install with recommendations, which bring Debian's desktop applications. Minimal images install without them.
 - Debian splits what Arch's `linux-firmware` carries. The images add `firmware-realtek`, `firmware-mediatek` and `firmware-atheros` to `firmware-linux`, for the USB network adapters alarm-aurora supports (r8152, mt76, ath9k_htc).
 - NetworkManager's Wi-Fi backend, `wpasupplicant`, is listed explicitly: minimal images install without recommendations, and Debian's `network-manager` only recommends it.
+- Every image carries Debian's standard system, the packages with `Priority: standard` (`scripts/standard-packages`), as an install with Debian's own installer does.
 - SDDM is excluded. `kde-plasma-desktop` recommends it, and the install refuses it (`sddm-`). Plasma Login is the KDE display manager: its greeter runs on KWin Wayland at the display's scale. Plymouth quits after first boot and GPU setup. Plasma Login waits for Plymouth to release the display.
 
 ### Locale and accounts
@@ -77,7 +78,7 @@ An install's first boot applies every preset in enable-only mode. Debian ships n
   - `polkit-agent-helper.socket`: Debian's polkitd (127 and later) installs `polkit-agent-helper-1` without the set-user-ID bit on systemd systems and reaches it only through this socket, so with it off no graphical authentication prompt works (`check-basics.py`'s privileges check);
   - CUPS (`cups.socket`, `cups.path`, `cups.service`), `cups-browsed` and Avahi: printing and printer/`.local` discovery, as Debian's packages enable them (`check-basics.py`'s printing check);
   - `systemd-timesyncd`: the network time service. Debian's systemd only recommends it and the image installs without recommends, so `aurora-boot` depends on it (`check-basics.py`'s time check);
-  - Debian's maintenance jobs: apt's daily timers, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim`, `logrotate`, `man-db` and `fwupd-refresh`.
+  - Debian's maintenance jobs: apt's daily timers, `anacron`, `apt-listchanges`, `wtmpdb`, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim`, `logrotate`, `man-db` and `fwupd-refresh`.
 
   Debian's ifupdown (`networking.service`) stays off, because NetworkManager runs the network.
 

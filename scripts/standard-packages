@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Print Debian's standard system: the packages with Priority: standard.
+
+  apt-cache dumpavail | scripts/standard-packages
+
+debian-installer's "standard system utilities" task selects packages the same
+way. Taking them from the archive's index follows Debian when it changes them.
+"""
+import re
+import sys
+
+names = set()
+for stanza in sys.stdin.read().split('\n\n'):
+    fields = dict(re.findall(r'^(Package|Priority): (\S+)$', stanza, re.M))
+    if fields.get('Priority') == 'standard':
+        names.add(fields['Package'])
+# Debian has about 40. A short list means a broken index, not a small Debian.
+if len(names) < 20:
+    sys.exit(f'only {len(names)} packages with Priority: standard: is the package index complete?')
+print('\n'.join(sorted(names)))
