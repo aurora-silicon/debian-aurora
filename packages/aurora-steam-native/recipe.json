@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612202008.048670c2edc-1",
+  "version": "1:0+git202612202008.048670c2edc-2",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Restore execute permissions on shader replay and driver query helpers in existing Steam installations (048670c2edc).",
+  "changes": "Depend on steam-devices and load uinput on installation, so that Steam Input and the controllers Steam drives itself (DualSense, Switch Pro, 8BitDo, Steam Controller) work for the logged-in user.",
   "alarm": [
     "aurora-steam-native",
     "steam"

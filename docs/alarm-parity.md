@@ -28,6 +28,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | avd-fw | avd-fw | upstream | built (images match alarm-aurora's hashes) |
 | fex-emu (+fex-emu-steam) | fex-emu | upstream | built (no x86-64 root filesystem provider yet) |
 | aurora-steam-native (steam) | aurora-steam-native | upstream | built |
+| steam-devices | steam-devices | Debian's package | in main for arm64; `steam` depends on it |
 | aurora-proton | aurora-proton | native (network, native-only) | recipe (native arm64 CI build pending) |
 
 ## Audio and speaker safety

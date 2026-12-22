@@ -11,7 +11,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612200912.735512b5587-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
-| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612202008.048670c2edc-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
+| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612202008.048670c2edc-2 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
 | aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora6 | FEX pins match fex-emu, Wine yield backoff tested on the patched GE tree, native arm64 build pending |
 
 ## mesa
@@ -315,7 +315,9 @@ update-grub. Dependencies mapped to Debian: aurora-userpages, fex-emu,
 libgtk2.0-0t64, libibus-1.0-5, libopenal1, lsof, python3, util-linux;
 Recommends aurora-proton, gir1.2-adw-1, gir1.2-gtk-4.0, libnotify-bin,
 mangohud, mesa-aurora-fex-guest, mesa-vulkan-drivers, python3-gi. steam
-depends on aurora-gamemode, python3 and systemd and conflicts with Debian's
+depends on aurora-gamemode, kmod, python3, steam-devices (Debian's udev rules
+for game controllers and `/dev/uinput`) and systemd, loads uinput when it is
+installed so controllers work before the next boot, and conflicts with Debian's
 steam-installer and steam-launcher (same /usr/share/applications/steam.desktop;
 they are x86 only). Epoch 1, as alarm-aurora's: steam-devices declares
 relations on `steam (<< 1.0.0.51-1~)`, which an unversioned 0+git would match.
