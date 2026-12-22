@@ -32,8 +32,8 @@ DUMMY_DEPS = (
     ('avd-fw', '1.0-1'),
     ('aurora-stage2-trial', '1.0-1'),
     ('pahole', '1.29-1'),
-    # The first version that boots kernels named <version>-aurora<N>.
-    ('update-aura', '20261023-17'),
+    # The first version that never boots a kernel without its initrd (debian-aurora#352).
+    ('update-aura', '20261023-18'),
 )
 
 

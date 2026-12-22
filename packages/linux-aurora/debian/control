@@ -10,7 +10,7 @@ Rules-Requires-Root: no
 Package: linux-image-7.4.0-aurora3
 Architecture: arm64
 Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
- update-aura (>= 20261023-17), ${misc:Depends}
+ update-aura (>= 20261023-18), ${misc:Depends}
 # drm/aurora drives M3 and newer GPUs; older Mesa does not find them under it.
 Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109)
 Recommends: apparmor, firmware-linux-free
