@@ -18,7 +18,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
 | aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | both arm64 packages built and checked |
-| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora1 | built (cross) |
+| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora2 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-11 | source and staged install checked |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
@@ -261,13 +261,14 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
 - Backends use Debian's multiarch directory `/usr/lib/aarch64-linux-gnu/aurora-camera-denoise`. Arch uses `/usr/lib/aurora-camera-denoise`. Debian also installs README.md and docs/.
 - [Upstream documents the ANE model source](https://github.com/aurora-silicon/camera-denoise/blob/3e8792dd1c8042f0e2c314a45330b892f3b6f052/docs/ane-backend.md). The project trained the weights on its own clips and uses `tools/ane/build-model.py` and vane to compile the programs.
 
-### libinput (rebuild, 1.33.1-1+aurora1)
+### libinput (rebuild, 1.33.1-1+aurora2)
 
 Take libinput 1.33.1-1 from the December 20, 2026 Debian unstable
-source snapshot. The image and build root stay on testing. The seven
+source snapshot. The image and build root stay on testing. The eight
 patches from alarm-aurora apply unchanged and cover typing, palm
-rejection, resting contacts and gesture recognition when a finger
-is replaced.
+rejection, resting contacts, gesture recognition when a finger is
+replaced, and the J813 (13" M5 MacBook Air) `AttrTouchSizeRange=20:10`
+quirk.
 
 ### aurora-neo-platform-config (upstream, 0.1.0-4, all)
 

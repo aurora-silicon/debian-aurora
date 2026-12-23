@@ -197,6 +197,34 @@ class DebianRecipeAdapterTests(unittest.TestCase):
         module.update_recipe(self.root, item, TODAY)
         self.assertEqual(self.recipe_version('aura'), f'{upstream}-{int(old_rev) + 1}')
 
+    def test_aura_lagging_upstream_version_keeps_point_release_and_bumps_revision(self):
+        self.assertEqual(module.deb_prerelease('1.0.0b23.1'), '1.0.0~b23.1')
+        old_ver = self.recipe_version('aura')
+        upstream, old_rev = module.split_deb_version(old_ver)
+        old_pin_ver = tl.load_pins(self.root)['aura']['version']
+        # Simulate aura main VERSION lagging behind a packaged hotfix point release
+        # (e.g. recipe at 1.0.0~b23.1-1 while upstream VERSION still reads 1.0.0b23).
+        base = int(re.fullmatch(r'1\.0\.0~b(\d+)(?:\.\d+)?', upstream)[1])
+        lagging = f'1.0.0b{base}' if '.' in upstream.split('~b', 1)[1] else f'1.0.0b{base - 1}'
+        archive = self.root / 'aura-lagging.tar.gz'
+        make_archive(archive, f'aura-{NEW}', {'VERSION': f'{lagging}\n'})
+        item = self.prepare_item('aura', archive_path=str(archive))
+        module.update_recipe(self.root, item, TODAY)
+        self.assertEqual(self.recipe_version('aura'), f'{upstream}-{int(old_rev) + 1}')
+        self.assertEqual(tl.load_pins(self.root)['aura']['version'], old_pin_ver)
+
+    def test_aura_dotted_point_release_advances_upstream_version(self):
+        old_ver = self.recipe_version('aura')
+        upstream, _ = module.split_deb_version(old_ver)
+        match = re.fullmatch(r'1\.0\.0~b(\d+)(?:\.(\d+))?', upstream)
+        nxt_point = f'1.0.0b{match[1]}.{int(match[2] or 0) + 1}'
+        archive = self.root / 'aura-point.tar.gz'
+        make_archive(archive, f'aura-{NEW}', {'VERSION': f'{nxt_point}\n'})
+        item = self.prepare_item('aura', archive_path=str(archive))
+        module.update_recipe(self.root, item, TODAY)
+        self.assertEqual(self.recipe_version('aura'), f'{module.deb_prerelease(nxt_point)}-1')
+        self.assertEqual(tl.load_pins(self.root)['aura']['version'], nxt_point)
+
     def test_uboot_fex_steam_and_simple_recipes(self):
         uboot_old = self.recipe_version('uboot-aurora')
         old_num = int(re.search(r'\.aurora(\d+)-', uboot_old)[1])

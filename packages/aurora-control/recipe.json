@@ -1,0 +1,12 @@
+{
+  "source": "aurora-control",
+  "version": "1.0-1",
+  "kind": "upstream",
+  "upstream": {
+    "pin": "aurora-control"
+  },
+  "changes": "Show or hide the notch area of the built-in screen with one command: aurora-control notch on|off.",
+  "alarm": [
+    "aurora-control"
+  ]
+}
