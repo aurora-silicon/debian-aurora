@@ -33,6 +33,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'ReadWritePaths=-/var/lib/adduser -/run/adduser' accounts-daemon-adduser.conf
 	grep -qx 'd /var/lib/adduser 0755 root root -' aurora-adduser.tmpfiles
 	grep -qx 'f /run/adduser 0644 root root -' aurora-adduser.tmpfiles
+	grep -qx 'ExecStart=/usr/libexec/gnome-initial-setup-copy-worker --src=/run/gdm3/gnome-initial-setup' gnome-initial-setup-copy-worker.conf
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -68,6 +69,7 @@ override_dh_auto_install:
 	done
 	install -Dm644 90-aurora-vaapi $(PKG)/etc/chromium.d/90-aurora-vaapi
 	install -Dm644 mpv.conf $(PKG)/etc/mpv/mpv.conf
+	install -Dm644 gnome-initial-setup-copy-worker.conf $(SYSTEMD)/user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf
 	install -Dm644 nm-dispatcher-persist.conf $(SYSTEMD)/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf
 	install -Dm644 99-aurora-mthp-2m.conf $(PKG)/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf
 	install -Dm644 binfmt-eager-mount.conf $(SYSTEMD)/system/systemd-binfmt.service.d/50-aurora-eager-mount.conf

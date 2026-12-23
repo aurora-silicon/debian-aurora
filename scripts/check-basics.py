@@ -39,10 +39,12 @@ with Debian's file names:
   boot       GRUB finds /boot by filesystem UUID on the startup disk only:
              no partition number in the core, no lookup without a hint
 
-and two of Debian's own:
+and three of Debian's own:
 
   accounts   accounts-daemon, which creates users for GNOME's first setup and
              for GNOME's and Plasma's settings, may write what adduser keeps
+  setup      the choices made in GNOME's first setup reach the new account: the
+             worker that copies them looks in the folder that GDM writes
   apt        the image follows an Aurora channel at that channel's
              distribution, with Aurora's key, pins Aurora Silicon above
              APT::Default-Release (990) without forcing downgrades, and no
@@ -506,10 +508,10 @@ def check_greeter(root, profile):
     return None
 
 
-def unit_text(root, unit):
-    """A system unit and its drop-ins in the order systemd reads them, continued lines joined."""
+def unit_text(root, unit, manager='system'):
+    """A unit and its drop-ins in the order systemd reads them, continued lines joined."""
     fragments = {}
-    for directory in ('/usr/lib/systemd/system', '/etc/systemd/system'):
+    for directory in (f'/usr/lib/systemd/{manager}', f'/etc/systemd/{manager}'):
         if root.path(f'{directory}/{unit}').is_file():
             fragments[''] = f'{directory}/{unit}'
         for path in root.path(f'{directory}/{unit}.d').glob('*.conf'):
@@ -549,6 +551,38 @@ def check_accounts(root):
     closed = [path for path in kept if not any(PurePosixPath(path).is_relative_to(parent) for parent in writable)]
     if closed:
         return f'{service} may not write {" and ".join(closed)}, which adduser needs to create a user'
+    return None
+
+
+# GNOME's first setup runs as a temporary user. GDM then moves that user's home
+# to gnome-initial-setup in GDM's run folder, and at the first login this
+# worker copies the settings from there into the new account. Both programs
+# carry the folder they were built with; the worker's --src overrides it.
+SETUP_WORKER = 'gnome-initial-setup-copy-worker'
+SETUP_FOLDER = re.compile(rb'/run/[\w./-]*gnome-initial-setup(?=\0)')
+
+
+def built_in_setup_folder(root, program):
+    path = root.path(program)
+    found = SETUP_FOLDER.search(path.read_bytes()) if path.is_file() else None
+    return found and found[0].decode()
+
+
+def check_setup(root):
+    """The worker reads the folder that GDM writes.
+
+    A worker that finds no folder succeeds without a message, so nothing on
+    the installed system shows that the choices were lost.
+    """
+    program = f'/usr/libexec/{SETUP_WORKER}'
+    if not root.path(program).is_file():
+        return f'{program} is missing'
+    commands = unit_values(unit_text(root, f'{SETUP_WORKER}.service', 'user'), 'ExecStart')
+    source = re.search(r'--src=(\S+)', commands[-1]) if commands else None
+    read = source[1] if source else built_in_setup_folder(root, program)
+    written = built_in_setup_folder(root, '/usr/sbin/gdm3')
+    if not written or read != written:
+        return f"{SETUP_WORKER} reads {read or '(no folder found)'}, but GDM writes {written or '(no folder found)'}"
     return None
 
 
@@ -947,6 +981,7 @@ def main():
             checks.append(('logos', check_logos(root)))
         if args.profile == 'gnome':
             checks.append(('dock', check_dock(root)))
+            checks.append(('setup', check_setup(root)))
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('time', check_time(root)))
         checks.append(('printing', check_printing(root, args.profile)))
