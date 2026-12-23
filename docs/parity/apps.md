@@ -10,7 +10,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.36 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.37 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
@@ -199,6 +199,7 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | mpv.conf | /etc/mpv/ | added (1.17): `hwdec=auto-safe` (matching fedora-aurora; Debian's `mpv` ships no `/etc/mpv/mpv.conf`) |
 | accounts-daemon-adduser.conf | /usr/lib/systemd/system/accounts-daemon.service.d/50-aurora-adduser.conf | added (1.36): Debian's accountsservice 26.27.3-2 creates users with `adduser`, but its sandbox keeps `/var/lib/adduser` (adduser 3.160 and later) and, with systemd 263, `/run/adduser` read-only |
 | aurora-adduser.tmpfiles | /usr/lib/tmpfiles.d/aurora-adduser.conf | added (1.36): makes both before `accounts-daemon` starts, because systemd skips a path that is missing |
+| gnome-initial-setup-copy-worker.conf | /usr/lib/systemd/user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf | added (1.37): Debian's GDM leaves the choices of GNOME's first setup in `/run/gdm3/gnome-initial-setup`, and the worker that copies them into the new account looks in `/run/gdm` (gdm3 51.2-1, gnome-initial-setup 51.1-2) |
 | malcontent-signal.conf | (malcontent-timerd, -timer-extension-agent, -webd) | dropped: Debian testing has malcontent 0.13.1, which has none of these units (they came with malcontent 0.14). Bring back once Debian ships 0.14 without upstream af8226a7d3c3 |
 | malcontent-webd-update-signal.conf | (malcontent-webd-update) | dropped, same reason |
 | LICENSE | debian/copyright | MIT |

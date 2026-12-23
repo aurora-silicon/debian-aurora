@@ -87,6 +87,8 @@ ACCOUNTS_DAEMON = ('[Service]\nExecStart=/usr/libexec/accounts-daemon\nStateDire
                    'ReadOnlyPaths=\\\n  /run/systemd/seats/\n')
 ACCOUNTS_DROP_IN = 'accounts-daemon.service.d/50-aurora-adduser.conf'
 FIXES = ROOT / 'packages/aurora-system-fixes'
+# Its drop-in for GNOME's first setup.
+SETUP_DROP_IN = 'user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf'
 POWERDEVIL = ''.join(f'[{group}][SuspendAndShutdown]\nPowerButtonAction=1\n'
                      for group in ('AC', 'Battery', 'LowBattery'))
 
@@ -183,6 +185,12 @@ class CheckBasicsTests(unittest.TestCase):
                   "<key name=\"favorite-apps\" type=\"as\">\n<default>\n[ 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop' ]\n</default>")
             write(u / 'share/glib-2.0/schemas/95_aurora-dock.gschema.override',
                   "[org.gnome.shell]\nfavorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop']\n")
+            # Debian builds GDM and the setup's copy worker with different folders.
+            write(u / 'sbin/gdm3', b'\0Moving %s to /run/gdm3/gnome-initial-setup\0')
+            write(u / 'libexec/gnome-initial-setup-copy-worker', b'\0/run/gdm/gnome-initial-setup\0')
+            write(u / 'lib/systemd/user/gnome-initial-setup-copy-worker.service',
+                  '[Service]\nExecStart=/usr/libexec/gnome-initial-setup-copy-worker\n')
+            write(u / 'lib/systemd' / SETUP_DROP_IN, (FIXES / 'gnome-initial-setup-copy-worker.conf').read_text())
         if profile == 'kde':
             write(u / 'bin/konsole', mode=0o755)
             write(u / 'share/applications/org.kde.konsole.desktop')
@@ -643,6 +651,41 @@ class CheckBasicsTests(unittest.TestCase):
             write(units / 'accounts-daemon.service', ACCOUNTS_DAEMON.replace(
                 '  -/var/mail/\n', '  -/var/mail/ \\\n  -/var/lib/adduser/ \\\n  -/run/adduser\n'))
         self.assertIn('accounts: ok', self.assert_passes('gnome', mutate).stdout)
+
+    # GNOME's first setup
+
+    def test_setup_worker_finds_the_choices_through_the_drop_in(self):
+        self.assertIn(f'install -Dm644 gnome-initial-setup-copy-worker.conf $(SYSTEMD)/{SETUP_DROP_IN}\n',
+                      (FIXES / 'debian/rules').read_text())
+        self.assertIn('setup: ok', self.assert_passes('gnome').stdout)
+
+    def test_setup_worker_that_looks_elsewhere_fails(self):
+        # Debian's own command, as in the 2026-12-22 Debian GNOME image, and
+        # the setup user's home, which GDM has moved away by then.
+        for option, folder in (('', '/run/gdm'), (' --src=/run/gdm3/home/gnome-initial-setup', '/run/gdm3/home')):
+            with self.subTest(folder=folder):
+                self.fresh()
+                self.assert_fails('gnome', lambda root: write(
+                    root / 'usr/lib/systemd' / SETUP_DROP_IN,
+                    f'[Service]\nExecStart=\nExecStart=/usr/libexec/gnome-initial-setup-copy-worker{option}\n'),
+                    f'reads {folder}/gnome-initial-setup, but GDM writes /run/gdm3/gnome-initial-setup')
+
+    def test_setup_folders_that_are_not_found_fail(self):
+        # Later programs that carry the folder in another way, or a worker that has moved.
+        def rebuilt(root):
+            write(root / 'usr/lib/systemd' / SETUP_DROP_IN)
+            write(root / 'usr/libexec/gnome-initial-setup-copy-worker', b'\0')
+            write(root / 'usr/sbin/gdm3', b'\0')
+        self.assert_fails('gnome', rebuilt, 'setup: FAIL: gnome-initial-setup-copy-worker reads (no folder found), but')
+        self.fresh()
+        self.assert_fails('gnome', lambda root: (root / 'usr/libexec').rename(root / 'usr/libexec-other'),
+                          'setup: FAIL: /usr/libexec/gnome-initial-setup-copy-worker is missing')
+
+    def test_setup_worker_built_with_gdms_folder_needs_no_drop_in(self):
+        def mutate(root):
+            write(root / 'usr/lib/systemd' / SETUP_DROP_IN)
+            write(root / 'usr/libexec/gnome-initial-setup-copy-worker', b'\0/run/gdm3/gnome-initial-setup\0')
+        self.assertIn('setup: ok', self.assert_passes('gnome', mutate).stdout)
 
     # Boot (the installer's EFI and /boot files)
 

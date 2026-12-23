@@ -59,6 +59,7 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 - Debian has no `wheel` group. The image creates it as a system group, and `aurora-firstboot` puts the owner in it, as on Arch. `root` is locked.
 - Debian's `useradd` defaults to `/bin/sh`. The image sets `/etc/default/useradd` to `/bin/bash`, so the owner the desktop setups create (Plasma's, and GNOME's through accountsservice) gets bash, as `aurora-firstboot`'s owner does and as on Arch and Fedora.
 - Debian's accountsservice creates users with `adduser`, inside `accounts-daemon`'s sandbox: the owner in GNOME's first setup, and more users in GNOME's and Plasma's settings. The sandbox keeps adduser's own files read-only, `/var/lib/adduser` (since adduser 3.160) and, with systemd 263, `/run/adduser`. `aurora-system-fixes` carries a drop-in that opens both, and a tmpfiles.d file that makes them before the service starts (`check-basics.py`'s accounts check).
+- GDM leaves the settings chosen in GNOME's first setup in its run folder, and at the first login a worker copies them into the new account. Debian builds GDM with `/run/gdm3` but the worker with `/run/gdm`, so `aurora-system-fixes` carries a drop-in that points the worker at `/run/gdm3/gnome-initial-setup` (`check-basics.py`'s setup check).
 
 ### Units
 
