@@ -19,7 +19,10 @@ Pre-Depends: update-aura (>= 20261023-18)
 Depends: kmod, dracut, aura (>= 1.0.0~b23.1) | linux-image-7.3.0-10-aurora (<< 7.3.0-17), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
 # drm/aurora drives M3 and newer GPUs; older Mesa does not find them under it.
-Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109)
+# An older aurora-secboot signs this kernel's boot image without selecting
+# AppArmor, and the kernel then starts SELinux without a policy.
+Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109),
+ aurora-secboot (<< 0.1.13-21)
 Recommends: apparmor, firmware-linux-free
 Provides: linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem
 Description: Linux 7.4.0-aurora9 for Apple Silicon Macs

@@ -90,8 +90,9 @@ def build_candidate_packages(kernel_version: str, kernel_control_text: str, aura
             deps = expand_depends(stanza.get(field, ''), kernel_version)
             if deps:
                 entry[field] = deps
-        if 'Provides' in stanza:
-            entry['Provides'] = stanza['Provides']
+        for field in ('Provides', 'Breaks'):
+            if field in stanza:
+                entry[field] = stanza[field]
         stanzas.append(format_stanza(entry))
 
     uboot_control = (ROOT / 'packages/uboot-aurora/debian/control').read_text()
@@ -296,6 +297,26 @@ class KernelAptUpgradeTests(unittest.TestCase):
         upgraded, _, removed, out = self.simulate_update_aura('20261023-17')
         self.assertFalse([name for name in upgraded if name.startswith('linux-image-')], out)
         self.assertEqual(removed, [], out)
+
+    def test_a_signed_boot_image_is_made_by_an_aurora_secboot_that_selects_apparmor(self):
+        fixed = re.search(r'aurora-secboot \(<< ([^)]+)\)', self.kernel_control)[1]
+        shipped = json.loads((ROOT / 'packages/aurora-platform/recipe.json').read_text())['version']
+        subprocess.run(['dpkg', '--compare-versions', shipped, 'ge', fixed], check=True)
+        secboot = {'Package': 'aurora-secboot', 'Architecture': 'arm64', 'Description': 'aurora-secboot',
+                   'Maintainer': 'Aurora Silicon <noreply@aurorasilicon.org>'}
+        status = build_installed_status(False) + '\n' + format_stanza(
+            {**secboot, 'Status': 'install ok installed', 'Version': '0.1.13-20'})
+        for offered in ('0.1.13-20', fixed):
+            with self.subTest(offered=offered):
+                packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version,
+                                                    self.uboot_version) + '\n' + format_stanza(
+                    {**secboot, 'Version': offered, 'Filename': 'pool/main/aurora-secboot.deb', 'Size': '1024',
+                     'SHA256': '0' * 64})
+                upgraded, _, removed, out = run_apt_sim(status, packages, 'upgrade', '--with-new-pkgs')
+                self.assertEqual(removed, [], out)
+                self.assertEqual(f'linux-image-{self.release}' in upgraded, offered == fixed, out)
+                if offered == fixed:
+                    self.assertLess(out.index('\nInst aurora-secboot '), out.index(f'\nInst linux-image-{self.release} '), out)
 
 
 if __name__ == '__main__':
