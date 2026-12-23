@@ -711,6 +711,7 @@ APT_SOURCE = '/etc/apt/sources.list.d/aurora.sources'
 APT_KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
 APT_CHANNEL = re.compile(r'https://aurorasilicon\.org/debian-aurora/([a-z]+)')
 APT_ORIGIN = 'Aurora Silicon'
+APT_LABEL = '*based on Debian*'
 APT_PREF_NAME = re.compile(r'^[A-Za-z0-9_.-]+$')
 VALID_UNTIL_OFF = re.compile(r'Check-Valid-Until\s*"?(false|no|0|off)\b', re.IGNORECASE)
 
@@ -732,7 +733,10 @@ def apt_preference_files(root):
 
 
 def aurora_origin_pin_priorities(text):
-    """Priorities assigned to Package: * for Pin: release o=Aurora Silicon in an apt preferences file."""
+    """Priorities assigned to Package: * for Aurora's Debian packages in an apt preferences file.
+
+    The pin names the origin, or the origin and a label pattern (aurora.pref).
+    """
     priorities = []
     for stanza in re.split(r'\r?\n[ \t]*\r?\n', text.strip()):
         fields = {}
@@ -756,7 +760,7 @@ def aurora_origin_pin_priorities(text):
                 clauses = None
                 break
             clauses.append((key.strip(), val.strip().strip('"')))
-        if clauses != [('o', APT_ORIGIN)]:
+        if clauses not in ([('o', APT_ORIGIN)], [('o', APT_ORIGIN), ('l', APT_LABEL)]):
             continue
         try:
             priorities.append(int(fields.get('pin-priority', '')))

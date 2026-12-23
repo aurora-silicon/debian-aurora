@@ -654,7 +654,7 @@ class AptClient(unittest.TestCase):
     def update(self, *options):
         return self.apt('apt-get', 'update', *options)
 
-    def serve_repository(self, name, origin, suite, packages, when=None):
+    def serve_repository(self, name, origin, suite, packages, when=None, label=None):
         """Write and sign a copy: repository under self.work/name and add it to sources.list.d."""
         path = self.work / name
         shutil.rmtree(path, ignore_errors=True)
@@ -669,7 +669,7 @@ class AptClient(unittest.TestCase):
         index = stanzas.encode()
         (dists / 'main/binary-arm64/Packages').write_bytes(index)
         now = when or datetime.datetime.now(datetime.timezone.utc)
-        release = (f'Origin: {origin}\nLabel: {origin}\nSuite: {suite}\nCodename: {suite}\n'
+        release = (f'Origin: {origin}\nLabel: {label or origin}\nSuite: {suite}\nCodename: {suite}\n'
                    f'Architectures: arm64 all\nComponents: main\n'
                    f'Date: {signer.format_date(now)}\n'
                    f'SHA256:\n {hashlib.sha256(index).hexdigest()} {len(index):>16} main/binary-arm64/Packages\n')
@@ -730,7 +730,7 @@ class AptClient(unittest.TestCase):
     def test_aurora_pin_prefers_aurora_over_other_repositories(self):
         shutil.copyfile(self.AURORA_PREF, self.work / 'etc/preferences.d/aurora.pref')
         self.serve_repository('aurora', signer.ORIGIN, 'aurora',
-                              [('mesa', '1.0-1+aurora1'), ('firefox', '1.0-1+aurora1'), ('upower', '1.0-1+aurora1')])
+                              [('mesa', '1.0-1+aurora1'), ('firefox', '1.0-1+aurora1'), ('upower', '1.0-1+aurora1')], label=signer.LABEL)
         self.serve_repository('debian', 'Debian', 'testing',
                               [('mesa', '2.0-1'), ('firefox', '2.0-1'), ('upower', '2.0-1'),
                                ('asahi-audio', '1.0-1'), ('alsa-ucm-conf-asahi', '1.0-1'),
@@ -761,6 +761,18 @@ class AptClient(unittest.TestCase):
         # Debian's own Asahi speaker stack is pinned out.
         for package in ('asahi-audio', 'alsa-ucm-conf-asahi', 'speakersafetyd'):
             self.assertEqual(self.candidate(package), '(none)')
+
+    def test_aurora_pin_takes_only_this_distributions_packages(self):
+        shutil.copyfile(self.AURORA_PREF, self.work / 'etc/preferences.d/aurora.pref')
+        for label, expected in ((signer.LABEL, '2.0-1+aurora1'),
+                                ('Aurora, based on another distribution', '(none)')):
+            with self.subTest(label=label):
+                self.serve_repository('aurora', signer.ORIGIN, 'aurora', [('mesa', '2.0-1+aurora1')], label=label)
+                shutil.rmtree(self.work / 'state/lists')
+                (self.work / 'state/lists/partial').mkdir(parents=True)
+                status, output = self.update()
+                self.assertEqual(status, 0, output)
+                self.assertEqual(self.candidate('mesa'), expected)
 
     def test_aurora_pin_applies_to_every_channel(self):
         shutil.copyfile(self.AURORA_PREF, self.work / 'etc/preferences.d/aurora.pref')
