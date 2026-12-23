@@ -244,18 +244,76 @@ class CheckBasicsTests(unittest.TestCase):
         self.assert_fails('minimal', lambda root: (root / 'etc/apt/sources.list.d/aurora.sources').unlink(),
                           'the image follows no Aurora channel')
 
+    def assert_debian_sources_fail(self, text, followed):
+        self.fresh()
+        self.assert_fails('minimal', lambda root: write(root / 'etc/apt/sources.list.d/debian.sources', text),
+                          f'debian.sources follows {followed}, not forky forky-updates and forky-security')
+
     def test_debian_sources_without_the_code_name_fail(self):
-        for suites, security, followed in (
-            ('testing testing-updates', 'testing-security', 'testing'),
-            ('forky forky-updates', 'testing-security', 'forky, testing'),
-            ('duke duke-updates', 'duke-security', 'duke'),
-            ('', '', 'nothing'),
+        for text, followed in (
+            (debian_source('testing testing-updates', 'testing-security'), 'testing testing-updates and testing-security'),
+            (debian_source('forky forky-updates', 'testing-security'), 'forky forky-updates and testing-security'),
+            (debian_source('duke duke-updates', 'duke-security'), 'duke duke-updates and duke-security'),
+            ('', 'nothing'),
         ):
-            with self.subTest(suites=suites, security=security):
-                self.fresh()
-                self.assert_fails('minimal', lambda root, text=debian_source(suites, security): write(
-                    root / 'etc/apt/sources.list.d/debian.sources', text),
-                    f'debian.sources follows {followed}, not the code name forky')
+            with self.subTest(followed=followed):
+                self.assert_debian_sources_fail(text, followed)
+
+    def test_debian_sources_of_another_release_than_the_base_fail(self):
+        self.assert_fails('minimal', lambda root: write(root / 'usr/lib/os-release', 'VERSION_CODENAME=duke\n'),
+                          'follows forky forky-updates and forky-security, not duke duke-updates and duke-security')
+
+    def test_debian_sources_without_the_updates_suite_fail(self):
+        self.assert_debian_sources_fail(debian_source('forky', 'forky-security'), 'forky and forky-security')
+
+    def test_debian_sources_without_the_security_suite_fail(self):
+        release = 'forky forky-updates'
+        main, security = debian_source(release, 'forky-security').split('\n\n')
+        sources = security.replace('deb', 'deb-src', 1)
+        for case, text, followed in (
+            ('no stanza', main, release),
+            ('sources only', f'{main}\n\n{sources}', f'{release} and forky-security (sources only)'),
+            ('no suffix', debian_source(release, 'forky'), f'forky and {release}'),
+            ('main stanza', f'{main} forky-security\n', 'forky forky-security forky-updates'),
+        ):
+            with self.subTest(case=case):
+                self.assert_debian_sources_fail(text, followed)
+
+    def test_debian_security_stanza_switched_off_fails(self):
+        text = debian_source('forky forky-updates', 'forky-security')
+        lines = [f'Enabled: {value}' for value in ('no', 'without', 'disable', 'OFF', '0', '00', '-0x0', '0b0')]
+        # apt reads the field itself in these forms too.
+        for line in lines + ['enabled: no', 'Enabled : no', 'Enabled:\n no']:
+            with self.subTest(line=line):
+                self.assert_debian_sources_fail(f'{text}{line}\n', 'forky forky-updates')
+        # apt takes any other word as on.
+        self.fresh()
+        self.assert_passes('minimal', lambda root: write(
+            root / 'etc/apt/sources.list.d/debian.sources', f'{text}Enabled: nope\n'))
+
+    def test_debian_sources_with_another_suite_fail(self):
+        # build-image and the check name the same suites; one more goes into both.
+        self.assert_debian_sources_fail(debian_source('forky forky-updates forky-backports', 'forky-security'),
+                                        'forky forky-backports forky-updates and forky-security')
+        # A stanza for testing's sources alone makes apt update fail on the day
+        # Debian 14 is released.
+        self.assert_debian_sources_fail(debian_source('forky forky-updates', 'forky-security') +
+                                        '\nTypes: deb-src\nURIs: https://deb.debian.org/debian\nSuites: testing\n',
+                                        'forky forky-updates and forky-security and testing (sources only)')
+        # A value goes on in the next line, past a comment line.
+        self.assert_debian_sources_fail(debian_source('forky forky-updates\n# more\n\tsid', 'forky-security'),
+                                        'forky forky-updates sid and forky-security')
+
+    def test_debian_suites_in_capitals_and_on_two_lines_pass(self):
+        text = debian_source('forky\n forky-updates', 'forky-security').replace('Suites', 'SUITES', 1)
+        self.assert_passes('minimal', lambda root: write(root / 'etc/apt/sources.list.d/debian.sources', text))
+
+    def test_debian_sources_with_a_mirror_comments_and_a_disabled_stanza_pass(self):
+        self.assert_passes('minimal', lambda root: write(
+            root / 'etc/apt/sources.list.d/debian.sources',
+            'Types: deb\nURIs: https://deb.debian.org/debian-security\nSuites: forky-security\n# Suites: sid\n\n'
+            'Types: deb deb-src\nURIs: http://mirror.example/debian\nSuites: forky-updates forky\n\n'
+            'Enabled: False\nTypes: deb\nURIs: https://deb.debian.org/debian\nSuites: forky-backports\n'))
 
     def test_build_image_writes_the_code_name(self):
         """The statements of scripts/build-image that write debian.sources, run on an image root."""
