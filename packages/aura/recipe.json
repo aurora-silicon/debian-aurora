@@ -6,7 +6,7 @@
     "pin": "aura"
   },
   "network": true,
-  "changes": "Take ESP Stage 2 from v1.0.0b23.2 (c4de841f): v1.0.0b23.1 plus two changes that keep Linux out of the GPU firmware memory on Macs with M3 Max or Ultra while their GPU is not in use. Stage 1, its tools and the vendored published Stage 1 binaries stay at v1.0.0b23. Package updates never enroll Stage 1.",
+  "changes": "Take ESP Stage 2 from v1.0.0b23.2 (c4de841f). M3 Max and M3 Ultra: memory handling at startup corrected. Stage 1, its tools and the vendored published Stage 1 binaries stay at v1.0.0b23. Package updates never enroll Stage 1.",
   "alarm": [
     "aura"
   ],
