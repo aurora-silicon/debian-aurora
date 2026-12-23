@@ -103,3 +103,4 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | omarchy-ane-tools | omarchy-ane-tools | upstream | built (binaries only may be published) |
 | mil-hwx-compiler | mil-hwx-compiler | upstream | built (binaries only may be published) |
 | omdrop-awdl | omdrop-awdl | upstream | built |
+| (none: Debian only) | idevicerestore | upstream (Debian's packaging) | built |

@@ -1,0 +1,37 @@
+idevicerestore on Aurora, based on Debian testing
+=================================================
+
+Put the Mac to repair into DFU mode first:
+https://support.apple.com/en-us/108900
+A MacBook Neo needs a libirecovery newer than 1.4.0.
+
+Keep the data, or erase
+-----------------------
+
+  sudo idevicerestore --variant 'Customer Upgrade Install (IPSW)' IMAGE.ipsw
+  sudo idevicerestore --erase IMAGE.ipsw
+
+The first command updates the Mac and keeps its data. It names the variant on
+purpose: without --variant, an image that has no upgrade variant for the Mac is
+restored with the first variant that it has, and that can erase the Mac without
+a question. "idevicerestore --ipsw-info IMAGE.ipsw" lists the variants.
+
+The Mac does not show up in restore mode
+----------------------------------------
+
+Halfway through, the Mac starts into restore mode, and from then on the tool
+reaches it through usbmuxd. usbmuxd first asks a new device one question. If
+the Mac does not answer yet, usbmuxd hides it, and "journalctl -u usbmuxd" says
+"Could not connect to lockdownd". The tool waits at "Waiting for device to
+enter restore mode..." and gives up. Run usbmuxd without that question:
+
+  sudo systemctl mask --runtime --now usbmuxd.service
+  sudo usbmuxd --foreground --no-preflight
+
+Put the Mac into DFU mode again and start idevicerestore in a second terminal.
+Afterwards stop usbmuxd with Ctrl-C and give the service back:
+
+  sudo systemctl unmask --runtime usbmuxd.service
+
+Debian's usbmuxd is the release of 2020. If it still does not see the Mac, try
+the current source: https://github.com/libimobiledevice/usbmuxd
