@@ -24,7 +24,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none - - - - 256' 99-aurora-mthp-2m.conf
 	grep -qx 'DefaultTimeoutStopSec=15s' 90-aurora-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutAbortSec=10s' 90-aurora-shutdown-timeouts.conf
-	grep -qx 'DefaultDeviceTimeoutSec=30s' 90-aurora-shutdown-timeouts.conf
+	! grep -q '^DefaultDeviceTimeoutSec=' 90-aurora-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutStopSec=10s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutAbortSec=5s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'ManagerEnvironment=SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=50' 90-aurora-mount-ratelimit.conf

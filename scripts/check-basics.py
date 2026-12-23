@@ -13,6 +13,13 @@ with Debian's file names:
   wallpaper  GNOME's backgrounds and default picture; Plasma's wallpapers
   logos      Aurora's icons and About logo are present and valid
   network    NetworkManager is enabled; desktops ship its settings UI
+  printing   desktops with CUPS installed keep it enabled (cups.socket,
+             cups.path) and Avahi on (printer and .local discovery), as
+             Debian's packages enable them
+  time       a network time service is installed and enabled
+             (systemd-timesyncd, as Debian's systemd recommends, or chrony
+             or ntpsec), so the clock is set over the network and GNOME's
+             and Plasma's automatic date and time work
   lid        logind still suspends on lid close; sleep is not masked
   touchid    sudo (sudo and sudo-i), polkit and the lock screen offer a
              fingerprint, and sudo and polkit still reach the password; the
@@ -245,6 +252,50 @@ def check_network(root, profile):
             root.path('/usr/share/applications/kcm_networkmanagement.desktop').is_file()
             or root.path('/usr/share/plasma/plasmoids/org.kde.plasma.networkmanagement').is_dir()):
         return "Plasma's network settings (plasma-nm) are missing"
+    return None
+
+
+# Network time services: systemd-timesyncd (which Debian's systemd recommends
+# and a Debian install brings in as a standard-priority package) or another
+# time-daemon provider. An image built without recommends otherwise has none:
+# timedatectl reports "NTP service: n/a" and the desktops' automatic date and
+# time switch cannot be turned on.
+TIME_SERVICES = (('systemd-timesyncd.service', 'sysinit.target.wants'),
+                 ('chrony.service', 'multi-user.target.wants'),
+                 ('ntpsec.service', 'multi-user.target.wants'))
+
+
+def check_time(root):
+    installed = []
+    for unit, target in TIME_SERVICES:
+        if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
+            continue
+        installed.append(unit)
+        wants = root.path(f'/etc/systemd/system/{target}') / unit
+        if wants.is_symlink() or wants.exists():
+            return None
+    if installed:
+        return f'{installed[0]} is installed but not enabled'
+    return 'no network time service (systemd-timesyncd, chrony or ntpsec) is installed'
+
+
+# Units Debian's packages enable on a desktop, which a full preset pass with
+# 99-aurora-default.preset turns off unless 81-aurora-image-enable.preset
+# names them: without them GNOME Settings shows "No Print Service".
+PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
+                  ('cups.path', 'multi-user.target.wants'),
+                  ('avahi-daemon.service', 'multi-user.target.wants'))
+
+
+def check_printing(root, profile):
+    if profile == 'minimal':
+        return None
+    for unit, target in PRINTING_UNITS:
+        if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
+            continue
+        wants = root.path(f'/etc/systemd/system/{target}') / unit
+        if not (wants.is_symlink() or wants.exists()):
+            return f'{unit} is installed but not enabled'
     return None
 
 
@@ -711,6 +762,7 @@ APT_SOURCE = '/etc/apt/sources.list.d/aurora.sources'
 APT_KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
 APT_CHANNEL = re.compile(r'https://aurorasilicon\.org/debian-aurora/([a-z]+)')
 APT_ORIGIN = 'Aurora Silicon'
+APT_LABEL = '*based on Debian*'
 APT_PREF_NAME = re.compile(r'^[A-Za-z0-9_.-]+$')
 VALID_UNTIL_OFF = re.compile(r'Check-Valid-Until\s*"?(false|no|0|off)\b', re.IGNORECASE)
 
@@ -732,7 +784,10 @@ def apt_preference_files(root):
 
 
 def aurora_origin_pin_priorities(text):
-    """Priorities assigned to Package: * for Pin: release o=Aurora Silicon in an apt preferences file."""
+    """Priorities assigned to Package: * for Aurora's Debian packages in an apt preferences file.
+
+    The pin names the origin, or the origin and a label pattern (aurora.pref).
+    """
     priorities = []
     for stanza in re.split(r'\r?\n[ \t]*\r?\n', text.strip()):
         fields = {}
@@ -756,7 +811,7 @@ def aurora_origin_pin_priorities(text):
                 clauses = None
                 break
             clauses.append((key.strip(), val.strip().strip('"')))
-        if clauses != [('o', APT_ORIGIN)]:
+        if clauses not in ([('o', APT_ORIGIN)], [('o', APT_ORIGIN), ('l', APT_LABEL)]):
             continue
         try:
             priorities.append(int(fields.get('pin-priority', '')))
@@ -845,6 +900,8 @@ def main():
         if args.profile == 'gnome':
             checks.append(('dock', check_dock(root)))
         checks.append(('network', check_network(root, args.profile)))
+        checks.append(('time', check_time(root)))
+        checks.append(('printing', check_printing(root, args.profile)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))

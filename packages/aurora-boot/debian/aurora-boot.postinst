@@ -3,7 +3,7 @@ set -e
 
 # Apply the GRUB settings on an installed system; an image build has no
 # grub.cfg yet and runs update-grub itself.
-if [ "$1" = configure ] && [ -f /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+if [ "$1" = configure ] && [ -f "${DPKG_ROOT:-}/boot/grub/grub.cfg" ] && command -v update-grub >/dev/null 2>&1; then
     update-grub
 fi
 
@@ -16,6 +16,66 @@ if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 202610
     systemctl --quiet enable polkit-agent-helper.socket || true
     if [ -d /run/systemd/system ]; then
         systemctl --quiet start polkit-agent-helper.socket || true
+    fi
+fi
+
+# Images built before 20261018.14 applied the presets in full without lines
+# for CUPS, cups-browsed, Avahi, man-db.timer and fwupd-refresh.timer, which
+# Debian's packages enable: printing showed "No Print Service" and network
+# printers and .local names were not found. Turn them on once, but only where
+# the image turned them off. A disabled unit does not say who disabled it, so
+# a service is left as it is when anything shows that a person decided:
+#  - the system was not installed from an Aurora image (the image build writes
+#    the ssh drop-in below), so the presets were never applied in full;
+#  - one of the service's units is on or masked;
+#  - it was started before: the image never did that, so somebody turned it on
+#    and it was turned off again;
+#  - the administrator's own preset turns it off (systemctl preset reads
+#    /etc/systemd/system-preset first).
+# Someone who disabled a service that was already off leaves no trace; masking
+# it is what keeps it off here.
+# "deb-systemd-helper enable" never turns a disabled unit back on, so this
+# uses "systemctl preset", as that helper does on a first installation.
+aurora_systemctl() {
+    systemctl ${DPKG_ROOT:+--root="$DPKG_ROOT"} "$@"
+}
+
+# Prints a service's units when the image turned all of them off.
+aurora_off_by_image() {
+    aurora_units=''
+    for unit in "$@"; do
+        [ -f "${DPKG_ROOT:-}/usr/lib/systemd/system/$unit" ] || continue
+        [ "$(aurora_systemctl is-enabled "$unit" 2>/dev/null)" = disabled ] || return 0
+        if [ -n "$(journalctl ${DPKG_ROOT:+--root="$DPKG_ROOT"} --quiet --lines=1 --output=cat \
+            "UNIT=$unit" JOB_TYPE=start JOB_RESULT=done 2>/dev/null)" ]; then
+            return 0
+        fi
+        aurora_units="$aurora_units $unit"
+    done
+    echo "$aurora_units"
+}
+
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 20261018.14 \
+    && [ -f "${DPKG_ROOT:-}/etc/systemd/system/ssh.service.d/10-aurora-host-keys.conf" ]; then
+    # Look at every service before turning any on: starting one starts others.
+    aurora_on="$(aurora_off_by_image cups.socket cups.path cups.service)
+        $(aurora_off_by_image avahi-daemon.socket avahi-daemon.service)
+        $(aurora_off_by_image man-db.timer) $(aurora_off_by_image fwupd-refresh.timer)"
+    aurora_browsed=$(aurora_off_by_image cups-browsed.service)
+    for unit in $aurora_on; do
+        aurora_systemctl --quiet --preset-mode=enable-only preset "$unit" || true
+    done
+    # cups-browsed starts CUPS and Avahi, so it stays off unless both are on.
+    if [ -n "$aurora_browsed" ] && [ "$(aurora_systemctl is-enabled cups.service 2>/dev/null)" = enabled ] \
+        && [ "$(aurora_systemctl is-enabled avahi-daemon.service 2>/dev/null)" = enabled ]; then
+        aurora_systemctl --quiet --preset-mode=enable-only preset cups-browsed.service || true
+        aurora_on="$aurora_on cups-browsed.service"
+    fi
+    if [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then
+        # Asks policy-rc.d, and starts only what is enabled now.
+        for unit in $aurora_on; do
+            deb-systemd-invoke start "$unit" >/dev/null || true
+        done
     fi
 fi
 
