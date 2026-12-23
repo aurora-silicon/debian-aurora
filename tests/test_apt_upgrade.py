@@ -31,6 +31,7 @@ DUMMY_DEPS = (
     ('aurora-audio', '4.1.aurora2-6'),
     ('avd-fw', '1.0-1'),
     ('aurora-stage2-trial', '1.0-1'),
+    ('make', '4.4.1-2'),
     ('pahole', '1.29-1'),
     ('clang', '1:21.1.8-74'),
     ('lld', '1:21.1.8-74'),
@@ -243,7 +244,7 @@ class KernelAptUpgradeTests(unittest.TestCase):
         headers = next(s for s in parse_control_stanzas(self.kernel_control)
                        if s.get('Package') == f'linux-headers-{self.release}')
         depends = {item.split()[0] for item in headers['Depends'].split(',')}
-        self.assertLessEqual({'clang', 'lld', 'llvm', 'pahole'}, depends)
+        self.assertLessEqual({'clang', 'lld', 'llvm', 'make', 'pahole'}, depends)
 
     def test_plain_apt_get_upgrade_only_holds_the_kernel_back(self):
         upgraded, kept_back, removed, out = self.simulate('upgrade')
