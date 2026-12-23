@@ -13,6 +13,13 @@ with Debian's file names:
   wallpaper  GNOME's backgrounds and default picture; Plasma's wallpapers
   logos      Aurora's icons and About logo are present and valid
   network    NetworkManager is enabled; desktops ship its settings UI
+  printing   desktops with CUPS installed keep it enabled (cups.socket,
+             cups.path) and Avahi on (printer and .local discovery), as
+             Debian's packages enable them
+  time       a network time service is installed and enabled
+             (systemd-timesyncd, as Debian's systemd recommends, or chrony
+             or ntpsec), so the clock is set over the network and GNOME's
+             and Plasma's automatic date and time work
   lid        logind still suspends on lid close; sleep is not masked
   touchid    sudo (sudo and sudo-i), polkit and the lock screen offer a
              fingerprint, and sudo and polkit still reach the password; the
@@ -22,6 +29,7 @@ with Debian's file names:
   ssh        no ssh unit is enabled; remote login is the owner's choice
   plymouth   the greeter and splash can start without a circular wait
   units      no unit file or drop-in is executable (systemd warns every boot)
+  keys       no private key is in the image; each Mac makes its own
   privileges sudo, su, passwd, mount and the other set-user-ID programs keep
              their bit; polkit's agent helper is set-user-ID or its socket
              (polkit-agent-helper.socket) is enabled, so graphical
@@ -31,8 +39,12 @@ with Debian's file names:
   boot       GRUB finds /boot by filesystem UUID on the startup disk only:
              no partition number in the core, no lookup without a hint
 
-and one of Debian's own:
+and three of Debian's own:
 
+  accounts   accounts-daemon, which creates users for GNOME's first setup and
+             for GNOME's and Plasma's settings, may write what adduser keeps
+  setup      the choices made in GNOME's first setup reach the new account: the
+             worker that copies them looks in the folder that GDM writes
   apt        the image follows an Aurora channel at that channel's
              distribution, with Aurora's key, pins Aurora Silicon above
              APT::Default-Release (990) without forcing downgrades, and no
@@ -44,6 +56,7 @@ import importlib.util
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import sys
 
@@ -199,6 +212,35 @@ def check_wallpaper(root, profile):
         # plasma-workspace-wallpapers adds two dozen.
         if len(packages) < 8:
             return "Plasma's wallpapers (plasma-workspace-wallpapers) are missing"
+        # Without it Plasma falls back to KDE's own wallpaper and theme.
+        if not root.path('/usr/share/plasma/look-and-feel/org.debian.desktop/contents/defaults').is_file():
+            return "Debian's default Plasma look (desktop-base) is missing"
+    return None
+
+
+def check_dock(root):
+    """GNOME silently leaves out dock entries whose desktop file is missing."""
+    schemas = root.path('/usr/share/glib-2.0/schemas')
+    docks = {}
+    schema = schemas / 'org.gnome.shell.gschema.xml'
+    if schema.is_file():
+        found = re.search(r'<key name="favorite-apps"[^>]*>.*?<default>(.*?)</default>', schema.read_text(), re.S)
+        if found:
+            docks['org.gnome.shell'] = found[1]
+    for override in sorted(schemas.glob('*.gschema.override')):
+        section = ''
+        for line in override.read_text(errors='replace').splitlines():
+            line = line.strip()
+            if line.startswith('['):
+                section = line.strip('[]').strip()
+            elif section.split(':')[0] == 'org.gnome.shell' and re.match(r'favorite-apps\s*=', line):
+                docks[section] = line
+    if not docks:
+        return 'GNOME Shell has no default dock'
+    for section, dock in docks.items():
+        browsers = [name for name in re.findall(r"'([^']*)'", dock) if 'firefox' in name]
+        if not any(root.path(f'/usr/share/applications/{name}').is_file() for name in browsers):
+            return f'Firefox is missing from the default dock ({section}): {browsers or "not listed"}'
     return None
 
 
@@ -214,6 +256,50 @@ def check_network(root, profile):
             root.path('/usr/share/applications/kcm_networkmanagement.desktop').is_file()
             or root.path('/usr/share/plasma/plasmoids/org.kde.plasma.networkmanagement').is_dir()):
         return "Plasma's network settings (plasma-nm) are missing"
+    return None
+
+
+# Network time services: systemd-timesyncd (which Debian's systemd recommends
+# and a Debian install brings in as a standard-priority package) or another
+# time-daemon provider. An image built without recommends otherwise has none:
+# timedatectl reports "NTP service: n/a" and the desktops' automatic date and
+# time switch cannot be turned on.
+TIME_SERVICES = (('systemd-timesyncd.service', 'sysinit.target.wants'),
+                 ('chrony.service', 'multi-user.target.wants'),
+                 ('ntpsec.service', 'multi-user.target.wants'))
+
+
+def check_time(root):
+    installed = []
+    for unit, target in TIME_SERVICES:
+        if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
+            continue
+        installed.append(unit)
+        wants = root.path(f'/etc/systemd/system/{target}') / unit
+        if wants.is_symlink() or wants.exists():
+            return None
+    if installed:
+        return f'{installed[0]} is installed but not enabled'
+    return 'no network time service (systemd-timesyncd, chrony or ntpsec) is installed'
+
+
+# Units Debian's packages enable on a desktop, which a full preset pass with
+# 99-aurora-default.preset turns off unless 81-aurora-image-enable.preset
+# names them: without them GNOME Settings shows "No Print Service".
+PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
+                  ('cups.path', 'multi-user.target.wants'),
+                  ('avahi-daemon.service', 'multi-user.target.wants'))
+
+
+def check_printing(root, profile):
+    if profile == 'minimal':
+        return None
+    for unit, target in PRINTING_UNITS:
+        if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
+            continue
+        wants = root.path(f'/etc/systemd/system/{target}') / unit
+        if not (wants.is_symlink() or wants.exists()):
+            return f'{unit} is installed but not enabled'
     return None
 
 
@@ -328,6 +414,40 @@ def check_unit_modes(root):
     return None
 
 
+# Keys are made on each Mac, never in the image. Private keys in PEM form are
+# found by content; these known ones have no such mark.
+KEY_FILES = ('etc/brlapi.key', 'etc/ssh/ssh_host_*_key', 'etc/pacman.d/gnupg/private-keys-v1.d/*',
+             'var/lib/NetworkManager/secret_key', 'var/lib/systemd/credential.secret',
+             'var/lib/systemd/random-seed')
+PRIVATE_KEY = re.compile(rb'-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY')
+# ImageMagick's file type table names the PEM header.
+KEYS_ALLOWED = ('etc/ImageMagick-*/mime.xml',)
+# Flatpak's content is the same downloaded files on every system.
+KEYS_SKIPPED = ('var/lib/flatpak',)
+
+
+def check_keys(root):
+    """No private key made during the build is in the image."""
+    base = root.root
+    found = {str(path.relative_to(base)) for pattern in KEY_FILES for path in base.glob(pattern)}
+    for top in ('etc', 'var', 'root', 'home'):
+        for directory, directories, files in os.walk(base / top):
+            here = Path(directory).relative_to(base)
+            directories[:] = [name for name in directories if str(here / name) not in KEYS_SKIPPED]
+            for name in files:
+                path = Path(directory, name)
+                if not stat.S_ISREG(path.lstat().st_mode):
+                    continue
+                with path.open('rb') as stream:
+                    if PRIVATE_KEY.search(stream.read(1 << 20)):
+                        found.add(str(here / name))
+    found = sorted(name for name in found
+                   if not any(PurePosixPath(name).match(pattern) for pattern in KEYS_ALLOWED))
+    if found:
+        return 'private keys made during the build: ' + ', '.join('/' + name for name in found)
+    return None
+
+
 def check_plymouth_order(root):
     """Check the active greeter's startup graph, including Plymouth's runtime wait."""
     alias = 'display-manager.service'
@@ -385,6 +505,84 @@ def check_greeter(root, profile):
         return 'no display manager is enabled (display-manager.service)'
     if unit.name != 'plasmalogin.service':
         return f'the display manager is {unit.name}, not Plasma Login (plasmalogin.service)'
+    return None
+
+
+def unit_text(root, unit, manager='system'):
+    """A unit and its drop-ins in the order systemd reads them, continued lines joined."""
+    fragments = {}
+    for directory in (f'/usr/lib/systemd/{manager}', f'/etc/systemd/{manager}'):
+        if root.path(f'{directory}/{unit}').is_file():
+            fragments[''] = f'{directory}/{unit}'
+        for path in root.path(f'{directory}/{unit}.d').glob('*.conf'):
+            fragments[path.name] = f'{directory}/{unit}.d/{path.name}'
+    return '\n'.join(root.text(fragments[name]) or '' for name in sorted(fragments)).replace('\\\n', ' ')
+
+
+def unit_values(text, key):
+    """Every value of a unit's setting. systemd ignores blanks around the = and at the end."""
+    return re.findall(rf'^[ \t]*{key}[ \t]*=[ \t]*(.*?)[ \t]*$', text, re.M)
+
+
+# A path that one of adduser's modules names, under the two trees where programs keep files.
+ADDUSER_PATH = re.compile(r"""['"](/(?:run|var)/[^'"\s]+)['"]""")
+
+
+def check_accounts(root):
+    """accounts-daemon's sandbox lets adduser, which it runs to create a user, write its files.
+
+    Otherwise adduser stops halfway: GNOME's first setup ends in "Setup
+    Failed", and the only account is locked.
+    """
+    service, modules = 'accounts-daemon.service', '/usr/share/perl5/Debian'
+    text = unit_text(root, service)
+    if unit_values(text, 'ProtectSystem')[-1:] != ['strict']:
+        return None
+    kept = sorted({path for module in root.path(modules).glob('Adduser*.pm')
+                   for path in ADDUSER_PATH.findall(module.read_text(errors='replace'))})
+    # accountsservice depends on adduser, so one without such a path or module
+    # has changed how it names its files, and this check has to follow.
+    if not kept:
+        return f'cannot tell whether {service} may write what adduser keeps: {modules}/Adduser*.pm name no path'
+    writable = []
+    for value in unit_values(text, 'ReadWritePaths'):
+        # An empty setting clears the list.
+        writable = writable + [path.lstrip('-+') for path in value.split()] if value else []
+    closed = [path for path in kept if not any(PurePosixPath(path).is_relative_to(parent) for parent in writable)]
+    if closed:
+        return f'{service} may not write {" and ".join(closed)}, which adduser needs to create a user'
+    return None
+
+
+# GNOME's first setup runs as a temporary user. GDM then moves that user's home
+# to gnome-initial-setup in GDM's run folder, and at the first login this
+# worker copies the settings from there into the new account. Both programs
+# carry the folder they were built with; the worker's --src overrides it.
+SETUP_WORKER = 'gnome-initial-setup-copy-worker'
+SETUP_FOLDER = re.compile(rb'/run/[\w./-]*gnome-initial-setup(?=\0)')
+
+
+def built_in_setup_folder(root, program):
+    path = root.path(program)
+    found = SETUP_FOLDER.search(path.read_bytes()) if path.is_file() else None
+    return found and found[0].decode()
+
+
+def check_setup(root):
+    """The worker reads the folder that GDM writes.
+
+    A worker that finds no folder succeeds without a message, so nothing on
+    the installed system shows that the choices were lost.
+    """
+    program = f'/usr/libexec/{SETUP_WORKER}'
+    if not root.path(program).is_file():
+        return f'{program} is missing'
+    commands = unit_values(unit_text(root, f'{SETUP_WORKER}.service', 'user'), 'ExecStart')
+    source = re.search(r'--src=(\S+)', commands[-1]) if commands else None
+    read = source[1] if source else built_in_setup_folder(root, program)
+    written = built_in_setup_folder(root, '/usr/sbin/gdm3')
+    if not written or read != written:
+        return f"{SETUP_WORKER} reads {read or '(no folder found)'}, but GDM writes {written or '(no folder found)'}"
     return None
 
 
@@ -646,6 +844,7 @@ APT_SOURCE = '/etc/apt/sources.list.d/aurora.sources'
 APT_KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
 APT_CHANNEL = re.compile(r'https://aurorasilicon\.org/debian-aurora/([a-z]+)')
 APT_ORIGIN = 'Aurora Silicon'
+APT_LABEL = '*based on Debian*'
 APT_PREF_NAME = re.compile(r'^[A-Za-z0-9_.-]+$')
 VALID_UNTIL_OFF = re.compile(r'Check-Valid-Until\s*"?(false|no|0|off)\b', re.IGNORECASE)
 
@@ -667,7 +866,10 @@ def apt_preference_files(root):
 
 
 def aurora_origin_pin_priorities(text):
-    """Priorities assigned to Package: * for Pin: release o=Aurora Silicon in an apt preferences file."""
+    """Priorities assigned to Package: * for Aurora's Debian packages in an apt preferences file.
+
+    The pin names the origin, or the origin and a label pattern (aurora.pref).
+    """
     priorities = []
     for stanza in re.split(r'\r?\n[ \t]*\r?\n', text.strip()):
         fields = {}
@@ -691,7 +893,7 @@ def aurora_origin_pin_priorities(text):
                 clauses = None
                 break
             clauses.append((key.strip(), val.strip().strip('"')))
-        if clauses != [('o', APT_ORIGIN)]:
+        if clauses not in ([('o', APT_ORIGIN)], [('o', APT_ORIGIN), ('l', APT_LABEL)]):
             continue
         try:
             priorities.append(int(fields.get('pin-priority', '')))
@@ -777,15 +979,22 @@ def main():
             checks.append(('terminal', check_terminal(root, args.profile)))
             checks.append(('wallpaper', check_wallpaper(root, args.profile)))
             checks.append(('logos', check_logos(root)))
+        if args.profile == 'gnome':
+            checks.append(('dock', check_dock(root)))
+            checks.append(('setup', check_setup(root)))
         checks.append(('network', check_network(root, args.profile)))
+        checks.append(('time', check_time(root)))
+        checks.append(('printing', check_printing(root, args.profile)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
         checks.append(('units', check_unit_modes(root)))
+        checks.append(('keys', check_keys(root)))
         checks.append(('privileges', check_privileges(root)))
         checks.append(('greeter', check_greeter(root, args.profile)))
         if args.profile != 'minimal':
             checks.append(('plymouth', check_plymouth_order(root)))
+        checks.append(('accounts', check_accounts(root)))
         checks.append(('apt', check_apt(root)))
     if args.esp:
         checks.append(('boot', check_boot(args)))

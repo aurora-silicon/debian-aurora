@@ -153,7 +153,7 @@ cp "$root/packages/aurora-archive-keyring/aurora.pref" "$mountroot/etc/apt/prefe
 # every update, which would undo the hardened core image.
 packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot aurora-firstboot aurora-firmware
   aura uboot-aurora update-aura grub-efi-arm64-bin grub2-common dracut cryptsetup-bin systemd-cryptsetup
-  btrfs-progs python3 network-manager wpasupplicant bluez wireless-regdb firmware-linux aurora-sep fprintd libpam-fprintd
+  btrfs-progs python3 network-manager systemd-timesyncd wpasupplicant bluez wireless-regdb firmware-linux aurora-sep fprintd libpam-fprintd
   avd-fw libva-v4l2-request upower mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 mesa-aurora-fex-guest
   aurora-system-fixes aurora-logos aurora-audio alsa-utils alsa-ucm-conf-aurora aurora-bless
   aurora-nvram aurora-btsync aurora-wifisync aurora-panel-nits aurora-camera-denoise aurora-kbd-light aurora-wifi-firmware lzfse
@@ -163,19 +163,24 @@ packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot
 # firmware-linux leaves them out.
 packages+=(firmware-realtek firmware-mediatek firmware-atheros firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics)
 recommends=--no-install-recommends
-# Desktops carry GameMode with Aurora's settings (aurora-gamemode), as on
-# alarm-aurora; Debian's desktop metapackages bring their applications as
-# recommendations. Plasma Login is the KDE display manager, so SDDM, which
+# The applications are those of Debian's own desktop tasks (task-gnome-desktop,
+# task-kde-desktop), named here because the tasks would also bring firefox-esr
+# and SDDM. Debian's desktop metapackages bring the rest as recommendations.
+# Plasma Login is the KDE display manager, so SDDM, which
 # kde-plasma-desktop recommends, is refused (the trailing -).
 case $desktop in
   kde) recommends=--install-recommends
-    packages+=(kwin-wayland iio-sensor-proxy kde-plasma-desktop plasma-workspace-wallpapers kinfocenter
+    packages+=(kwin-wayland iio-sensor-proxy kde-plasma-desktop plasma-workspace-wallpapers desktop-base kinfocenter
       plasma-login-manager konsole dolphin plasma-nm firefox xdg-desktop-portal-kde plasma-setup plymouth
-      plymouth-theme-aurora gamemode aurora-gamemode sddm-);;
+      plymouth-theme-aurora sddm-
+      libreoffice-plasma libreoffice-kf6 libreoffice-writer libreoffice-calc libreoffice-impress
+      kate okular gwenview ark kcalc dragonplayer juk print-manager kmail korganizer gimp);;
   gnome) recommends=--install-recommends
     packages+=(mutter gnome-settings-daemon iio-sensor-proxy gnome-core gnome-shell gnome-extensions-app gdm3 gnome-control-center fwupd
       aurora-gnome-topbar nautilus gnome-keyring gvfs firefox xdg-desktop-portal-gnome gnome-initial-setup
-      gnome-backgrounds plymouth plymouth-theme-aurora gamemode aurora-gamemode);;
+      gnome-backgrounds plymouth plymouth-theme-aurora
+      libreoffice-gnome libreoffice-writer libreoffice-calc libreoffice-impress
+      evolution gnome-sound-recorder gnome-tweaks seahorse file-roller);;
 esac
 # Image builds only install pinned packages and never need localized package
 # descriptions; skipping Translation-* indices matches mmdebstrap and avoids
@@ -210,6 +215,18 @@ until chroot "$mountroot" env DEBIAN_FRONTEND=noninteractive apt-get install -y 
   sleep 30
 done
 rm -f "$mountroot/usr/sbin/policy-rc.d"
+if [[ $desktop == gnome ]]; then
+  # The default dock names Debian's own Firefox (firefox-esr.desktop), which Mozilla's
+  # package does not install; GNOME leaves such entries out.
+  dock=$(chroot "$mountroot" env GSETTINGS_BACKEND=memory gsettings get org.gnome.shell favorite-apps)
+  dock=${dock//firefox-esr.desktop/firefox.desktop}
+  [[ $dock == *"'firefox.desktop'"* ]] || { echo "Firefox is not in the default dock: $dock" >&2; exit 1; }
+  printf '[org.gnome.shell]\nfavorite-apps=%s\n' "$dock" \
+    > "$mountroot/usr/share/glib-2.0/schemas/95_aurora-dock.gschema.override"
+  chroot "$mountroot" glib-compile-schemas /usr/share/glib-2.0/schemas
+  [[ $(chroot "$mountroot" env GSETTINGS_BACKEND=memory gsettings get org.gnome.shell favorite-apps) == "$dock" ]] ||
+    { echo 'The default dock was not set' >&2; exit 1; }
+fi
 # Aurora's builds replaced Debian's: the speaker stack, Mesa and the rest.
 for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora update-aura; do
   chroot "$mountroot" dpkg-query -W "$package"
@@ -278,6 +295,11 @@ sed -i 's|^SHELL=/bin/sh$|SHELL=/bin/bash|' "$mountroot/etc/default/useradd"
 grep -qx 'SHELL=/bin/bash' "$mountroot/etc/default/useradd"
 rm -f "$mountroot/etc/ssh/"ssh_host_* "$mountroot/var/lib/systemd/random-seed" "$mountroot/etc/hostname"
 printf 'uninitialized\n' > "$mountroot/etc/machine-id"
+# The keys that brltty and ssl-cert make when they are installed go too:
+# aurora-install-keys makes them on each Mac at its first boot.
+rm -f "$mountroot/etc/brlapi.key" "$mountroot/etc/ssl/private/ssl-cert-snakeoil.key" \
+  "$mountroot/etc/ssl/certs/ssl-cert-snakeoil.pem"
+find "$mountroot/etc/ssl/certs" -maxdepth 1 -lname ssl-cert-snakeoil.pem -delete
 # Debian's ssh.service expects host keys; create them when the owner first
 # enables remote login. A drop-in's ExecStartPre= runs after the unit's own,
 # and Debian's `sshd -t` fails without host keys, so the list is replaced with

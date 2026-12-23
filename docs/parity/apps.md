@@ -4,13 +4,13 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |
-| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora1 | built (emulated, nocheck) |
+| networkmanager-aurora | network-manager | rebuild | 1.58.1-1+b1+aurora2 | built (emulated, nocheck) |
 | iwd-aurora | iwd | rebuild | 3.12-1+aurora1 | built (cross) |
 | udisks2 | udisks2 | debian | 2.12.1-1 | debian (upstream f032f09cc760) |
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.29 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.37 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
@@ -30,6 +30,11 @@ to save emulation time; the native CI build runs the test suites.
   network-manager-config-connectivity-debian, libnm0, libnm-dev, gir1.2-nm-1.0.
 - Patch: `0101-manager-keep-wake-on-lan-devices-that-are-still-activated-after-wake.patch`,
   unchanged from alarm-aurora (applies with a 30-line offset).
+- Upstream fixes from nm-1-58, the same as alarm-aurora's, until Debian ships
+  1.58.2: `0002-n-dhcp4-probe-only-raise-lease-events-once-the-lease-is-valid.patch`
+  (CVE-2026-132787) and
+  `0003-dhcp-fix-use-after-free-after-repeated-DHCPv6-leases-with-DAD-pending.patch`
+  (CVE-2026-135229).
 - Not carried: alarm-aurora's `0001-libnm-glib-aux-rename-_s1-variable-to-avoid-shadowing.patch`
   (Arch's GLib 2.89 test fix); Debian 1.58.1-1 already has the same fix as
   `Fix-test-suite-failure-with-glib-2.89.patch`.
@@ -41,7 +46,7 @@ to save emulation time; the native CI build runs the test suites.
   gobject-introspection for the host architecture beside the build
   architecture's meson, which apt cannot resolve in a cross build root. Built
   emulated in 15 minutes with nocheck.
-- Version: `1.58.1-1+b1+aurora1` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
+- Version: `1.58.1-1+b1+aurora2` sorts above Debian testing's arm64 binNMU `1.58.1-1+b1`.
 
 ### iwd (iwd-aurora)
 
@@ -186,11 +191,15 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | 60_aurora-apple-keys.gschema.override | /usr/share/glib-2.0/schemas/ | kept; glib's trigger compiles it. `dh_installgsettings` is skipped so the package does not pull in a GSettings backend (alarm-aurora has none either) |
 | 90-aurora-reboot-watchdog.conf | /usr/lib/systemd/system.conf.d/ | kept |
 | aurora-power-defaults.service | /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | kept; `/usr/bin/sysctl` changed to `/usr/sbin/sysctl` (Debian's procps). Not started on installation and not stopped on upgrade (`dh_installsystemd --no-start --no-stop-on-upgrade`), as with pacman |
+| aurora-install-keys, aurora-install-keys.service | /usr/lib/aurora/ and /usr/lib/systemd/system/, plus the static `sysinit.target.wants` link | added (1.32): makes the BrlAPI key and ssl-cert's default TLS pair on each Mac, once; the same files as alarm-aurora's |
 | drkonqi-ordering.conf | /usr/lib/systemd/user/{drkonqi-coredump-cleanup.timer,drkonqi-sentry-postman.path}.d/50-aurora-ordering.conf | kept; Debian's drkonqi 6.7.4 ships both units unchanged |
 | nm-dispatcher-persist.conf | /usr/lib/systemd/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf | kept; `ExecStart=/usr/lib/nm-dispatcher` changed to `/usr/libexec/nm-dispatcher` (Debian's libexecdir) |
 | 60-aurora-gpu-switcheroo.hwdb | /usr/lib/udev/hwdb.d/ | added (1.16): Apple Silicon platform GPU names for switcheroo-control |
 | 90-aurora-vaapi | /etc/chromium.d/ | added (1.17): enables Chromium VA-API hardware encode and GL decode (`AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding`) via `libva-v4l2-request` without clobbering an explicit `--enable-features=` or `AURORA_CHROMIUM_VAAPI=0` |
 | mpv.conf | /etc/mpv/ | added (1.17): `hwdec=auto-safe` (matching fedora-aurora; Debian's `mpv` ships no `/etc/mpv/mpv.conf`) |
+| accounts-daemon-adduser.conf | /usr/lib/systemd/system/accounts-daemon.service.d/50-aurora-adduser.conf | added (1.36): Debian's accountsservice 26.27.3-2 creates users with `adduser`, but its sandbox keeps `/var/lib/adduser` (adduser 3.160 and later) and, with systemd 263, `/run/adduser` read-only |
+| aurora-adduser.tmpfiles | /usr/lib/tmpfiles.d/aurora-adduser.conf | added (1.36): makes both before `accounts-daemon` starts, because systemd skips a path that is missing |
+| gnome-initial-setup-copy-worker.conf | /usr/lib/systemd/user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf | added (1.37): Debian's GDM leaves the choices of GNOME's first setup in `/run/gdm3/gnome-initial-setup`, and the worker that copies them into the new account looks in `/run/gdm` (gdm3 51.2-1, gnome-initial-setup 51.1-2) |
 | malcontent-signal.conf | (malcontent-timerd, -timer-extension-agent, -webd) | dropped: Debian testing has malcontent 0.13.1, which has none of these units (they came with malcontent 0.14). Bring back once Debian ships 0.14 without upstream af8226a7d3c3 |
 | malcontent-webd-update-signal.conf | (malcontent-webd-update) | dropped, same reason |
 | LICENSE | debian/copyright | MIT |

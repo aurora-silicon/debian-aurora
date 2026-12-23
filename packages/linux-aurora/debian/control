@@ -32,6 +32,9 @@ Package: linux-headers-7.3.0-10-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
 Depends: pahole, ${shlibs:Depends}, ${misc:Depends}
+# Installed by default with `apt install linux-headers-aurora` without holding
+# back existing installs on plain `apt-get upgrade` within the 7.3.0-10 ABI.
+Recommends: clang-23, lld-23, llvm-23
 Description: Header files for Linux 7.3.0-10-aurora
  Headers, configuration and build scripts for building out-of-tree modules
  against the Aurora kernel 7.3.0-10-aurora.

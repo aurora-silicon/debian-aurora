@@ -1,12 +1,12 @@
 {
   "source": "aura",
-  "version": "1.0.0~b23.1-1",
+  "version": "1.0.0~b23.2-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aura"
   },
   "network": true,
-  "changes": "Take ESP Stage 2 from v1.0.0b23.1 (0941b164): v1.0.0b23 plus the ASCWrap-v8 SEP mailbox nodes (aura#944, #945) and a bounded proxy wait after a failed T8152 trial (aura#993). Stage 1, its tools and the vendored published Stage 1 binaries stay at v1.0.0b23. Package updates never enroll Stage 1.",
+  "changes": "Take ESP Stage 2 from v1.0.0b23.2 (c4de841f). M3 Max and M3 Ultra: memory handling at startup corrected. Stage 1, its tools and the vendored published Stage 1 binaries stay at v1.0.0b23. Package updates never enroll Stage 1.",
   "alarm": [
     "aura"
   ],

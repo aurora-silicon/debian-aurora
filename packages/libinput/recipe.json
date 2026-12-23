@@ -1,6 +1,6 @@
 {
   "source": "libinput",
-  "version": "1.33.1-1+aurora1",
+  "version": "1.33.1-1+aurora2",
   "kind": "rebuild",
   "debian": {
     "source": "libinput",
@@ -9,11 +9,11 @@
     "suite": "unstable"
   },
   "patch_bundle": {
-    "url": "https://codeload.github.com/aurora-silicon/alarm-aurora/tar.gz/5f938d181f975a4deae014a0cbcbd6082494b8e7",
-    "sha256": "ca40dff086d395794d9d6af13495d9ee21f629486953e5db6e501d5c2a0a5eca",
+    "url": "https://codeload.github.com/aurora-silicon/alarm-aurora/tar.gz/be012da2ee6d1a734b73100db87d07a0ed69a33e",
+    "sha256": "7091f20d71a2647aa0657ab81cf570b0f5e3a9836e15ca035d586704b09254e9",
     "directory": "packages/libinput"
   },
-  "changes": "Apply the shared Apple trackpad patches for landing, typing, resting contacts and gesture replacement.",
+  "changes": "Apply the shared Apple trackpad patches for landing, typing, resting contacts, gesture replacement, and the J813 touch size range quirk.",
   "alarm": [
     "libinput",
     "libinput-tools"
