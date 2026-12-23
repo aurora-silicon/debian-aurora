@@ -39,8 +39,10 @@ with Debian's file names:
   boot       GRUB finds /boot by filesystem UUID on the startup disk only:
              no partition number in the core, no lookup without a hint
 
-and one of Debian's own:
+and two of Debian's own:
 
+  accounts   accounts-daemon, which creates users for GNOME's first setup and
+             for GNOME's and Plasma's settings, may write what adduser keeps
   apt        the image follows an Aurora channel at that channel's
              distribution, with Aurora's key, pins Aurora Silicon above
              APT::Default-Release (990) without forcing downgrades, and no
@@ -504,6 +506,52 @@ def check_greeter(root, profile):
     return None
 
 
+def unit_text(root, unit):
+    """A system unit and its drop-ins in the order systemd reads them, continued lines joined."""
+    fragments = {}
+    for directory in ('/usr/lib/systemd/system', '/etc/systemd/system'):
+        if root.path(f'{directory}/{unit}').is_file():
+            fragments[''] = f'{directory}/{unit}'
+        for path in root.path(f'{directory}/{unit}.d').glob('*.conf'):
+            fragments[path.name] = f'{directory}/{unit}.d/{path.name}'
+    return '\n'.join(root.text(fragments[name]) or '' for name in sorted(fragments)).replace('\\\n', ' ')
+
+
+def unit_values(text, key):
+    """Every value of a unit's setting. systemd ignores blanks around the = and at the end."""
+    return re.findall(rf'^[ \t]*{key}[ \t]*=[ \t]*(.*?)[ \t]*$', text, re.M)
+
+
+# A path that one of adduser's modules names, under the two trees where programs keep files.
+ADDUSER_PATH = re.compile(r"""['"](/(?:run|var)/[^'"\s]+)['"]""")
+
+
+def check_accounts(root):
+    """accounts-daemon's sandbox lets adduser, which it runs to create a user, write its files.
+
+    Otherwise adduser stops halfway: GNOME's first setup ends in "Setup
+    Failed", and the only account is locked.
+    """
+    service, modules = 'accounts-daemon.service', '/usr/share/perl5/Debian'
+    text = unit_text(root, service)
+    if unit_values(text, 'ProtectSystem')[-1:] != ['strict']:
+        return None
+    kept = sorted({path for module in root.path(modules).glob('Adduser*.pm')
+                   for path in ADDUSER_PATH.findall(module.read_text(errors='replace'))})
+    # accountsservice depends on adduser, so one without such a path or module
+    # has changed how it names its files, and this check has to follow.
+    if not kept:
+        return f'cannot tell whether {service} may write what adduser keeps: {modules}/Adduser*.pm name no path'
+    writable = []
+    for value in unit_values(text, 'ReadWritePaths'):
+        # An empty setting clears the list.
+        writable = writable + [path.lstrip('-+') for path in value.split()] if value else []
+    closed = [path for path in kept if not any(PurePosixPath(path).is_relative_to(parent) for parent in writable)]
+    if closed:
+        return f'{service} may not write {" and ".join(closed)}, which adduser needs to create a user'
+    return None
+
+
 # Touch ID: where PAM offers a fingerprint, and what the power button does.
 # `sudo -i` authenticates as sudo-i on Debian.
 FINGERPRINT_SERVICES = ('sudo', 'sudo-i', 'polkit-1')
@@ -911,6 +959,7 @@ def main():
         checks.append(('greeter', check_greeter(root, args.profile)))
         if args.profile != 'minimal':
             checks.append(('plymouth', check_plymouth_order(root)))
+        checks.append(('accounts', check_accounts(root)))
         checks.append(('apt', check_apt(root)))
     if args.esp:
         checks.append(('boot', check_boot(args)))
