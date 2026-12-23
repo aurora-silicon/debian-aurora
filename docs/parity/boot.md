@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | linux-aurora, linux-aurora-headers, aurora-userpages | linux-aurora → `linux-image-<release>`, `linux-headers-<release>`, linux-image-aurora, linux-headers-aurora, aurora-userpages | upstream (kernel-aurora pin) | 7.3.0-17 |
 | aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
-| uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora16-1 |
+| uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora16-2 |
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-14 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
