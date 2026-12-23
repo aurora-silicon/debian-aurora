@@ -19,3 +19,4 @@ for file in "$pkg"/patches/*.patch; do
     patch --batch --fuzz=0 -Np1 -i "$file"
 done
 grep -q '^void DrmTest::testPresentationRepair()' autotests/drm/mockDrmTest.cpp
+grep -q '^void OutputChangesTest::testDefaultAutoBrightness()' autotests/integration/outputchanges_test.cpp
