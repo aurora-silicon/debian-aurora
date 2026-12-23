@@ -1,11 +1,11 @@
 {
   "source": "mesa",
-  "version": "27.0.0~devel.202612231922.31cd8f72b07-1",
+  "version": "27.0.0~devel.202612232327.6ab81433e25-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora"
   },
-  "changes": "Update Mesa to 31cd8f72b07: On Macs with M3 and M4, a program that computes on the graphics chip could now and then read old data, without any message; on Macs with M1 and M2 only with two queues. This should no longer happen.\nUpdate Mesa to 11abc4b3046: MacBook Pro with M6: the desktop no longer stays black except for the mouse pointer.\nAurora's Mesa (aurora-silicon/mesa 31cd8f72b07, 27.0.0-devel) with Debian's mesa 26.1.6-1 packaging and binary package names.\nShip PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk, nouveau/NVK) drivers plus Gallium VA-API alongside Asahi, Borealis, Zink, softpipe, lavapipe and Rusticl; native GL and Vulkan drivers remain free of LLVM and SPIRV-Tools.\nRevision 2 installs the Vulkan driver and its drirc defaults under Mesa's new names (libvulkan_aurora.so, 00-aurora-defaults.conf, 00-borealis-defaults.conf) or the current ones, whichever the build produces, and moves with mesa-aurora-fex-guest and aurora-flatpak-gl, which depend on libgl1-mesa-dri and mesa-vulkan-drivers at exactly their own version.",
+  "changes": "Update Mesa to 6ab81433e25: MacBook Pro and Mac mini with M6: ray tracing runs on the graphics chip's own hardware with a kernel that offers it, many times faster than before.\nUpdate Mesa to 31cd8f72b07: On Macs with M3 and M4, a program that computes on the graphics chip could now and then read old data, without any message; on Macs with M1 and M2 only with two queues. This should no longer happen.\nUpdate Mesa to 11abc4b3046: MacBook Pro with M6: the desktop no longer stays black except for the mouse pointer.\nAurora's Mesa (aurora-silicon/mesa 6ab81433e25, 27.0.0-devel) with Debian's mesa 26.1.6-1 packaging and binary package names.\nShip PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk, nouveau/NVK) drivers plus Gallium VA-API alongside Asahi, Borealis, Zink, softpipe, lavapipe and Rusticl; native GL and Vulkan drivers remain free of LLVM and SPIRV-Tools.\nRevision 2 installs the Vulkan driver and its drirc defaults under Mesa's new names (libvulkan_aurora.so, 00-aurora-defaults.conf, 00-borealis-defaults.conf) or the current ones, whichever the build produces, and moves with mesa-aurora-fex-guest and aurora-flatpak-gl, which depend on libgl1-mesa-dri and mesa-vulkan-drivers at exactly their own version.",
   "alarm": [
     "mesa-aurora",
     "vulkan-aurora",
