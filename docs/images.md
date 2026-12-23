@@ -58,6 +58,7 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 - The default locale is written twice: to `/etc/default/locale`, which Debian's PAM sessions read through `pam_env`, and to `/etc/locale.conf`, which systemd reads. alarm-aurora writes only `/etc/locale.conf`. `en_US.UTF-8` is enabled in `/etc/locale.gen` and generated.
 - Debian has no `wheel` group. The image creates it as a system group, and `aurora-firstboot` puts the owner in it, as on Arch. `root` is locked.
 - Debian's `useradd` defaults to `/bin/sh`. The image sets `/etc/default/useradd` to `/bin/bash`, so the owner the desktop setups create (Plasma's, and GNOME's through accountsservice) gets bash, as `aurora-firstboot`'s owner does and as on Arch and Fedora.
+- Debian's accountsservice creates users with `adduser`, inside `accounts-daemon`'s sandbox: the owner in GNOME's first setup, and more users in GNOME's and Plasma's settings. The sandbox keeps adduser's own files read-only, `/var/lib/adduser` (since adduser 3.160) and, with systemd 263, `/run/adduser`. `aurora-system-fixes` carries a drop-in that opens both, and a tmpfiles.d file that makes them before the service starts (`check-basics.py`'s accounts check).
 
 ### Units
 

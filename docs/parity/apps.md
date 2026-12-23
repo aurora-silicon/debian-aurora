@@ -10,7 +10,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.34 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.36 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
@@ -197,6 +197,8 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | 60-aurora-gpu-switcheroo.hwdb | /usr/lib/udev/hwdb.d/ | added (1.16): Apple Silicon platform GPU names for switcheroo-control |
 | 90-aurora-vaapi | /etc/chromium.d/ | added (1.17): enables Chromium VA-API hardware encode and GL decode (`AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding`) via `libva-v4l2-request` without clobbering an explicit `--enable-features=` or `AURORA_CHROMIUM_VAAPI=0` |
 | mpv.conf | /etc/mpv/ | added (1.17): `hwdec=auto-safe` (matching fedora-aurora; Debian's `mpv` ships no `/etc/mpv/mpv.conf`) |
+| accounts-daemon-adduser.conf | /usr/lib/systemd/system/accounts-daemon.service.d/50-aurora-adduser.conf | added (1.36): Debian's accountsservice 26.27.3-2 creates users with `adduser`, but its sandbox keeps `/var/lib/adduser` (adduser 3.160 and later) and, with systemd 263, `/run/adduser` read-only |
+| aurora-adduser.tmpfiles | /usr/lib/tmpfiles.d/aurora-adduser.conf | added (1.36): makes both before `accounts-daemon` starts, because systemd skips a path that is missing |
 | malcontent-signal.conf | (malcontent-timerd, -timer-extension-agent, -webd) | dropped: Debian testing has malcontent 0.13.1, which has none of these units (they came with malcontent 0.14). Bring back once Debian ships 0.14 without upstream af8226a7d3c3 |
 | malcontent-webd-update-signal.conf | (malcontent-webd-update) | dropped, same reason |
 | LICENSE | debian/copyright | MIT |
