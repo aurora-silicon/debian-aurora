@@ -136,6 +136,9 @@ class CheckBasicsTests(unittest.TestCase):
         write(u / 'lib/locale/locale-archive', b'\0en_US.utf8\0')
         link(e / 'systemd/system/multi-user.target.wants/NetworkManager.service',
              '/usr/lib/systemd/system/NetworkManager.service')
+        write(u / 'lib/systemd/system/systemd-timesyncd.service', '[Service]\nExecStart=/usr/lib/systemd/systemd-timesyncd\n')
+        link(e / 'systemd/system/sysinit.target.wants/systemd-timesyncd.service',
+             '/usr/lib/systemd/system/systemd-timesyncd.service')
         write(e / 'apt/sources.list.d/aurora.sources', aurora_source('testing', 'aurora'))
         write(e / 'apt/preferences.d/aurora.pref',
               (ROOT / 'packages/aurora-archive-keyring/aurora.pref').read_text())
@@ -434,6 +437,33 @@ class CheckBasicsTests(unittest.TestCase):
         self.assertIn('ssh: ok', result.stdout)
 
     # Unit modes
+
+    # Network time
+
+    def test_missing_time_service_fails(self):
+        # The 2026-12-20 Debian images: built without recommends, they had no
+        # systemd-timesyncd, so the clock was never set over the network.
+        def mutate(root):
+            (root / 'etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service').unlink()
+            (root / 'usr/lib/systemd/system/systemd-timesyncd.service').unlink()
+        for profile in ('gnome', 'kde', 'minimal'):
+            with self.subTest(profile=profile):
+                self.fresh()
+                self.assert_fails(profile, mutate, 'no network time service')
+
+    def test_disabled_time_service_fails(self):
+        self.assert_fails('gnome', lambda root: (
+            root / 'etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service').unlink(),
+            'systemd-timesyncd.service is installed but not enabled')
+
+    def test_chrony_instead_of_timesyncd_passes(self):
+        def mutate(root):
+            (root / 'etc/systemd/system/sysinit.target.wants/systemd-timesyncd.service').unlink()
+            (root / 'usr/lib/systemd/system/systemd-timesyncd.service').unlink()
+            write(root / 'usr/lib/systemd/system/chrony.service', '[Service]\nExecStart=/usr/sbin/chronyd\n')
+            link(root / 'etc/systemd/system/multi-user.target.wants/chrony.service',
+                 '/usr/lib/systemd/system/chrony.service')
+        self.assert_passes('minimal', mutate)
 
     def test_stripped_setuid_bit_fails(self):
         for name in ('sudo', 'su', 'passwd', 'mount'):
