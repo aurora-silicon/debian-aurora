@@ -30,6 +30,8 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -Fqx 'g accel -' aurora-accel.sysusers
 	grep -qx 'After=time-sync.target' fwupd-refresh-time-sync.conf
 	grep -qx 'Restart=on-failure' fwupd-refresh-time-sync.conf
+	grep -qx 'ReadWritePaths=-/var/lib/adduser' accounts-daemon-adduser.conf
+	grep -qx 'd /var/lib/adduser 0755 root root -' aurora-adduser.conf
 endif
 
 # Paths as in alarm-aurora (merged /usr), with Debian's nm-dispatcher and
@@ -70,6 +72,8 @@ override_dh_auto_install:
 	install -Dm644 binfmt-eager-mount.conf $(SYSTEMD)/system/systemd-binfmt.service.d/50-aurora-eager-mount.conf
 	install -Dm644 rsyslog-ordering.conf $(SYSTEMD)/system/rsyslog.service.d/50-aurora-ordering.conf
 	install -Dm644 fwupd-refresh-time-sync.conf $(SYSTEMD)/system/fwupd-refresh.service.d/50-aurora-time-sync.conf
+	install -Dm644 accounts-daemon-adduser.conf $(SYSTEMD)/system/accounts-daemon.service.d/50-aurora-adduser.conf
+	install -Dm644 aurora-adduser.conf $(PKG)/usr/lib/tmpfiles.d/aurora-adduser.conf
 
 # alarm-aurora's package neither starts the unit on installation nor stops it
 # on upgrade; it applies from the next boot.
