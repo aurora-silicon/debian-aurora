@@ -10,7 +10,7 @@ Click Level and optional Silent Click use polkit. The helper restores
 the saved preferences after local mounts and on HID bind. It uses the
 same directory lock and level file as aurora-platform 247092514989.
 
-The plasma-desktop 4:6.7.4-2+aurora1 and kwin 4:6.7.4-3+aurora3 source
+The plasma-desktop 4:6.7.4-2+aurora2 and kwin 4:6.7.4-3+aurora3 source
 packages built and unpacked with dpkg-source. A Qt probe against the
 patched Wayland backend read the correct event for two devices. The
 helper, private D-Bus, Qt controller and offscreen Kirigami tests passed.

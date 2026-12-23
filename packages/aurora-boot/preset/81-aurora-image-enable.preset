@@ -27,6 +27,22 @@ enable gdm.service
 # authentication prompt fails ("needs to be setuid root").
 enable polkit-agent-helper.socket
 
+# Network time: systemd-timesyncd sets the clock over the network (as on
+# alarm-aurora and fedora-aurora, where systemd's presets enable it).
+enable systemd-timesyncd.service
+
+# Printing and local network discovery, as on a stock Debian desktop: CUPS
+# (socket- and path-activated; without them GNOME Settings shows "No Print
+# Service" and print dialogs list no printers), cups-browsed for network
+# printers, and Avahi (mDNS/DNS-SD: printer and service discovery, .local
+# names). Each is only enabled where its package is installed.
+enable cups.socket
+enable cups.path
+enable cups.service
+enable cups-browsed.service
+enable avahi-daemon.socket
+enable avahi-daemon.service
+
 # Debian's maintenance jobs.
 enable apt-daily.timer
 enable apt-daily-upgrade.timer
@@ -36,3 +52,5 @@ enable e2scrub_all.timer
 enable e2scrub_reap.service
 enable fstrim.timer
 enable logrotate.timer
+enable man-db.timer
+enable fwupd-refresh.timer

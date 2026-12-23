@@ -74,9 +74,9 @@ class FexSteamVulkanThunksTests(unittest.TestCase):
     def test_rules_exclude_foreign_guest_thunks_from_debhelper(self):
         rules = RULES.read_text()
         self.assertRegex(rules, r'(?m)^override_dh_dwz:\s*$')
-        self.assertRegex(rules, r'(?m)^override_dh_strip:\n\tdh_strip -XGuestThunks\s*$')
-        self.assertRegex(rules, r'(?m)^override_dh_makeshlibs:\n\tdh_makeshlibs -XGuestThunks -XHostThunks\s*$')
-        self.assertRegex(rules, r'(?m)^override_dh_shlibdeps:\n\tdh_shlibdeps -XGuestThunks\s*$')
+        self.assertRegex(rules, r'(?m)^override_dh_strip:\n\tdh_strip -XGuestThunks -XGuestCompat\s*$')
+        self.assertRegex(rules, r'(?m)^override_dh_makeshlibs:\n\tdh_makeshlibs -XGuestThunks -XHostThunks -XGuestCompat\s*$')
+        self.assertRegex(rules, r'(?m)^override_dh_shlibdeps:\n\tdh_shlibdeps -XGuestThunks -XGuestCompat\s*$')
 
     def test_make_gates_thunks_on_native_non_cross_build(self):
         rules = RULES.read_text()

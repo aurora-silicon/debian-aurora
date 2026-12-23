@@ -1,11 +1,11 @@
 {
   "source": "aurora-platform",
-  "version": "0.1.13-17",
+  "version": "0.1.13-20",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-firstboot"
   },
-  "changes": "Update aurora-platform to 3ef4cd0df170. Include mktemp and rmdir in the initrd, so a disk encryption interrupted by a power cut can resume (aurora-platform#132). Warn when the console keyboard does not match a known variant, such as Czech QWERTY (aurora-platform#126).\nUpdate aurora-platform to 661f308941e2. Rebuild the initrd for the install IDs after the greeter starts instead of before it (aurora-platform#129).",
+  "changes": "Purging a removed kernel no longer ends with an error on Macs with secure boot set up: aurora-secboot's message went to debconf, which took it for a command.\nDo not hide the notch at login when 'aurora-control notch on' is saved, and leave a notch that is hidden already alone.\nStart Plasma below the camera notch, so title bars and fullscreen windows are not hidden behind it (aurora-platform#163).\nUpdate aurora-platform to 3ef4cd0df170. Include mktemp and rmdir in the initrd, so a disk encryption interrupted by a power cut can resume (aurora-platform#132). Warn when the console keyboard does not match a known variant, such as Czech QWERTY (aurora-platform#126).\nUpdate aurora-platform to 661f308941e2. Rebuild the initrd for the install IDs after the greeter starts instead of before it (aurora-platform#129).",
   "alarm": [
     "aurora-firstboot",
     "aurora-power-budget",
