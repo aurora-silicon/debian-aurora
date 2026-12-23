@@ -155,6 +155,8 @@ class CheckBasicsTests(unittest.TestCase):
                                  ('avahi-daemon.service', 'multi-user.target.wants')):
                 write(u / 'lib/systemd/system' / unit, '[Install]\nWantedBy=multi-user.target\n')
                 link(e / 'systemd/system' / target / unit, f'/usr/lib/systemd/system/{unit}')
+            write(u / 'lib/systemd/system/apparmor.service', '[Install]\nWantedBy=sysinit.target\n')
+            link(e / 'systemd/system/sysinit.target.wants/apparmor.service', '/usr/lib/systemd/system/apparmor.service')
             write(u / 'lib/polkit-1/polkit-agent-helper-1', mode=0o755)
             write(u / 'lib/systemd/system/polkit-agent-helper.socket', '[Socket]\nListenStream=/run/polkit/agent-helper.socket\n')
             link(e / 'systemd/system/sockets.target.wants/polkit-agent-helper.socket',
@@ -461,6 +463,15 @@ class CheckBasicsTests(unittest.TestCase):
                 (root / 'etc/systemd/system' / target / unit).unlink()
                 (root / 'usr/lib/systemd/system' / unit).unlink()
         self.assert_passes('gnome', mutate)
+
+    # AppArmor
+
+    def test_apparmor_without_profiles_fails(self):
+        # The Debian images until 2026-12-23: AppArmor was on in the kernel, but
+        # the full preset pass had turned off the service that loads its profiles.
+        self.assert_fails('gnome', lambda root: (
+            root / 'etc/systemd/system/sysinit.target.wants/apparmor.service').unlink(),
+            'apparmor.service is installed but not enabled')
 
     # Network time
 

@@ -76,6 +76,7 @@ An install's first boot applies every preset in enable-only mode. On Debian, mai
   - the display managers and Plasma's first-run setup;
   - `polkit-agent-helper.socket`: Debian's polkitd (127 and later) installs `polkit-agent-helper-1` without the set-user-ID bit on systemd systems and reaches it only through this socket, so with it off no graphical authentication prompt works (`check-basics.py`'s privileges check);
   - CUPS (`cups.socket`, `cups.path`, `cups.service`), `cups-browsed` and Avahi: printing and printer/`.local` discovery, as Debian's packages enable them (`check-basics.py`'s printing check);
+  - `apparmor.service`: loads AppArmor's profiles, as Debian's package enables it (`check-basics.py`'s apparmor check);
   - `systemd-timesyncd`: the network time service. Debian's systemd only recommends it and the image installs without recommends, so `aurora-boot` depends on it (`check-basics.py`'s time check);
   - Debian's maintenance jobs: apt's daily timers, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim`, `logrotate`, `man-db` and `fwupd-refresh`.
 
