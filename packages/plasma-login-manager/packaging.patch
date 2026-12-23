@@ -58,7 +58,7 @@
 +}
 --- /dev/null
 +++ b/debian/selection/tst_selection.qml
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,113 @@
 +// Run Login.qml with two real Qt views sharing one selection, without PAM or KWin.
 +import QtQuick
 +import QtTest
@@ -79,6 +79,13 @@
 +    }
 +    Item { id: mainStack }
 +    Item { id: footer }
++
++    Shortcut {
++        id: altR
++        property int hits: 0
++        sequence: "Alt+R"
++        onActivated: hits++
++    }
 +
 +    Component {
 +        id: view
@@ -106,6 +113,15 @@
 +            shared.userListIndex = 1;
 +            tryCompare(panel.userList, "currentIndex", 1);
 +            tryCompare(external.userList, "currentIndex", 1);
++        }
++
++        // Option is Alt on a Mac: Alt+letter must not reach a button's shortcut.
++        function test_altLetterIsTyped() {
++            altR.hits = 0;
++            panel.mainPasswordBox.forceActiveFocus();
++            keyClick("r", Qt.AltModifier);
++            compare(altR.hits, 0);
++            compare(panel.mainPasswordBox.text, "r");
 +        }
 +
 +        function test_transientDeselect() {
