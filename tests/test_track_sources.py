@@ -152,6 +152,29 @@ class DebianRecipeAdapterTests(unittest.TestCase):
         self.assertEqual(tl.published_kernel('x/linux', api=api)['sha'], 'b' * 40)
         self.assertIsNone(tl.published_kernel('x/linux', api=lambda route, paginate: []))
 
+    def test_an_unavailable_diff_is_compared_on_the_tag_of_the_published_kernel(self):
+        # The tag stays on its commit while main moves on.
+        def run(*args):
+            calls.append(args)
+            if args[1] != 'graphql':
+                raise RuntimeError('this diff is temporarily unavailable due to heavy server load')
+            ref = {'target': {'oid': 'b' * 40}, 'compare': {'status': 'BEHIND', 'aheadBy': 0, 'behindBy': 1}}
+            return subprocess.CompletedProcess(args, 0, json.dumps({'data': {'repository': {'ref': ref}}}), '')
+
+        calls, seen = [], []
+        tip = {'sha': 'b' * 40, 'date': 'now', 'subject': 's', 'ref': 'refs/tags/dist-7.9.0-aurora1', 'payload': {}}
+
+        def compare(slug, base, head, branch):
+            seen.append(branch)
+            return tl.lib.compare(slug, base, head, branch, run=run)
+        tracking = {'sources': {'kernel-aurora': {'repository': 'x/linux', 'branch': 'main', 'merge': 'review',
+                                                  'published': True}}}
+        pins = {'kernel-aurora': {'repository': 'https://github.com/x/linux', 'commit': 'a' * 40}}
+        items = tl.plan(self.root, tracking, pins, compare=compare, published=lambda slug, branch: tip)
+        self.assertEqual([item['status'] for item in items], ['update'])
+        self.assertEqual(seen, [tip['ref']])
+        self.assertIn(f"ref={tip['ref']}", calls[1])
+
     def test_mesa_syncs_guest_and_flatpak_and_preserves_extra_sources(self):
         ver = self.pins['mesa-aurora']['version']
         item = self.prepare_item('mesa-aurora', version=ver, upstream_version=f'{ver}-devel')
