@@ -53,6 +53,11 @@ def aurora_source(channel, suite):
             'Components: main\nSigned-By: /usr/share/keyrings/aurora-archive-keyring.gpg\n')
 
 
+def debian_source(suites, security):
+    return (f'Types: deb\nURIs: https://deb.debian.org/debian\nSuites: {suites}\n\n'
+            f'Types: deb\nURIs: https://security.debian.org/debian-security\nSuites: {security}\n')
+
+
 # Touch ID as the Debian image should have it: pam-auth-update's common-auth
 # offers the fingerprint to sudo, sudo -i and polkit only, in front of the
 # password; the lock screens use their packages' fingerprint stacks; a short
@@ -143,6 +148,9 @@ class CheckBasicsTests(unittest.TestCase):
         write(e / 'apt/preferences.d/aurora.pref',
               (ROOT / 'packages/aurora-archive-keyring/aurora.pref').read_text())
         write(e / 'apt/apt.conf.d/20listchanges', 'APT::Periodic::Update-Package-Lists "1";\n')
+        write(e / 'apt/sources.list.d/debian.sources', debian_source('forky forky-updates', 'forky-security'))
+        write(u / 'lib/os-release', 'ID=debian\nVERSION_CODENAME=forky\n')
+        link(e / 'os-release', '../usr/lib/os-release')
         touchid_files(root, profile)
         # Debian's set-user-ID programs; polkitd 127 and later leaves its agent
         # helper without the bit on systemd systems and enables its socket.
@@ -235,6 +243,32 @@ class CheckBasicsTests(unittest.TestCase):
     def test_no_aurora_source_fails(self):
         self.assert_fails('minimal', lambda root: (root / 'etc/apt/sources.list.d/aurora.sources').unlink(),
                           'the image follows no Aurora channel')
+
+    def test_debian_sources_without_the_code_name_fail(self):
+        for suites, security, followed in (
+            ('testing testing-updates', 'testing-security', 'testing'),
+            ('forky forky-updates', 'testing-security', 'forky, testing'),
+            ('duke duke-updates', 'duke-security', 'duke'),
+            ('', '', 'nothing'),
+        ):
+            with self.subTest(suites=suites, security=security):
+                self.fresh()
+                self.assert_fails('minimal', lambda root, text=debian_source(suites, security): write(
+                    root / 'etc/apt/sources.list.d/debian.sources', text),
+                    f'debian.sources follows {followed}, not the code name forky')
+
+    def test_build_image_writes_the_code_name(self):
+        """The statements of scripts/build-image that write debian.sources, run on an image root."""
+        script = (ROOT / 'scripts/build-image').read_text()
+        base = script[script.index('read -r suite '):script.index('\noutput=')]
+        end = script.index('/etc/apt/sources.list.d/debian.sources"')
+        source = script[script.rindex('\nprintf ', 0, end):script.index('\n', end)]
+
+        def mutate(root):
+            write(root / 'etc/apt/sources.list.d/debian.sources', debian_source('testing testing-updates', 'testing-security'))
+            subprocess.run(['bash', '-euo', 'pipefail', '-c', base + source], check=True,
+                           env=dict(os.environ, root=str(ROOT), mountroot=str(root)))
+        self.assert_passes('minimal', mutate)
 
     def test_valid_until_check_turned_off_fails(self):
         self.assert_fails('gnome', lambda root: write(root / 'etc/apt/apt.conf.d/99mmdebstrap',

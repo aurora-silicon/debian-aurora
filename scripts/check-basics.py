@@ -42,9 +42,10 @@ with Debian's file names:
 and one of Debian's own:
 
   apt        the image follows an Aurora channel at that channel's
-             distribution, with Aurora's key, pins Aurora Silicon above
-             APT::Default-Release (990) without forcing downgrades, and no
-             apt configuration turns off the Valid-Until check
+             distribution, with Aurora's key, and its Debian release by code
+             name, pins Aurora Silicon above APT::Default-Release (990)
+             without forcing downgrades, and no apt configuration turns off
+             the Valid-Until check
 """
 import argparse
 from graphlib import CycleError, TopologicalSorter
@@ -759,6 +760,7 @@ def check_logos(root):
 
 
 APT_SOURCE = '/etc/apt/sources.list.d/aurora.sources'
+DEBIAN_SOURCE = '/etc/apt/sources.list.d/debian.sources'
 APT_KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
 APT_CHANNEL = re.compile(r'https://aurorasilicon\.org/debian-aurora/([a-z]+)')
 APT_ORIGIN = 'Aurora Silicon'
@@ -846,6 +848,11 @@ def check_apt(root):
         return f'{APT_SOURCE} asks the {match[1]} channel for {fields.get("Suites")!r}, not {distribution}'
     if fields.get('Signed-By') != APT_KEYRING:
         return f'{APT_SOURCE} is not checked with {APT_KEYRING}'
+    release = assignments(root.text('/etc/os-release')).get('VERSION_CODENAME')
+    suites = ' '.join(re.findall(r'^Suites:(.*)$', root.text(DEBIAN_SOURCE) or '', re.MULTILINE)).split()
+    followed = {suite.partition('-')[0] for suite in suites}
+    if followed != {release}:
+        return f'{DEBIAN_SOURCE} follows {", ".join(sorted(followed)) or "nothing"}, not the code name {release}'
     priorities = []
     for name in apt_preference_files(root):
         priorities.extend(aurora_origin_pin_priorities(root.text(name) or ''))
