@@ -9,7 +9,7 @@ CONF = ROOT / 'packages/aurora-boot/dracut/90-aurora.conf'
 EARLY_KMS = ROOT / 'packages/aurora-boot/dracut/91aurora-early-kms/module-setup.sh'
 
 # The PCIe GPU drivers (an eGPU on Apple Silicon) in the shared kernel.
-PCIE_GPU_DRIVERS = {'amdgpu', 'radeon', 'nouveau'}
+PCIE_GPU_DRIVERS = {'amdgpu', 'radeon', 'nouveau', 'xe'}
 
 
 def omitted():
@@ -24,7 +24,7 @@ class InitrdSize(unittest.TestCase):
         self.assertLessEqual(PCIE_GPU_DRIVERS, omitted())
         # The package build refuses a kernel that adds another one.
         required = (ROOT / 'packages/linux-aurora/debian/required-config').read_text().splitlines()
-        for symbol in ('DRM_AST', 'DRM_NOVA', 'DRM_XE'):
+        for symbol in ('DRM_AST', 'DRM_NOVA'):
             self.assertIn(f'# CONFIG_{symbol} is not set', required)
 
     def test_the_apple_display_chain_stays(self):
