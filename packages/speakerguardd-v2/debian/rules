@@ -75,9 +75,9 @@ override_dh_auto_install:
 
 # Enabled as alarm-aurora's package enables them; the gate in every unit
 # decides whether anything runs. Provisioning, the self-check and the switch
-# test are pulled in by the supervisor's Requires=. No unit is stopped, started
-# or restarted by the maintainer scripts on upgrade: a change takes effect at
-# the next boot.
+# test are pulled in by the supervisor's Requires=. debhelper's scripts stop,
+# start or restart no unit; debian/postinst restarts a running supervisor after
+# an upgrade.
 override_dh_installsystemd:
 	dh_installsystemd --no-start --no-stop-on-upgrade speakerguardd-v2.service speakerguardd-v2-mic.service speakerguardd-v2-seat.path speakerguardd-v2-sleep.service
 	dh_installsystemd --no-enable --no-start --no-stop-on-upgrade speakerguardd-v2-provision.service speakerguardd-v2-selfcheck.service \

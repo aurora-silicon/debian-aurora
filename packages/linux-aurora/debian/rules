@@ -52,6 +52,9 @@ override_dh_auto_install:
 ifeq (,$(filter cross,$(DEB_BUILD_PROFILES)))
 	install -d $(HEADERS)/usr/src $(HEADERS)/$(MODULES)
 	cp -a headers $(HEADERS)/usr/src/linux-headers-$(RELEASE)
+	# The configuration has flags that gcc rejects, so a plain make takes clang too.
+	sed -i '0,/^ifneq ($$(LLVM),)$$/s//LLVM ?= 1\n&/' $(HEADERS)/usr/src/linux-headers-$(RELEASE)/Makefile
+	grep -qx 'LLVM ?= 1' $(HEADERS)/usr/src/linux-headers-$(RELEASE)/Makefile
 	ln -s /usr/src/linux-headers-$(RELEASE) $(HEADERS)/$(MODULES)/build
 endif
 	install -Dm755 aurora-userpages/tools/aurora-userpages/userpages $(USERPAGES)/usr/bin/userpages
