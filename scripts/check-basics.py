@@ -303,6 +303,16 @@ def check_printing(root, profile):
     return None
 
 
+def check_apparmor(root):
+    """AppArmor's profiles are loaded at start where the image carries them."""
+    if not root.path('/usr/lib/systemd/system/apparmor.service').is_file():
+        return None
+    wants = root.path('/etc/systemd/system/sysinit.target.wants/apparmor.service')
+    if wants.is_symlink() or wants.exists():
+        return None
+    return 'apparmor.service is installed but not enabled'
+
+
 def logind_files(root):
     """logind.conf and its drop-ins in the order logind reads them; later settings win.
 
@@ -985,6 +995,7 @@ def main():
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('time', check_time(root)))
         checks.append(('printing', check_printing(root, args.profile)))
+        checks.append(('apparmor', check_apparmor(root)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))

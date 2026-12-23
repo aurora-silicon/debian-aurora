@@ -1,4 +1,4 @@
-"""aurora-boot's postinst turns printing and Avahi back on once, and only where the image had them off.
+"""aurora-boot's postinst turns printing, Avahi and AppArmor back on once, and only where the image had them off.
 
 Runs the real script on a small root with systemctl --root. The parts that need a running
 systemd (starts, policy-rc.d, the journal) are in tests/unit-upgrade-container.sh.
@@ -14,7 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BOOT = ROOT / 'packages/aurora-boot'
 TARGETS = {'cups.socket': 'sockets', 'cups.path': 'multi-user', 'cups.service': 'multi-user',
            'cups-browsed.service': 'multi-user', 'avahi-daemon.socket': 'sockets',
-           'avahi-daemon.service': 'multi-user', 'man-db.timer': 'timers', 'fwupd-refresh.timer': 'timers'}
+           'avahi-daemon.service': 'multi-user', 'man-db.timer': 'timers', 'fwupd-refresh.timer': 'timers',
+           'apparmor.service': 'sysinit'}
 
 
 @unittest.skipUnless(shutil.which('systemctl') and shutil.which('dpkg'), 'needs systemctl and dpkg')
@@ -50,7 +51,7 @@ class UnitUpgradeTests(unittest.TestCase):
     def test_masked_service_stays_off(self):
         self.systemctl('mask', 'cups.service')
         self.assertEqual(self.upgrade(), {'avahi-daemon.socket', 'avahi-daemon.service',
-                                          'man-db.timer', 'fwupd-refresh.timer'})
+                                          'man-db.timer', 'fwupd-refresh.timer', 'apparmor.service'})
 
     def test_partly_enabled_service_is_left_alone(self):
         self.systemctl('enable', 'avahi-daemon.service')
@@ -69,7 +70,9 @@ class UnitUpgradeTests(unittest.TestCase):
         self.assertEqual(self.upgrade(), set())
 
     def test_runs_once_and_not_on_a_new_installation(self):
-        self.assertEqual(self.upgrade('20261018.14'), set())
+        self.assertEqual(self.upgrade('20261018.14'), {'apparmor.service'})
+        self.systemctl('disable', 'apparmor.service')
+        self.assertEqual(self.upgrade('20261018.15'), set())
         self.assertEqual(self.upgrade(''), set())
 
 

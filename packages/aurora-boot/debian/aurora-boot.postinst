@@ -79,6 +79,16 @@ if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 202610
     fi
 fi
 
+# Images built before 20261018.15 had no preset line for AppArmor either: the
+# kernel had it on, but no profile was loaded. Turn it on once under the same
+# conditions. It is not started here: profiles only apply to programs that start
+# after them, so the next start of the system is the first with all of them.
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 20261018.15 \
+    && [ -f "${DPKG_ROOT:-}/etc/systemd/system/ssh.service.d/10-aurora-host-keys.conf" ] \
+    && [ -n "$(aurora_off_by_image apparmor.service)" ]; then
+    aurora_systemctl --quiet --preset-mode=enable-only preset apparmor.service || true
+fi
+
 #DEBHELPER#
 
 exit 0
