@@ -47,6 +47,8 @@ override_dh_auto_install:
 	install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postinst.d/zz-aurora-update-aura
 	install -Dm755 debian/zz-aurora-update-aura $(PKG)/etc/kernel/postrm.d/zz-aurora-update-aura
 	install -Dm644 debian/aurora-upgrade-offer.sh $(PKG)/etc/profile.d/aurora-upgrade-offer.sh
+	install -Dm755 debian/stage2-notice $(PKG)/usr/libexec/aurora/stage2-notice
+	install -Dm644 debian/aurora-stage2-notice.desktop $(PKG)/etc/xdg/autostart/aurora-stage2-notice.desktop
 	# Boot Aurora's newest kernel by default even beside a higher-versioned Asahi
 	# kernel kept for recovery; bootchain_debian.py selects the same kernel.
 	install -Dm644 debian/49-aurora-kernel-first.cfg $(PKG)/etc/default/grub.d/49-aurora-kernel-first.cfg
