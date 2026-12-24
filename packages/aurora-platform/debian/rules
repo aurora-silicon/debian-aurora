@@ -10,6 +10,8 @@ override_dh_auto_install:
 	$(call INSTALL,aurora-firstboot) install-common install-dracut
 	# From aurora-platform#163; drop this once the pinned commit contains it.
 	install -Dm644 debian/aurora-plasmalogin-notch.conf debian/aurora-firstboot/usr/lib/systemd/system/plasmalogin.service.d/aurora-notch.conf
+	# From aurora-platform#198; drop this once the pinned commit contains it.
+	install -Dm644 debian/85-aurora-hide-apple-partitions.rules debian/aurora-firstboot/usr/lib/udev/rules.d/85-aurora-hide-apple-partitions.rules
 	$(call INSTALL,aurora-power-budget) install-power
 	$(call INSTALL,aurora-gamemode) install-gamemode
 	$(call INSTALL,aurora-secboot) install-secboot
