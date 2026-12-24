@@ -29,6 +29,9 @@ class OldKernelTests(unittest.TestCase):
                         done
                     fi
                 done < {temporary}/manual
+            elif [ "$1" = auto ]; then
+                shift
+                for pkg in "$@"; do grep -vxF "$pkg" {temporary}/manual > {temporary}/m || :; mv {temporary}/m {temporary}/manual; done
             fi"""
         stub = {'dpkg-query': f"""case "$*" in *linux-headers-*) for h in {' '.join(headers) or "''"}; do
                 case "$*" in *"$h") [ -z "$h" ] || printf 'ii ';; esac; done;; *) cat {temporary}/kernels;; esac""",
@@ -45,6 +48,7 @@ class OldKernelTests(unittest.TestCase):
             os.environ,
             PATH=f'{temporary}:{os.environ["PATH"]}',
             AURORA_BOOTED_KERNELS=str(temporary / 'booted-kernels'),
+            AURORA_SEEN_KERNELS=str(temporary / 'seen-kernels'),
             AURORA_ROOT=str(root),
         )
 
@@ -77,6 +81,31 @@ class OldKernelTests(unittest.TestCase):
             log = temporary / 'purged'
             purged = log.read_text().split(' purge ')[1].split() if log.exists() else []
             return result.returncode, purged
+
+    def test_a_mark_from_an_update_does_not_count_and_the_owners_does(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            temporary = Path(temporary)
+            names = [line.split()[2] for line in KERNELS]
+            manual = lambda: (temporary / 'manual').read_text().split()
+            # First run: what is installed is noted, no mark is touched.
+            env = self._make_env(temporary, KERNELS[:2], manual=names[:2])
+            self._run(temporary, env, '7.4.0-aurora9', '--record')
+            self.assertEqual(manual(), names[:2])
+            # An update brings two more, both marked. Not while dpkg runs, but at the next start.
+            env = self._make_env(temporary, KERNELS, manual=names)
+            self._run(temporary, dict(env, DPKG_MAINTSCRIPT_NAME='postinst'), '7.4.0-aurora9', '--record')
+            self.assertEqual(manual(), names)
+            self._run(temporary, env, '7.4.0-aurora16', '--record')
+            self.assertEqual(manual(), names[:2])
+            # The owner marks one of them now: that stays.
+            env = self._make_env(temporary, KERNELS, manual=names[:3])
+            self._run(temporary, env, '7.4.0-aurora16', '--record')
+            self.assertEqual(manual(), names[:3])
+            # An older kernel put back by hand keeps its mark.
+            older = 'ii  7.3.0-38 linux-image-7.3.0-9-aurora'
+            env = self._make_env(temporary, [older] + KERNELS, manual=['linux-image-7.3.0-9-aurora'])
+            self._run(temporary, env, '7.4.0-aurora16', '--record')
+            self.assertEqual(manual(), ['linux-image-7.3.0-9-aurora'])
 
     def test_the_two_newest_stay(self):
         self.assertEqual(self.clean(KERNELS, '7.4.0-aurora16'), (0, ['linux-image-7.4.0-aurora9', 'linux-image-7.3.0-10-aurora']))
