@@ -295,6 +295,10 @@ sed -i 's|^SHELL=/bin/sh$|SHELL=/bin/bash|' "$mountroot/etc/default/useradd"
 grep -qx 'SHELL=/bin/bash' "$mountroot/etc/default/useradd"
 rm -f "$mountroot/etc/ssh/"ssh_host_* "$mountroot/var/lib/systemd/random-seed" "$mountroot/etc/hostname"
 printf 'uninitialized\n' > "$mountroot/etc/machine-id"
+# GNOME's setup has no page for the computer's name; without one the Mac would be
+# "localhost". Start with the name the text wizard proposes. Plasma's setup and
+# the wizard ask.
+[[ $desktop != gnome ]] || printf 'aurora\n' > "$mountroot/etc/hostname"
 # The keys that brltty and ssl-cert make when they are installed go too:
 # aurora-install-keys makes them on each Mac at its first boot.
 rm -f "$mountroot/etc/brlapi.key" "$mountroot/etc/ssl/private/ssl-cert-snakeoil.key" \
