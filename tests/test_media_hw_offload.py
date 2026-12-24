@@ -8,7 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / 'packages/aurora-system-fixes'
 EXPECTED_FLAG = (
     '--enable-features='
-    'AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding'
+    'AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,'
+    'ChromeOSHWVBREncoding,VaapiIgnoreDriverChecks'
 )
 
 
