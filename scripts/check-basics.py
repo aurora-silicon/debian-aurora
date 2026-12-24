@@ -27,6 +27,9 @@ with Debian's file names:
              password; a short press of the power button suspends or is
              explicitly ignored
   ssh        no ssh unit is enabled; remote login is the owner's choice
+  services   what Debian's packages enable and nothing can start on demand is
+             on where it is installed: switcheroo-control, ModemManager and the
+             text console's keyboard layout and font
   plymouth   the greeter and splash can start without a circular wait
   units      no unit file or drop-in is executable (systemd warns every boot)
   keys       no private key is in the image; each Mac makes its own
@@ -303,16 +306,30 @@ PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
                   ('avahi-daemon.service', 'multi-user.target.wants'))
 
 
-def check_printing(root, profile):
-    if profile == 'minimal':
-        return None
-    for unit, target in PRINTING_UNITS:
+def first_unit_off(root, units):
+    for unit, target in units:
         if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
             continue
         wants = root.path(f'/etc/systemd/system/{target}') / unit
         if not (wants.is_symlink() or wants.exists()):
             return f'{unit} is installed but not enabled'
     return None
+
+
+def check_printing(root, profile):
+    return None if profile == 'minimal' else first_unit_off(root, PRINTING_UNITS)
+
+
+# The same for services that are of no use while they are off: no D-Bus call,
+# socket or udev rule starts them.
+SERVICES = (('switcheroo-control.service', 'graphical.target.wants'),
+            ('ModemManager.service', 'multi-user.target.wants'),
+            ('keyboard-setup.service', 'sysinit.target.wants'),
+            ('console-setup.service', 'multi-user.target.wants'))
+
+
+def check_services(root):
+    return first_unit_off(root, SERVICES)
 
 
 def logind_files(root):
@@ -1001,6 +1018,7 @@ def main():
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
+        checks.append(('services', check_services(root)))
         checks.append(('units', check_unit_modes(root)))
         checks.append(('keys', check_keys(root)))
         checks.append(('privileges', check_privileges(root)))
