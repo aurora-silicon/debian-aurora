@@ -1,0 +1,13 @@
+#!/bin/sh
+# /etc/kernel/postinst.d: verify that the freshly generated initrd contains
+# Apple NVMe and keyboard modules matching the installed kernel image. If not,
+# rebuild the initrd once and report the result.
+set -eu
+kver=${1:-}
+[ -n "$kver" ] || exit 0
+vmlinuz=${2:-/boot/vmlinuz-$kver}
+initrd="/boot/initrd.img-$kver"
+[ -f "$vmlinuz" ] || exit 0
+[ -x /usr/libexec/aurora/aurora-initrd-check ] || exit 0
+exec /usr/libexec/aurora/aurora-initrd-check "$kver" "$vmlinuz" "$initrd" \
+  --rebuild dracut --force "$initrd" "$kver"
