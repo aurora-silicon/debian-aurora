@@ -1,11 +1,11 @@
 {
   "source": "aurora-kbd-light",
-  "version": "0.1.0-6",
+  "version": "0.1.0-7",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-kbd-light"
   },
-  "changes": "Refresh keyboard backlight input handling and build the display-light tests with the target compiler. Stop installing mkinitcpio hooks on Debian.",
+  "changes": "Set the right brightness in Plasma with a KWin whose brightness steps look even.\nRefresh keyboard backlight input handling and build the display-light tests with the target compiler. Stop installing mkinitcpio hooks on Debian.",
   "alarm": [
     "aurora-kbd-light"
   ]
