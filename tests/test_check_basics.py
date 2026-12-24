@@ -181,6 +181,7 @@ class CheckBasicsTests(unittest.TestCase):
             write(u / 'share/glib-2.0/schemas/org.gnome.desktop.background.gschema.xml',
                   "<key name=\"picture-uri\" type=\"s\">\n<default>'file:///usr/share/backgrounds/gnome/adwaita-l.jxl'</default>")
             write(u / 'share/applications/firefox.desktop')
+            write(root / 'etc/hostname', 'aurora\n')
             write(u / 'share/glib-2.0/schemas/org.gnome.shell.gschema.xml',
                   "<key name=\"favorite-apps\" type=\"as\">\n<default>\n[ 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop' ]\n</default>")
             write(u / 'share/glib-2.0/schemas/95_aurora-dock.gschema.override',
@@ -405,6 +406,19 @@ class CheckBasicsTests(unittest.TestCase):
             write(root / 'usr/share/glib-2.0/schemas/10_session.gschema.override',
                   "[org.gnome.shell:ubuntu]\nfavorite-apps = [ 'firefox-esr.desktop' ]\n")
         self.assert_fails('gnome', mutate, 'org.gnome.shell:ubuntu')
+
+    def test_gnome_image_without_a_computer_name_fails(self):
+        for name in (None, 'localhost\n', 'build_host.example\n'):
+            with self.subTest(name):
+                def mutate(root):
+                    (root / 'etc/hostname').unlink()
+                    if name is not None:
+                        write(root / 'etc/hostname', name)
+                self.fresh()
+                self.assert_fails('gnome', mutate, 'names no computer')
+
+    def test_a_name_in_an_image_whose_setup_asks_fails(self):
+        self.assert_fails('minimal', lambda root: write(root / 'etc/hostname', 'builder\n'), 'the first setup names the Mac')
 
     def test_missing_plasma_wallpapers_fails(self):
         def mutate(root):
