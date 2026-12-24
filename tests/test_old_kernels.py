@@ -32,6 +32,7 @@ class OldKernelTests(unittest.TestCase):
             fi"""
         stub = {'dpkg-query': f"""case "$*" in *linux-headers-*) for h in {' '.join(headers) or "''"}; do
                 case "$*" in *"$h") [ -z "$h" ] || printf 'ii ';; esac; done;; *) cat {temporary}/kernels;; esac""",
+                'dpkg': 'test "$1" = --print-architecture && echo arm64',
                 'apt-mark': apt_mark_body,
                 'apt-get': f"""case "$1" in -s) {planned or 'shift 2; for p; do echo "Purg $p [1]"; done'};;
                 *) echo "$*" >> {temporary}/purged;; esac"""}
@@ -351,6 +352,10 @@ menuentry 'Ubuntu' $menuentry_id_option 'gnulinux-simple' {
         for pkg_line in (
             'Package: linux-image-7.3.0-10-aurora',
             'Package: linux-image-7.3.*',
+            'Package: linux-image-7.3.0-10-aurora:arm64',
+            'Package: linux-image-7.3.0-10-aurora:any',
+            'Package: linux-image-7.3.*:arm64',
+            'Package: linux-image-dummy\n linux-image-7.3.0-10-aurora',
             r'Package: /linux-image-7\.3\..*/',
         ):
             with self.subTest(pkg_line):
@@ -363,6 +368,11 @@ menuentry 'Ubuntu' $menuentry_id_option 'gnulinux-simple' {
                                }),
                     (0, ['linux-image-7.4.0-aurora9']),
                 )
+        pref = 'Package: linux-image-7.3.*:amd64\nPin: release *\nPin-Priority: 1001\n'
+        self.assertEqual(
+            self.clean(KERNELS, '7.4.0-aurora16', files={'/etc/apt/preferences.d/foreign.pref': pref}),
+            (0, ['linux-image-7.4.0-aurora9', 'linux-image-7.3.0-10-aurora']),
+        )
         # Negative pin and invalid preferences.d filename (e.g. .dpkg-old) do not protect.
         self.assertEqual(
             self.clean(KERNELS, '7.4.0-aurora16',

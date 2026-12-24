@@ -95,6 +95,7 @@ import fnmatch
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(sys.argv[1])
@@ -318,16 +319,25 @@ def apt_preference_files():
 
 def apt_pinned_packages(candidates):
     pinned = set()
+    architecture = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
+    if not architecture:
+        fail('unknown native architecture')
     for path in apt_preference_files():
         text = path.read_text(errors='replace')
         for stanza in re.split(r'\r?\n[ \t]*\r?\n', text.strip()):
             fields = {}
+            key = None
             for line in stanza.splitlines():
-                if not line or line[0] in (' ', '\t', '#'):
+                if not line or line.startswith('#'):
+                    continue
+                if line.startswith((' ', '\t')):
+                    if key:
+                        fields[key] += ' ' + line.strip()
                     continue
                 name, sep, value = line.partition(':')
-                if sep:
-                    fields[name.strip().lower()] = value.strip()
+                key = name.strip().lower() if sep else None
+                if key:
+                    fields[key] = value.strip()
             pkg_field = fields.get('package', '')
             prio_raw = fields.get('pin-priority', '')
             if not pkg_field or not prio_raw:
@@ -339,6 +349,12 @@ def apt_pinned_packages(candidates):
             if prio <= 0:
                 continue
             for pat in pkg_field.split():
+                # Architecture qualifiers are outside the package glob or /regex/.
+                base, sep, arch = pat.rpartition(':')
+                if sep and re.fullmatch(r'[a-z0-9][a-z0-9-]*', arch):
+                    if arch not in (architecture, 'any', 'native'):
+                        continue
+                    pat = base
                 if pat == '*':
                     continue
                 if len(pat) >= 2 and pat.startswith('/') and pat.endswith('/'):
