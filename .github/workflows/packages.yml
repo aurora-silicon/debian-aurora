@@ -357,7 +357,10 @@ jobs:
     needs: [plan, level0, level1, level2, level3, level4]
     # Levels with no changed recipes (or not needed by the graph) are skipped,
     # not failed; any failed or cancelled level still blocks signing.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && (needs.level4.result == 'success' || needs.level4.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
+    # AUTO_DEPLOY_TESTING=false holds the Testing feed: a push to main builds but
+    # signs nothing. A later step would not hold it, because the daily
+    # deploy-pages.yml run serves the newest signed snapshot. A manual run signs.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && (needs.level4.result == 'success' || needs.level4.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_TESTING != 'false') }}
     runs-on: ubuntu-24.04
     environment: testing-signing
     permissions:
