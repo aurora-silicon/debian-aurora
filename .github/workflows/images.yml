@@ -1,3 +1,8 @@
+# TEST BRANCH, never merged. Builds an image from the packages a draft's own
+# package run made, on top of the newest signed Testing snapshot. The package
+# repository is signed with a key made in this job and thrown away with the
+# runner; nothing is attested, released or published. Installed systems trust
+# only the production key, as every image does.
 name: Debian Aurora images
 on:
   workflow_dispatch:
@@ -5,177 +10,119 @@ on:
       profile:
         type: choice
         options: [debian-minimal, debian-kde, debian-gnome]
-        default: debian-minimal
+        default: debian-gnome
       release-tag:
-        description: Immutable signed Debian Aurora package snapshot (testing-, stable- or edge-YYYYMMDD.N)
+        description: Signed Testing snapshot the unchanged packages come from
         required: true
-      channel:
-        description: Update channel the installed system follows
-        type: choice
-        options: [testing, stable, edge]
-        default: testing
-  schedule:
-    # Nightly channel: one build a day (02:30 AEDT) from the newest Testing snapshot.
-    - cron: '30 15 * * *'
-  workflow_run:
-    workflows: [Debian Aurora packages]
-    types: [completed]
-    branches: [main]
+      package-run:
+        description: Successful package run of the draft
+        required: true
+      package-sha:
+        description: Commit that run must have built
+        required: true
 permissions:
   contents: read
+  actions: read
 defaults:
   run:
     shell: bash
 jobs:
-  resolve:
-    if: >-
-      (github.event_name == 'workflow_dispatch' &&
-       (inputs.channel != 'edge' ||
-        (github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main'))) ||
-      (github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
-      (vars.AUTO_BUILD_IMAGES == 'true' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
-    runs-on: >-
-      ${{ vars.AURORA_UBICLOUD_IMAGES == 'on' && github.repository == 'aurora-silicon/debian-aurora' &&
-          'ubicloud-standard-2' || 'ubuntu-24.04' }}
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      should-build: ${{ steps.resolve.outputs.should-build }}
-      profiles: ${{ steps.resolve.outputs.profiles }}
-      release-tag: ${{ steps.resolve.outputs.release-tag }}
-      channel: ${{ steps.resolve.outputs.channel }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - id: resolve
-        name: Resolve image build matrix and snapshot tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_PROFILE: ${{ inputs.profile }}
-          INPUT_RELEASE_TAG: ${{ inputs.release-tag }}
-          INPUT_CHANNEL: ${{ inputs.channel || 'testing' }}
-          PACKAGES_RUN_ID: ${{ github.event.workflow_run.id }}
-          PACKAGES_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
-          PACKAGES_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          if [[ $EVENT_NAME == workflow_dispatch ]]; then
-            {
-              echo "should-build=true"
-              printf 'profiles=["%s"]\n' "$INPUT_PROFILE"
-              echo "release-tag=$INPUT_RELEASE_TAG"
-              echo "channel=$INPUT_CHANNEL"
-            } >> "$GITHUB_OUTPUT"
-          elif [[ $EVENT_NAME == schedule ]]; then
-            python3 scripts/resolve-chained-run.py nightly \
-              --repository "$GITHUB_REPOSITORY" \
-              --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            python3 scripts/resolve-chained-run.py images \
-              --repository "$GITHUB_REPOSITORY" \
-              --run-id "$PACKAGES_RUN_ID" \
-              --run-number "$PACKAGES_RUN_NUMBER" \
-              --head-sha "$PACKAGES_HEAD_SHA" \
-              --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
   image:
-    needs: resolve
-    if: >-
-      needs.resolve.outputs.should-build == 'true' &&
-      (needs.resolve.outputs.channel != 'edge' ||
-       (github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main'))
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: ${{ fromJson(needs.resolve.outputs.profiles) }}
-    # AURORA_UBICLOUD_IMAGES=on: build on Ubicloud (main only); aurora-distributions#125
-    # accepts the attestation only from this run's own Ubicloud image job.
-    runs-on: >-
-      ${{ vars.AURORA_UBICLOUD_IMAGES == 'on' && github.repository == 'aurora-silicon/debian-aurora' &&
-          github.ref == 'refs/heads/main' &&
-          'ubicloud-standard-16-arm' || 'ubuntu-24.04-arm' }}
-    # The Debian base and the desktop come from snapshot.debian.org.
+    if: github.repository == 'aurora-silicon/debian-aurora' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      # The image installs from this snapshot; apt checks its signature with
-      # the key aurora-archive-keyring pins (AURORA_ARCHIVE_KEY's default). A
-      # Stable and Edge require their own signed suite.
-      - name: Fetch and check the signed package snapshot
+      - name: Fetch the signed snapshot and the draft's packages
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.resolve.outputs.release-tag }}
-          CHANNEL: ${{ needs.resolve.outputs.channel }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
+          PACKAGE_RUN: ${{ inputs.package-run }}
+          PACKAGE_SHA: ${{ inputs.package-sha }}
         run: |
           set -euo pipefail
-          [[ $RELEASE_TAG =~ ^(testing|stable|edge)-[0-9]{8}\.[0-9]+$ ]]
-          asset=debian-aurora-repository.tar
-          edge_args=()
-          if [[ $CHANNEL == edge ]]; then
-            [[ $RELEASE_TAG =~ ^edge-[0-9]{8}\.[1-9][0-9]*$ ]]
-            asset=debian-aurora-edge-repository.tar
-            edge_args=(--edge-tag "$RELEASE_TAG")
-          fi
-          archive="$RUNNER_TEMP/snapshot/$asset"
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/snapshot" --pattern "$asset"
-          if [[ $CHANNEL == edge ]]; then
-            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/packages.yml" --deny-self-hosted-runners
-          fi
-          python3 -m tarfile --filter data -e "$archive" out/repository
-          python3 scripts/check-repository.py --repository out/repository --image "$CHANNEL" \
-            --keyring "$(bash scripts/archive-keyring "$RUNNER_TEMP")" "${edge_args[@]}"
-      # The finalizer is the aurora-platform pin in sources.json
-      # (aurora-firstboot); it seals debian-* profiles only once that pin
-      # includes aurora-platform's Debian support.
-      - name: Build and seal the distribution image
+          [[ $RELEASE_TAG =~ ^testing-[0-9]{8}\.[0-9]+$ && $PACKAGE_RUN =~ ^[0-9]+$ && $PACKAGE_SHA =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PACKAGE_RUN" > "$RUNNER_TEMP/run.json"
+          jq -e --arg sha "$PACKAGE_SHA" '.head_sha == $sha and .conclusion == "success" and
+            .path == ".github/workflows/packages.yml" and .head_repository.full_name == .repository.full_name' "$RUNNER_TEMP/run.json"
+          # The image recipe and the packages come from the same commit.
+          git fetch --depth 1 origin "$PACKAGE_SHA"
+          git diff --exit-code --stat "$PACKAGE_SHA" HEAD -- . ':!.github/workflows/images.yml'
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/snapshot" --pattern debian-aurora-repository.tar
+          python3 -m tarfile --filter data -e "$RUNNER_TEMP/snapshot/debian-aurora-repository.tar" "$RUNNER_TEMP/base"
+          python3 scripts/check-repository.py --repository "$RUNNER_TEMP/base" --image testing \
+            --keyring "$(bash scripts/archive-keyring "$RUNNER_TEMP")"
+          gh run download "$PACKAGE_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'debian-package-*' --dir "$RUNNER_TEMP/new"
+      - name: Put the draft's packages in place of the published ones
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/packages"
+          python3 -I - "$RUNNER_TEMP/base/pool" "$RUNNER_TEMP/new" "$RUNNER_TEMP/packages" <<'PY' | tee package-changes.txt
+          import shutil, subprocess, sys
+          from pathlib import Path
+          base, new, output = map(Path, sys.argv[1:])
+          def field(deb, name):
+              return subprocess.check_output(['dpkg-deb', '-f', str(deb), name], text=True).strip()
+          def index(tree):
+              found = {}
+              for deb in sorted(tree.rglob('*.deb')):
+                  key = field(deb, 'Package'), field(deb, 'Architecture')
+                  version = field(deb, 'Version')
+                  if key in found:
+                      older = subprocess.run(['dpkg', '--compare-versions', version, 'gt', found[key][0]]).returncode == 0
+                      if not older:
+                          continue
+                  found[key] = version, deb
+              return found
+          published, draft = index(base), index(new)
+          if not draft:
+              raise SystemExit('the package run has no packages')
+          for key, (version, deb) in sorted({**published, **draft}.items()):
+              if key in draft:
+                  before = published.get(key, ('new',))[0]
+                  if before != 'new' and subprocess.run(['dpkg', '--compare-versions', version, 'lt', before]).returncode == 0:
+                      raise SystemExit(f'{key[0]} would step back from {before} to {version}')
+                  print(key[0], key[1], before, '->', version)
+              shutil.copyfile(deb, output / deb.name)
+          PY
+      - name: Sign the test repository with a key made here
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends apt-utils gnupg gpgv xz-utils >/dev/null
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 0700 "$GNUPGHOME"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase '' \
+            --quick-generate-key 'Aurora test image key (one job)' ed25519 sign never
+          mkdir -p out
+          gpg --batch --armor --export > out/test-key.asc
+          python3 scripts/sign-repository.py --channel testing --packages "$RUNNER_TEMP/packages" --output out/repository
+          gpgconf --kill all
+          rm -rf "$GNUPGHOME"
+      - name: Build and seal the test image
         env:
-          PROFILE: ${{ matrix.profile }}
-          CHANNEL: ${{ needs.resolve.outputs.channel }}
-          RELEASE_TAG: ${{ needs.resolve.outputs.release-tag }}
+          PROFILE: ${{ inputs.profile }}
         run: |
           set -euo pipefail
-          snapshot=()
-          if [[ $CHANNEL == edge ]]; then snapshot=("$RELEASE_TAG"); fi
           docker run --rm --privileged --ipc=host -v /dev:/dev -v /run/udev:/run/udev:ro -v "$PWD:/src" -w /src \
+            -e AURORA_ARCHIVE_KEY=/src/out/test-key.asc \
             debian:testing bash -euo pipefail -c '
               apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends btrfs-progs \
                 ca-certificates curl debian-archive-keyring dosfstools e2fsprogs fdisk gnupg gpgv mmdebstrap mount \
                 python3 udev util-linux zstd >/dev/null
-              bash scripts/build-image "$1" out/repository "${@:2}"
-            ' image "$PROFILE" "$CHANNEL" "${snapshot[@]}" 2>&1 | tee image-build.log
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: out/*-filesystems.tar.zst
-      - name: Attest Edge image proof
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        if: needs.resolve.outputs.channel == 'edge'
-        with:
-          subject-path: out/${{ matrix.profile }}-installer/edge-image-proof.json
-      # aurora-distributions' build-payload.yml downloads this artifact by
-      # name and reads out/<profile>-filesystems.tar.zst{,.sha256}; the log at
-      # the top level keeps the out/ prefix in the artifact.
+              bash scripts/build-image "$1" out/repository testing
+            ' image "$PROFILE" 2>&1 | tee image-build.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: ${{ matrix.profile }}-candidate
+          name: ${{ inputs.profile }}-TEST-not-for-release
           compression-level: 0
           path: |
             image-build.log
+            package-changes.txt
             out/*-filesystems.tar.zst*
             out/*-installer/image.json
-            out/*-installer/edge-image-proof.json
-          retention-days: 14
+          retention-days: 7
