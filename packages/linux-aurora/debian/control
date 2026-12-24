@@ -11,7 +11,7 @@ Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/linux
 Rules-Requires-Root: no
 
-Package: linux-image-7.3.0-10-aurora
+Package: linux-image-7.3.0-11-aurora
 Architecture: arm64
 Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
@@ -28,32 +28,32 @@ Description: Linux 7.3.0 for Apple Silicon Macs (Aurora)
  It pairs with the pinned aura: an aura without the monitor needs this
  kernel's CTXR execution window (aurora-ctxr-execmem).
 
-Package: linux-headers-7.3.0-10-aurora
+Package: linux-headers-7.3.0-11-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
 Depends: pahole, ${shlibs:Depends}, ${misc:Depends}
 # Installed by default with `apt install linux-headers-aurora` without holding
-# back existing installs on plain `apt-get upgrade` within the 7.3.0-10 ABI.
+# back the update when clang is not wanted.
 Recommends: clang-23, lld-23, llvm-23
-Description: Header files for Linux 7.3.0-10-aurora
+Description: Header files for Linux 7.3.0-11-aurora
  Headers, configuration and build scripts for building out-of-tree modules
- against the Aurora kernel 7.3.0-10-aurora.
+ against the Aurora kernel 7.3.0-11-aurora.
 
 Package: linux-image-aurora
 Architecture: arm64
-Depends: linux-image-7.3.0-10-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-image-7.3.0-11-aurora (= ${binary:Version}), ${misc:Depends}
 Description: Aurora kernel for Apple Silicon Macs (latest)
  This metapackage depends on the current Aurora kernel image at the matching
- revision so plain apt-get upgrade advances the kernel in place within an ABI
- series.
+ revision. Every kernel is a package of its own, so "apt upgrade" installs the
+ new one and keeps the one before.
 
 Package: linux-headers-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: linux-headers-7.3.0-10-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-headers-7.3.0-11-aurora (= ${binary:Version}), ${misc:Depends}
 Description: Header files for the latest Aurora kernel
  This metapackage depends on the headers of the current Aurora kernel at the
- matching revision so plain apt-get upgrade advances them in place.
+ matching revision.
 
 Package: aurora-userpages
 Architecture: arm64
