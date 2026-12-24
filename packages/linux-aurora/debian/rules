@@ -13,7 +13,7 @@ include /usr/share/dpkg/buildflags.mk
 # debian/control with it (scripts/track-sources.py does both): the new kernel
 # then installs beside the running one, which keeps its modules and its entry in
 # the start menu. Under the same name dpkg would replace it.
-ABINUM := 11
+ABINUM := 12
 RELEASE := $(DEB_VERSION_UPSTREAM)-$(ABINUM)-aurora
 IMAGE := debian/linux-image-$(RELEASE)
 HEADERS := debian/linux-headers-$(RELEASE)
