@@ -17,6 +17,7 @@ import io
 import lzma
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -53,19 +54,23 @@ UNIT_TOKEN = re.compile(r"['\"]?([A-Za-z0-9@._-]+)['\"]?")
 
 def _extract_control_scripts(deb: Path) -> dict[str, str]:
     """Return {script_name: text} for preinst/postinst/prerm/postrm inside deb."""
-    listing = subprocess.check_output(["ar", "t", str(deb)], text=True).splitlines()
-    ctar_name = next((n for n in listing if n.startswith("control.tar")), None)
-    if not ctar_name:
-        return {}
-    raw = subprocess.check_output(["ar", "p", str(deb), ctar_name])
-    if ctar_name.endswith(".zst"):
-        tar_bytes = subprocess.check_output(["zstd", "-dcq"], input=raw)
-        tf = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:")
-    elif ctar_name.endswith(".xz"):
-        tar_bytes = lzma.decompress(raw)
+    if shutil.which("dpkg-deb"):
+        tar_bytes = subprocess.check_output(["dpkg-deb", "--ctrl-tarfile", str(deb)])
         tf = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:")
     else:
-        tf = tarfile.open(fileobj=io.BytesIO(raw), mode="r:*")
+        listing = subprocess.check_output(["ar", "t", str(deb)], text=True).splitlines()
+        ctar_name = next((n for n in listing if n.startswith("control.tar")), None)
+        if not ctar_name:
+            return {}
+        raw = subprocess.check_output(["ar", "p", str(deb), ctar_name])
+        if ctar_name.endswith(".zst"):
+            tar_bytes = subprocess.check_output(["zstd", "-dcq"], input=raw)
+            tf = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:")
+        elif ctar_name.endswith(".xz"):
+            tar_bytes = lzma.decompress(raw)
+            tf = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:")
+        else:
+            tf = tarfile.open(fileobj=io.BytesIO(raw), mode="r:*")
 
     scripts: dict[str, str] = {}
     with tf:
