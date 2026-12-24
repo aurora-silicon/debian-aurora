@@ -40,6 +40,22 @@ class CheckDebScriptsTests(unittest.TestCase):
         )
         self.assertEqual(MOD.check_script_text("prerm", script), [])
 
+    def test_service_name_before_action(self):
+        for command in (
+            "invoke-rc.d dbus restart || true",
+            "/usr/sbin/invoke-rc.d --quiet 'gdm3' stop",
+            'service "sddm" stop >/dev/null',
+            "service display-manager reload-or-restart",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(len(MOD.check_script_text("postinst", command)), 1)
+
+    def test_service_name_before_action_exclusions(self):
+        for command in ("invoke-rc.d dbus reload", "service unrelated restart", "service sddm status"):
+            self.assertEqual(MOD.check_script_text("postinst", command), [])
+        script = 'if [ "$1" = "remove" ]; then\n  invoke-rc.d dbus stop\nfi\n'
+        self.assertEqual(MOD.check_script_text("prerm", script), [])
+
     def test_allows_dbus_reload(self):
         script = "#!/bin/sh\ndeb-systemd-invoke reload dbus || true\n"
         self.assertEqual(MOD.check_script_text("postinst", script), [])

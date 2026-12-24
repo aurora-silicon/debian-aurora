@@ -40,12 +40,19 @@ PROTECTED_UNITS = (
 
 STOP_OR_RESTART = re.compile(
     r"""
-    (?:deb-systemd-invoke|systemctl|invoke-rc\.d|service)\b
+    (?:deb-systemd-invoke|systemctl)\b
     [^#\n;|&]*?
     ((?:\b(?:stop|restart|try-restart|reload-or-restart)|\$_dh_action)\b)
     ([^#\n;|&]*)
     """,
     re.VERBOSE,
+)
+
+# SysV helpers take the service name before the action.
+SERVICE_THEN_ACTION = re.compile(
+    r"""(?:^|[\s;&|])(?:(?:/usr)?/sbin/)?(?:invoke-rc\.d|service)\s+"""
+    r"""(?:--[\w-]+\s+)*['"]?([A-Za-z0-9@._-]+)['"]?\s+"""
+    r"""['"]?(stop|restart|try-restart|reload-or-restart|\$_dh_action)['"]?(?=$|[\s;&|<>])"""
 )
 
 # Match unit token (quoted or unquoted, with or without .service suffix).
@@ -112,9 +119,9 @@ def check_script_text(script_name: str, text: str) -> list[str]:
             continue
         if script_name == "prerm" and _is_remove_only_block(lines, idx):
             continue
-        for match in STOP_OR_RESTART.finditer(stripped):
-            action = match.group(1)
-            rest = match.group(2)
+        actions = [(unit_match[2], unit_match[1]) for unit_match in SERVICE_THEN_ACTION.finditer(stripped)]
+        actions.extend(match.groups() for match in STOP_OR_RESTART.finditer(stripped))
+        for action, rest in actions:
             for tok in UNIT_TOKEN.findall(rest):
                 if tok.startswith("-"):
                     continue
