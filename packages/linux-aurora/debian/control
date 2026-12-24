@@ -11,14 +11,17 @@ Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/linux
 Rules-Requires-Root: no
 
-Package: linux-image-7.3.0-11-aurora
+Package: linux-image-7.3.0-12-aurora
 Architecture: arm64
 Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
 Recommends: firmware-linux-free
 # drm/aurora drives M3 and newer GPUs by default. Older Mesa does not support
 # it, so updating only the kernel would leave the desktop without the GPU.
-Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109)
+# From this kernel on, the driver offers HDR only where the panel has it. An
+# older KWin with a saved HDR setting then loses its brightness keys.
+Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109),
+ kwin-common (<< 4:6.7.4-3+aurora7)
 Provides: linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem
 Description: Linux 7.3.0 for Apple Silicon Macs (Aurora)
  Aurora Silicon's shared kernel for Apple Silicon Macs: the image, modules and
@@ -28,20 +31,20 @@ Description: Linux 7.3.0 for Apple Silicon Macs (Aurora)
  It pairs with the pinned aura: an aura without the monitor needs this
  kernel's CTXR execution window (aurora-ctxr-execmem).
 
-Package: linux-headers-7.3.0-11-aurora
+Package: linux-headers-7.3.0-12-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
 Depends: pahole, ${shlibs:Depends}, ${misc:Depends}
 # Installed by default with `apt install linux-headers-aurora` without holding
 # back the update when clang is not wanted.
 Recommends: clang-23, lld-23, llvm-23
-Description: Header files for Linux 7.3.0-11-aurora
+Description: Header files for Linux 7.3.0-12-aurora
  Headers, configuration and build scripts for building out-of-tree modules
- against the Aurora kernel 7.3.0-11-aurora.
+ against the Aurora kernel 7.3.0-12-aurora.
 
 Package: linux-image-aurora
 Architecture: arm64
-Depends: linux-image-7.3.0-11-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-image-7.3.0-12-aurora (= ${binary:Version}), ${misc:Depends}
 Description: Aurora kernel for Apple Silicon Macs (latest)
  This metapackage depends on the current Aurora kernel image at the matching
  revision. Every kernel is a package of its own, so "apt upgrade" installs the
@@ -50,7 +53,7 @@ Description: Aurora kernel for Apple Silicon Macs (latest)
 Package: linux-headers-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: linux-headers-7.3.0-11-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-headers-7.3.0-12-aurora (= ${binary:Version}), ${misc:Depends}
 Description: Header files for the latest Aurora kernel
  This metapackage depends on the headers of the current Aurora kernel at the
  matching revision.
