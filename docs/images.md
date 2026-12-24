@@ -58,6 +58,8 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 - The default locale is written twice: to `/etc/default/locale`, which Debian's PAM sessions read through `pam_env`, and to `/etc/locale.conf`, which systemd reads. alarm-aurora writes only `/etc/locale.conf`. `en_US.UTF-8` is enabled in `/etc/locale.gen` and generated.
 - Debian has no `wheel` group. The image creates it as a system group, and `aurora-firstboot` puts the owner in it, as on Arch. `root` is locked.
 - Debian's `useradd` defaults to `/bin/sh`. The image sets `/etc/default/useradd` to `/bin/bash`, so the owner the desktop setups create (Plasma's, and GNOME's through accountsservice) gets bash, as `aurora-firstboot`'s owner does and as on Arch and Fedora.
+- Debian's accountsservice creates users with `adduser`, inside `accounts-daemon`'s sandbox: the owner in GNOME's first setup, and more users in GNOME's and Plasma's settings. The sandbox keeps adduser's own files read-only, `/var/lib/adduser` (since adduser 3.160) and, with systemd 263, `/run/adduser`. `aurora-system-fixes` carries a drop-in that opens both, and a tmpfiles.d file that makes them before the service starts (`check-basics.py`'s accounts check).
+- GDM leaves the settings chosen in GNOME's first setup in its run folder, and at the first login a worker copies them into the new account. Debian builds GDM with `/run/gdm3` but the worker with `/run/gdm`, so `aurora-system-fixes` carries a drop-in that points the worker at `/run/gdm3/gnome-initial-setup` (`check-basics.py`'s setup check).
 
 ### Units
 
@@ -76,6 +78,7 @@ An install's first boot applies every preset in enable-only mode. On Debian, mai
   - the display managers and Plasma's first-run setup;
   - `polkit-agent-helper.socket`: Debian's polkitd (127 and later) installs `polkit-agent-helper-1` without the set-user-ID bit on systemd systems and reaches it only through this socket, so with it off no graphical authentication prompt works (`check-basics.py`'s privileges check);
   - CUPS (`cups.socket`, `cups.path`, `cups.service`), `cups-browsed` and Avahi: printing and printer/`.local` discovery, as Debian's packages enable them (`check-basics.py`'s printing check);
+  - `switcheroo-control` and ModemManager, which nothing can start on demand (the first has no D-Bus activation file, the second's names an alias that exists only while it is enabled), and `keyboard-setup` and `console-setup`, the text console's keyboard layout and font (`check-basics.py`'s services check);
   - `systemd-timesyncd`: the network time service. Debian's systemd only recommends it and the image installs without recommends, so `aurora-boot` depends on it (`check-basics.py`'s time check);
   - Debian's maintenance jobs: apt's daily timers, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim`, `logrotate`, `man-db` and `fwupd-refresh`.
 

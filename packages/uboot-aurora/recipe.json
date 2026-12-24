@@ -1,11 +1,11 @@
 {
   "source": "uboot-aurora",
-  "version": "2026.07.aurora16-2",
+  "version": "2026.07.aurora16-3",
   "kind": "upstream",
   "upstream": {
     "pin": "uboot-aurora"
   },
-  "changes": "Fix a reset on every boot of the M5 Ultra Mac Studio: map the registers of its second die (U-Boot d1c688d19b53: e03891d1dcb8 plus u-boot#156).",
+  "changes": "14-inch and 16-inch MacBook Pro with M2 Max: the built-in keyboard and trackpad no longer stop working in Linux. They no longer work in the boot menu there; a USB keyboard does (U-Boot e42101402032: d1c688d19b53 plus u-boot#163).\nFix a reset on every boot of the M5 Ultra Mac Studio: map the registers of its second die (U-Boot d1c688d19b53: e03891d1dcb8 plus u-boot#156).",
   "alarm": [
     "uboot-aurora"
   ]

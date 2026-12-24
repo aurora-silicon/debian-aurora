@@ -27,6 +27,9 @@ with Debian's file names:
              password; a short press of the power button suspends or is
              explicitly ignored
   ssh        no ssh unit is enabled; remote login is the owner's choice
+  services   what Debian's packages enable and nothing can start on demand is
+             on where it is installed: switcheroo-control, ModemManager and the
+             text console's keyboard layout and font
   plymouth   the greeter and splash can start without a circular wait
   units      no unit file or drop-in is executable (systemd warns every boot)
   keys       no private key is in the image; each Mac makes its own
@@ -39,8 +42,12 @@ with Debian's file names:
   boot       GRUB finds /boot by filesystem UUID on the startup disk only:
              no partition number in the core, no lookup without a hint
 
-and one of Debian's own:
+and three of Debian's own:
 
+  accounts   accounts-daemon, which creates users for GNOME's first setup and
+             for GNOME's and Plasma's settings, may write what adduser keeps
+  setup      the choices made in GNOME's first setup reach the new account: the
+             worker that copies them looks in the folder that GDM writes
   apt        the image follows an Aurora channel at that channel's
              distribution, with Aurora's key, pins Aurora Silicon above
              APT::Default-Release (990) without forcing downgrades, and no
@@ -240,6 +247,18 @@ def check_dock(root):
     return None
 
 
+def check_hostname(root, profile):
+    """GNOME's first setup doesn't ask for a name; the others need the file absent."""
+    path = root.path('/etc/hostname')
+    name = path.read_text(errors='replace').strip() if path.is_file() else ''
+    if profile == 'gnome':
+        if not re.fullmatch(r'[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?', name) or name == 'localhost':
+            return f'the Mac would be called {name or "localhost"!r}: /etc/hostname names no computer'
+    elif name:
+        return f"/etc/hostname already says {name!r}; the first setup names the Mac"
+    return None
+
+
 def check_network(root, profile):
     unit = root.path('/etc/systemd/system/multi-user.target.wants') / 'NetworkManager.service'
     if not (unit.is_symlink() or unit.exists()):
@@ -287,16 +306,30 @@ PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
                   ('avahi-daemon.service', 'multi-user.target.wants'))
 
 
-def check_printing(root, profile):
-    if profile == 'minimal':
-        return None
-    for unit, target in PRINTING_UNITS:
+def first_unit_off(root, units):
+    for unit, target in units:
         if not root.path(f'/usr/lib/systemd/system/{unit}').is_file():
             continue
         wants = root.path(f'/etc/systemd/system/{target}') / unit
         if not (wants.is_symlink() or wants.exists()):
             return f'{unit} is installed but not enabled'
     return None
+
+
+def check_printing(root, profile):
+    return None if profile == 'minimal' else first_unit_off(root, PRINTING_UNITS)
+
+
+# The same for services that are of no use while they are off: no D-Bus call,
+# socket or udev rule starts them.
+SERVICES = (('switcheroo-control.service', 'graphical.target.wants'),
+            ('ModemManager.service', 'multi-user.target.wants'),
+            ('keyboard-setup.service', 'sysinit.target.wants'),
+            ('console-setup.service', 'multi-user.target.wants'))
+
+
+def check_services(root):
+    return first_unit_off(root, SERVICES)
 
 
 def logind_files(root):
@@ -501,6 +534,84 @@ def check_greeter(root, profile):
         return 'no display manager is enabled (display-manager.service)'
     if unit.name != 'plasmalogin.service':
         return f'the display manager is {unit.name}, not Plasma Login (plasmalogin.service)'
+    return None
+
+
+def unit_text(root, unit, manager='system'):
+    """A unit and its drop-ins in the order systemd reads them, continued lines joined."""
+    fragments = {}
+    for directory in (f'/usr/lib/systemd/{manager}', f'/etc/systemd/{manager}'):
+        if root.path(f'{directory}/{unit}').is_file():
+            fragments[''] = f'{directory}/{unit}'
+        for path in root.path(f'{directory}/{unit}.d').glob('*.conf'):
+            fragments[path.name] = f'{directory}/{unit}.d/{path.name}'
+    return '\n'.join(root.text(fragments[name]) or '' for name in sorted(fragments)).replace('\\\n', ' ')
+
+
+def unit_values(text, key):
+    """Every value of a unit's setting. systemd ignores blanks around the = and at the end."""
+    return re.findall(rf'^[ \t]*{key}[ \t]*=[ \t]*(.*?)[ \t]*$', text, re.M)
+
+
+# A path that one of adduser's modules names, under the two trees where programs keep files.
+ADDUSER_PATH = re.compile(r"""['"](/(?:run|var)/[^'"\s]+)['"]""")
+
+
+def check_accounts(root):
+    """accounts-daemon's sandbox lets adduser, which it runs to create a user, write its files.
+
+    Otherwise adduser stops halfway: GNOME's first setup ends in "Setup
+    Failed", and the only account is locked.
+    """
+    service, modules = 'accounts-daemon.service', '/usr/share/perl5/Debian'
+    text = unit_text(root, service)
+    if unit_values(text, 'ProtectSystem')[-1:] != ['strict']:
+        return None
+    kept = sorted({path for module in root.path(modules).glob('Adduser*.pm')
+                   for path in ADDUSER_PATH.findall(module.read_text(errors='replace'))})
+    # accountsservice depends on adduser, so one without such a path or module
+    # has changed how it names its files, and this check has to follow.
+    if not kept:
+        return f'cannot tell whether {service} may write what adduser keeps: {modules}/Adduser*.pm name no path'
+    writable = []
+    for value in unit_values(text, 'ReadWritePaths'):
+        # An empty setting clears the list.
+        writable = writable + [path.lstrip('-+') for path in value.split()] if value else []
+    closed = [path for path in kept if not any(PurePosixPath(path).is_relative_to(parent) for parent in writable)]
+    if closed:
+        return f'{service} may not write {" and ".join(closed)}, which adduser needs to create a user'
+    return None
+
+
+# GNOME's first setup runs as a temporary user. GDM then moves that user's home
+# to gnome-initial-setup in GDM's run folder, and at the first login this
+# worker copies the settings from there into the new account. Both programs
+# carry the folder they were built with; the worker's --src overrides it.
+SETUP_WORKER = 'gnome-initial-setup-copy-worker'
+SETUP_FOLDER = re.compile(rb'/run/[\w./-]*gnome-initial-setup(?=\0)')
+
+
+def built_in_setup_folder(root, program):
+    path = root.path(program)
+    found = SETUP_FOLDER.search(path.read_bytes()) if path.is_file() else None
+    return found and found[0].decode()
+
+
+def check_setup(root):
+    """The worker reads the folder that GDM writes.
+
+    A worker that finds no folder succeeds without a message, so nothing on
+    the installed system shows that the choices were lost.
+    """
+    program = f'/usr/libexec/{SETUP_WORKER}'
+    if not root.path(program).is_file():
+        return f'{program} is missing'
+    commands = unit_values(unit_text(root, f'{SETUP_WORKER}.service', 'user'), 'ExecStart')
+    source = re.search(r'--src=(\S+)', commands[-1]) if commands else None
+    read = source[1] if source else built_in_setup_folder(root, program)
+    written = built_in_setup_folder(root, '/usr/sbin/gdm3')
+    if not written or read != written:
+        return f"{SETUP_WORKER} reads {read or '(no folder found)'}, but GDM writes {written or '(no folder found)'}"
     return None
 
 
@@ -899,18 +1010,22 @@ def main():
             checks.append(('logos', check_logos(root)))
         if args.profile == 'gnome':
             checks.append(('dock', check_dock(root)))
+            checks.append(('setup', check_setup(root)))
+        checks.append(('hostname', check_hostname(root, args.profile)))
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('time', check_time(root)))
         checks.append(('printing', check_printing(root, args.profile)))
         checks.append(('lid', check_lid(root)))
         checks.append(('touchid', check_touchid(root, args.profile)))
         checks.append(('ssh', check_ssh(root)))
+        checks.append(('services', check_services(root)))
         checks.append(('units', check_unit_modes(root)))
         checks.append(('keys', check_keys(root)))
         checks.append(('privileges', check_privileges(root)))
         checks.append(('greeter', check_greeter(root, args.profile)))
         if args.profile != 'minimal':
             checks.append(('plymouth', check_plymouth_order(root)))
+        checks.append(('accounts', check_accounts(root)))
         checks.append(('apt', check_apt(root)))
     if args.esp:
         checks.append(('boot', check_boot(args)))

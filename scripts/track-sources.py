@@ -206,15 +206,15 @@ def update_kernel(root, item):
     if control.count(old_release) < 4:
         raise ValueError(f'kernel-aurora: expected {old_release} in debian/control')
 
-    if new_upstream != old_upstream:
-        rules, count = re.subn(r'^(ABINUM\s*:=\s*)\d+\s*$', r'\g<1>1', rules, flags=re.M)
-        if count != 1:
-            raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
-        rules_path.write_text(rules)
-        new_release = f'{new_upstream}-1-aurora'
-        control = control.replace(old_release, new_release)
-        control = control.replace(f'Linux {old_upstream}', f'Linux {new_upstream}')
-        control_path.write_text(control)
+    # Every kernel gets a name of its own, so the one before stays installed.
+    new_abi = 1 if new_upstream != old_upstream else int(old_abi) + 1
+    rules, count = re.subn(r'^(ABINUM\s*:=\s*)\d+\s*$', rf'\g<1>{new_abi}\n', rules, flags=re.M)
+    if count != 1:
+        raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
+    rules_path.write_text(rules)
+    control = control.replace(old_release, f'{new_upstream}-{new_abi}-aurora')
+    control = control.replace(f'Linux {old_upstream}', f'Linux {new_upstream}')
+    control_path.write_text(control)
     return previous, new_version, notes
 
 

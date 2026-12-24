@@ -191,9 +191,12 @@ jobs:
                             [record, *record.get('extra_sources', {}).values()]):
               print('key=' + hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest())
           PY
+      # Only main saves these: a copy per branch crowds the compiler cache out of
+      # the 10 GB that GitHub keeps for a repository.
       - name: Reuse SHA-256 checked upstream inputs
+        id: sources
         if: steps.reuse.outputs.hit != 'true' && steps.source.outputs.key != ''
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: cache/sources
           key: deb-sources-v1-${{ steps.source.outputs.key }}
@@ -206,14 +209,17 @@ jobs:
       - name: Prepare kernel ccache directories
         if: matrix.package.name == 'linux-aurora'
         run: mkdir -p "$RUNNER_TEMP/aurora-kernel-ccache" "$RUNNER_TEMP/aurora-kernel-stats"
+      # ccache compares the configuration and the flags of each compile itself. The
+      # snapshot is in the key because it decides the compiler's own libraries.
       - name: Restore persistent kernel ccache
+        id: ccache
         if: steps.reuse.outputs.hit != 'true' && matrix.package.name == 'linux-aurora'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/aurora-kernel-ccache
-          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
+          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('images/base.json') }}-${{ github.run_id }}
           restore-keys: |
-            deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-
+            deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('images/base.json') }}-
       # aurora-silicon/mesa builds the extension once for every distribution.
       # Without a verified payload the package builds it from source.
       - name: Fetch the shared Flatpak GL build
@@ -227,6 +233,7 @@ jobs:
           libva=$(python3 -c 'import json; print(json.load(open("sources.json"))["libva-v4l2-request-avd"]["commit"])')
           python3 scripts/fetch-flatpak-gl.py "$commit" out/flatpak-gl.tar --libva "$libva"
       - name: Build natively in a Debian testing container
+        id: build
         if: steps.reuse.outputs.hit != 'true'
         # Longest observed build step: 101 min (firefox, run 49793579255). A build
         # that hangs after sbuild starts (run 49731004593 sat 6 h) fails here, not
@@ -235,7 +242,7 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package.name }}
           CROSS: ${{ matrix.package.runner == 'ubuntu-24.04' && '--cross' || '' }}
-          AURORA_KERNEL_TOOLCHAIN: ${{ matrix.package.name == 'linux-aurora' && hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') || '' }}
+          AURORA_KERNEL_TOOLCHAIN: ${{ matrix.package.name == 'linux-aurora' && hashFiles('images/base.json') || '' }}
         run: |
           set -euo pipefail
           mkdir -p out/packages
@@ -288,23 +295,75 @@ jobs:
               runuser -u builder -- env "${build_env[@]}" scripts/build-package $CROSS "$PACKAGE"
               if [[ $PACKAGE == linux-aurora && -f /run/aurora-kernel-ccache/job/stats.log ]]; then
                 echo "=== Kernel ccache stats ==="
-                CCACHE_DIR=/var/cache/aurora-kernel/objects \
-                  CCACHE_STATSLOG=/run/aurora-kernel-ccache/job/stats.log \
-                  ccache --show-log-stats || true
+                export CCACHE_DIR=/var/cache/aurora-kernel/objects
+                export CCACHE_STATSLOG=/run/aurora-kernel-ccache/job/stats.log
+                ccache --show-log-stats || true
+                # Replace the saved cache when over 5 % of the compiles were new.
+                # Hits refresh an object, so this keeps what this build used.
+                if ccache --print-log-stats | awk '"'"'
+                    $1 == "cache_miss" { miss = $2 }
+                    $1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { hit += $2 }
+                    END { exit !(miss * 20 > hit + miss) }'"'"' &&
+                  ccache --evict-older-than "$((SECONDS + 60))s"; then
+                  touch /run/aurora-kernel-ccache/outdated
+                fi
               fi
             ' 2>&1 | tee build.log
+          if [[ -f $RUNNER_TEMP/aurora-kernel-stats/outdated ]]; then echo 'ccache-outdated=true' >> "$GITHUB_OUTPUT"; fi
           # Only this recipe's own results go into its artifact. Exclude sbuild's
           # timestamped *.build logs whose ISO-8601 colons actions/upload-artifact rejects.
           mkdir -p out/built
           find out/packages -maxdepth 1 -type f ! -name '*.build' -printf '%f\n' | sort |
             comm -13 "$RUNNER_TEMP/inputs" - | while read -r file; do mv "out/packages/$file" out/built/; done
           ls -l out/built
+      - name: Save the SHA-256 checked upstream inputs
+        if: >-
+          steps.reuse.outputs.hit != 'true' && steps.source.outputs.key != '' &&
+          steps.sources.outputs.cache-hit != 'true' &&
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: cache/sources
+          key: ${{ steps.sources.outputs.cache-primary-key }}
       - name: Save persistent kernel ccache
-        if: success() && steps.reuse.outputs.hit != 'true' && matrix.package.name == 'linux-aurora' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: >-
+          success() && steps.build.outputs.ccache-outdated == 'true' && matrix.package.name == 'linux-aurora' &&
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/aurora-kernel-ccache
-          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('packages/linux-aurora/debian/config', 'packages/linux-aurora/debian/rules', 'images/base.json') }}-${{ github.run_id }}
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
+      # A Ubicloud runner restores and saves in Ubicloud's cache, which the
+      # GitHub-hosted builds of a branch cannot read. The kernel-ccache job in
+      # packages.yml saves this copy in GitHub's.
+      - name: Check whether GitHub's cache needs a copy of the kernel ccache
+        id: ccache-copy
+        if: >-
+          steps.build.outcome == 'success' && matrix.package.name == 'linux-aurora' &&
+          runner.environment == 'self-hosted' &&
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTDATED: ${{ steps.build.outputs.ccache-outdated }}
+          KEY: ${{ steps.ccache.outputs.cache-primary-key }}
+        run: |
+          # Without new objects, any earlier copy will do.
+          if [[ $OUTDATED != true ]]; then KEY=${KEY%"$GITHUB_RUN_ID"}; fi
+          copies=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs/heads/main&key=$KEY" --jq .total_count) || copies=0
+          if [[ $copies == 0 ]]; then
+            tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/kernel-ccache.tar" aurora-kernel-ccache
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+          fi
+        continue-on-error: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.ccache-copy.outputs.needed == 'true'
+        with:
+          name: kernel-ccache
+          path: ${{ runner.temp }}/kernel-ccache.tar
+          compression-level: 0
+          overwrite: true
+          retention-days: 1
+        continue-on-error: true
       - name: Hash the binary packages for provenance
         working-directory: out/built
         env:
