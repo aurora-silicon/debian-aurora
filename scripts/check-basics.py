@@ -244,6 +244,18 @@ def check_dock(root):
     return None
 
 
+def check_hostname(root, profile):
+    """GNOME's first setup doesn't ask for a name; the others need the file absent."""
+    path = root.path('/etc/hostname')
+    name = path.read_text(errors='replace').strip() if path.is_file() else ''
+    if profile == 'gnome':
+        if not re.fullmatch(r'[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?', name) or name == 'localhost':
+            return f'the Mac would be called {name or "localhost"!r}: /etc/hostname names no computer'
+    elif name:
+        return f"/etc/hostname already says {name!r}; the first setup names the Mac"
+    return None
+
+
 def check_network(root, profile):
     unit = root.path('/etc/systemd/system/multi-user.target.wants') / 'NetworkManager.service'
     if not (unit.is_symlink() or unit.exists()):
@@ -982,6 +994,7 @@ def main():
         if args.profile == 'gnome':
             checks.append(('dock', check_dock(root)))
             checks.append(('setup', check_setup(root)))
+        checks.append(('hostname', check_hostname(root, args.profile)))
         checks.append(('network', check_network(root, args.profile)))
         checks.append(('time', check_time(root)))
         checks.append(('printing', check_printing(root, args.profile)))
