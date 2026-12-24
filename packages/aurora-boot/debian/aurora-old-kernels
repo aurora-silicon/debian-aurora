@@ -59,7 +59,7 @@ kernels() {
 note_kernels() {
     names=$(kernels | while read -r _status _version package; do echo "$package"; done)
     [ -n "$names" ] || return 0
-    if [ -f "$seen" ]; then
+    if [ -s "$seen" ]; then
         [ -z "${DPKG_MAINTSCRIPT_NAME:-}" ] || return 0
         new=''
         for package in $names; do
@@ -77,7 +77,7 @@ note_kernels() {
         fi
     fi
     mkdir -p "${seen%/*}"
-    { [ ! -f "$seen" ] || cat "$seen"; echo "$names"; } | sort -u > "$seen.tmp.$$" && mv -f "$seen.tmp.$$" "$seen"
+    { [ ! -f "$seen" ] || cat "$seen"; echo "$names"; } | sort -u > "$seen.tmp.$$" && sync "$seen.tmp.$$" && mv -f "$seen.tmp.$$" "$seen"
 }
 
 case ${1:-} in

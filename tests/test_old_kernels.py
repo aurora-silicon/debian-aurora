@@ -101,6 +101,11 @@ class OldKernelTests(unittest.TestCase):
             env = self._make_env(temporary, KERNELS, manual=names[:3])
             self._run(temporary, env, '7.4.0-aurora16', '--record')
             self.assertEqual(manual(), names[:3])
+            # An empty list, after a crash for example, counts as a first run.
+            (temporary / 'seen-kernels').write_text('')
+            self._run(temporary, env, '7.4.0-aurora16', '--record')
+            self.assertEqual(manual(), names[:3])
+            self.assertEqual(sorted(names), (temporary / 'seen-kernels').read_text().split())
             # An older kernel put back by hand keeps its mark.
             older = 'ii  7.3.0-38 linux-image-7.3.0-9-aurora'
             env = self._make_env(temporary, [older] + KERNELS, manual=['linux-image-7.3.0-9-aurora'])
