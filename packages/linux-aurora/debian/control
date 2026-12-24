@@ -7,7 +7,7 @@ Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/linux
 Rules-Requires-Root: no
 
-Package: linux-image-7.4.0-aurora18
+Package: linux-image-7.4.0-aurora20
 Architecture: arm64
 # Configured before this kernel is unpacked: that update-aura keeps a kernel
 # without an initrd from being the default. With a plain Depends, another
@@ -28,7 +28,7 @@ Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 
  kwin-wayland (<< 4:6.7.4-3+aurora7)
 Recommends: apparmor, firmware-linux-free
 Provides: linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem
-Description: Linux 7.4.0-aurora18 for Apple Silicon Macs
+Description: Linux 7.4.0-aurora20 for Apple Silicon Macs
  Aurora Silicon's shared kernel for Apple Silicon Macs: the image, modules and
  the Apple device trees (in /usr/lib/modules/<release>/dtb, with their DT ABI
  generation), which update-m1n1 composes into Stage 2.
@@ -39,19 +39,19 @@ Description: Linux 7.4.0-aurora18 for Apple Silicon Macs
  It pairs with the pinned aura: an aura without the monitor needs this
  kernel's CTXR execution window (aurora-ctxr-execmem).
 
-Package: linux-headers-7.4.0-aurora18
+Package: linux-headers-7.4.0-aurora20
 Architecture: arm64
 Build-Profiles: <!cross>
 # The kernel is built with clang, and DKMS calls the unversioned clang for it.
 # gcc rejects flags of this configuration. clang 21, 22 and 23 all work.
 Depends: make, pahole, clang, lld, llvm, ${shlibs:Depends}, ${misc:Depends}
-Description: Header files for Linux 7.4.0-aurora18
+Description: Header files for Linux 7.4.0-aurora20
  Headers, configuration and build scripts for building out-of-tree modules
- against the Aurora kernel 7.4.0-aurora18.
+ against the Aurora kernel 7.4.0-aurora20.
 
 Package: linux-image-aurora
 Architecture: arm64
-Depends: linux-image-7.4.0-aurora18 (= ${binary:Version}), ${misc:Depends}
+Depends: linux-image-7.4.0-aurora20 (= ${binary:Version}), ${misc:Depends}
 Description: Aurora kernel for Apple Silicon Macs (latest)
  This metapackage depends on the newest Aurora kernel, so an upgrade installs
  it beside the running one. It also makes AppArmor the active security module,
@@ -60,7 +60,7 @@ Description: Aurora kernel for Apple Silicon Macs (latest)
 Package: linux-headers-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: linux-headers-7.4.0-aurora18 (= ${binary:Version}), ${misc:Depends}
+Depends: linux-headers-7.4.0-aurora20 (= ${binary:Version}), ${misc:Depends}
 Description: Header files for the latest Aurora kernel
  This metapackage depends on the headers of the newest Aurora kernel.
 

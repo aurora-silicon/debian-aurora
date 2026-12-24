@@ -1,6 +1,6 @@
 {
   "source": "linux-aurora",
-  "version": "7.4.0-aurora18-1",
+  "version": "7.4.0-aurora20-1",
   "kind": "upstream",
   "upstream": {
     "pin": "kernel-aurora",
