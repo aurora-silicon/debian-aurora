@@ -47,6 +47,13 @@ class OldKernelTests(unittest.TestCase):
         status, purged = self.clean(KERNELS, '7.4.0-aurora16', planned='echo "Purg linux-image-7.4.0-aurora9 [1]"; echo "Remv aura [1]"')
         self.assertEqual((status, purged), (1, []))
 
+    def test_failed_or_empty_simulation_stops_it(self):
+        for planned in ('exit 100', 'true'):
+            with self.subTest(planned):
+                status, purged = self.clean(KERNELS, '7.4.0-aurora16', planned=planned)
+                self.assertNotEqual(status, 0)
+                self.assertEqual(purged, [])
+
     def test_the_package_ships_and_starts_it(self):
         rules = (BOOT / 'rules').read_text()
         self.assertIn('$(PKG)/usr/libexec/aurora-old-kernels', rules)

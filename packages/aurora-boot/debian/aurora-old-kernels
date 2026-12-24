@@ -36,8 +36,11 @@ EOF
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C
 # Nothing else may go with them.
 # shellcheck disable=SC2086
-planned=$(apt-get -s purge $remove | awk '/^(Remv|Purg|Inst) / { print $1, $2 }' | sort -u)
-echo "$planned" | while read -r action package; do
+sim=$(apt-get -s purge $remove)
+planned=$(printf '%s\n' "$sim" | awk '/^(Remv|Purg|Inst) / { print $1, $2 }' | sort -u)
+[ -n "$planned" ] || { echo "not removing old kernels: apt simulation planned nothing" >&2; exit 1; }
+printf '%s\n' "$planned" | while read -r action package; do
+    [ -n "$package" ] || { echo "not removing old kernels: unexpected apt plan line" >&2; exit 1; }
     case " $remove " in *" $package "*) [ "$action" != Inst ] ;; *) false ;; esac ||
         { echo "not removing old kernels: apt would also touch $package" >&2; exit 1; }
 done || exit 1
