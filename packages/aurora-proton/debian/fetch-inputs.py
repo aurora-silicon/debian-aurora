@@ -73,10 +73,16 @@ def untar_strip1(archive, dest):
 
 def prepare_steam_native(spec, inputs_dir, dest):
     # GE-Proton11-9 needs the fast-wake patch and ABI verifier removed in
-    # later Steam Native snapshots. Take only the yield fix and its tests from the newer one.
+    # later Steam Native snapshots. Take the newer Wine patches and tests from yield_backoff_commit.
     untar_strip1(inputs_dir / f"aurora-steam-native-{spec['steam_native_commit']}.tar.gz", dest)
     root = f"aurora-steam-native-{spec['yield_backoff_commit']}"
-    files = ('wine-arm64-yield-spin-backoff.patch', 'test-yield-spin-backoff.sh', 'yield-spin-backoff-test.c')
+    files = (
+        'wine-arm64-yield-spin-backoff.patch',
+        'test-yield-spin-backoff.sh',
+        'yield-spin-backoff-test.c',
+        'wine-win32u-message-poll-yield.patch',
+        'wine-share-unaligned-image-sections.patch',
+    )
     subprocess.run(['tar', '-xf', inputs_dir / f'{root}.tar.gz', '-C', dest, '--strip-components=1',
                     *(f'{root}/proton/{name}' for name in files)], check=True)
 
