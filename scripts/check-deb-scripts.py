@@ -41,7 +41,7 @@ STOP_OR_RESTART = re.compile(
     r"""
     (?:deb-systemd-invoke|systemctl|invoke-rc\.d|service)\b
     [^#\n;|&]*?
-    \b(stop|restart|try-restart|reload-or-restart|\$_dh_action)\b
+    ((?:\b(?:stop|restart|try-restart|reload-or-restart)|\$_dh_action)\b)
     ([^#\n;|&]*)
     """,
     re.VERBOSE,
