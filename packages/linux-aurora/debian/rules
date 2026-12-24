@@ -9,11 +9,11 @@ include /usr/share/dpkg/pkg-info.mk
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 include /usr/share/dpkg/buildflags.mk
 
-# Kernel ABI series number; keep stable within an upstream series so plain
-# `apt-get upgrade` advances linux-image-aurora in place without adding a new
-# binary package name. Bump only when upstream version or module ABI changes;
-# debian/control names the same release.
-ABINUM := 10
+# Part of the kernel's name. Raise it with every kernel that is published, and
+# debian/control with it (scripts/track-sources.py does both): the new kernel
+# then installs beside the running one, which keeps its modules and its entry in
+# the start menu. Under the same name dpkg would replace it.
+ABINUM := 11
 RELEASE := $(DEB_VERSION_UPSTREAM)-$(ABINUM)-aurora
 IMAGE := debian/linux-image-$(RELEASE)
 HEADERS := debian/linux-headers-$(RELEASE)

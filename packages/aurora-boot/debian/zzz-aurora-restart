@@ -1,0 +1,16 @@
+#!/bin/sh
+# /etc/kernel/postinst.d: every Aurora kernel of one upstream version has the
+# same release, so an update replaces the modules of the kernel that runs. Until
+# the restart that kernel may refuse them: a USB stick stays invisible. Say so,
+# and leave the marker that PackageKit (Discover) and Ubuntu's notifier show.
+# $1 is the kernel's release; DEB_MAINT_PARAMS is "configure <old version>",
+# without the version at a first installation.
+set -eu
+run=${AURORA_RUN_DIR:-/run}
+[ "${1:-}" = "$(uname -r)" ] || exit 0
+case ${DEB_MAINT_PARAMS:-} in "configure "?*) ;; *) exit 0 ;; esac
+[ -d "$run" ] && [ -w "$run" ] || exit 0
+package=${DPKG_MAINTSCRIPT_PACKAGE:-linux-image-$1}
+: > "$run/reboot-required"
+grep -qxF "$package" "$run/reboot-required.pkgs" 2>/dev/null || echo "$package" >> "$run/reboot-required.pkgs"
+echo "Aurora: please restart this Mac now. Until then, newly connected devices such as USB sticks may not work." >&2

@@ -110,14 +110,14 @@ class DebianRecipeAdapterTests(unittest.TestCase):
     def recipe_version(self, name):
         return json.loads((self.root / 'packages' / name / 'recipe.json').read_text())['version']
 
-    def test_kernel_same_version_keeps_abi_for_in_place_apt_upgrade(self):
+    def test_kernel_same_version_gets_a_new_name_so_the_old_one_stays(self):
         old_ver = self.recipe_version('linux-aurora')
         upstream, old_rev = module.split_deb_version(old_ver)
         new_rev = str(int(old_rev) + 1)
         rules_before = (self.root / 'packages/linux-aurora/debian/rules').read_text()
         abi_match = re.search(r'(?m)^ABINUM := (\d+)$', rules_before)
         self.assertIsNotNone(abi_match)
-        abi = abi_match.group(1)
+        abi = int(abi_match.group(1)) + 1
         item = self.prepare_item('kernel-aurora', version=upstream, upstream_version=upstream)
         notes = module.update_recipe(self.root, item, TODAY)
         self.assertEqual(notes, [])
