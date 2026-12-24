@@ -1,8 +1,8 @@
 {
   "source": "plasma-login-manager",
-  "version": "6.7.4-3+aurora1",
+  "version": "6.7.4-3+aurora3",
   "kind": "rebuild",
   "debian": {"source": "plasma-login-manager", "version": "6.7.4-3"},
-  "changes": "Preserve the shared user selection when one greeter temporarily loses its current item. Keep password focus and reject empty login requests.",
+  "changes": "Ask before Restart and Shut Down on the login screen, and send typed characters to the password field when a button has the focus (patch 0003).\nNo Alt+letter shortcuts on the login screen's buttons: Option plus a letter of the password could restart or shut down the Mac (patch 0002).\nPreserve the shared user selection when one greeter temporarily loses its current item. Keep password focus and reject empty login requests.",
   "alarm": ["plasma-login-manager"]
 }
