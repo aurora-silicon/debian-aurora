@@ -322,9 +322,9 @@ index 636ef62..07618f8 100644
 +        return;
 +    }
 +    if (!m_qmlContext) {
-+        m_qmlContext = std::make_unique<QQmlContext>(workspace()->scripting()->qmlEngine());
++        m_qmlContext = std::make_unique<QQmlContext>(Scripting::self()->qmlEngine());
 +    }
-+    m_preloadComponent = std::make_unique<QQmlComponent>(workspace()->scripting()->qmlEngine());
++    m_preloadComponent = std::make_unique<QQmlComponent>(Scripting::self()->qmlEngine());
 +    const auto create = [this, layoutName = config.layoutName()]() {
 +        if (!m_preloadComponent || m_preloadComponent->isLoading()) {
 +            return;
