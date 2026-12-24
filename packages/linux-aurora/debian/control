@@ -13,6 +13,10 @@ Rules-Requires-Root: no
 
 Package: linux-image-7.3.0-12-aurora
 Architecture: arm64
+# Configured before this kernel is unpacked: that update-aura keeps a kernel
+# without an initrd from being the default. With a plain Depends, another
+# package's update-grub makes this one the default before dracut has run.
+Pre-Depends: update-aura (>= 20261023-18)
 Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
 Recommends: firmware-linux-free
