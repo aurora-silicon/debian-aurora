@@ -43,6 +43,19 @@ enable cups-browsed.service
 enable avahi-daemon.socket
 enable avahi-daemon.service
 
+# Services that nothing can start on demand, as on a stock Debian desktop.
+# switcheroo-control tells GNOME which graphics cards there are, for "Launch
+# Using Discrete Graphics Card" with an external one; it has no D-Bus
+# activation file. ModemManager serves mobile modems to NetworkManager; its
+# D-Bus file names an alias that exists only while the service is enabled.
+enable switcheroo-control.service
+enable ModemManager.service
+
+# The text console's keyboard layout and font. Debian's systemd has no
+# systemd-vconsole-setup.service; these do its work.
+enable keyboard-setup.service
+enable console-setup.service
+
 # Debian's maintenance jobs.
 enable apt-daily.timer
 enable apt-daily-upgrade.timer
