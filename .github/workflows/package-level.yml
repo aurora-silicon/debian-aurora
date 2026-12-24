@@ -364,6 +364,8 @@ jobs:
           overwrite: true
           retention-days: 1
         continue-on-error: true
+      - name: Check maintainer scripts do not stop login managers
+        run: python3 scripts/check-deb-scripts.py out/built
       - name: Hash the binary packages for provenance
         working-directory: out/built
         env:
