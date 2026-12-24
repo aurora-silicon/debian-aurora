@@ -173,12 +173,14 @@ case $desktop in
     packages+=(kwin-wayland iio-sensor-proxy kde-plasma-desktop plasma-workspace-wallpapers desktop-base kinfocenter
       plasma-login-manager konsole dolphin plasma-nm firefox xdg-desktop-portal-kde plasma-setup plymouth
       plymouth-theme-aurora sddm-
+      plasma-discover-backend-flatpak libnotify-bin
       libreoffice-plasma libreoffice-kf6 libreoffice-writer libreoffice-calc libreoffice-impress
       kate okular gwenview ark kcalc dragonplayer juk print-manager kmail korganizer gimp);;
   gnome) recommends=--install-recommends
     packages+=(mutter gnome-settings-daemon iio-sensor-proxy gnome-core gnome-shell gnome-extensions-app gdm3 gnome-control-center fwupd
       aurora-gnome-topbar nautilus gnome-keyring gvfs firefox xdg-desktop-portal-gnome gnome-initial-setup
       gnome-backgrounds plymouth plymouth-theme-aurora
+      gnome-software-plugin-flatpak libnotify-bin
       libreoffice-gnome libreoffice-writer libreoffice-calc libreoffice-impress
       evolution gnome-sound-recorder gnome-tweaks seahorse file-roller);;
 esac
