@@ -28,6 +28,13 @@ class GnomeShellRecipeTests(unittest.TestCase):
         self.assertIn('this._updatingMechanisms = true;', p2)
         self.assertIn('this._updatingMechanisms = false;', p2)
 
+    def test_packaging_skips_only_the_headless_shell_suite(self):
+        packaging = (RECIPE_DIR / 'packaging.patch').read_text()
+        added = [line[1:] for line in packaging.splitlines()
+                 if line.startswith('+') and not line.startswith('+++')]
+        self.assertEqual([line for line in added if line and not line.startswith('#')],
+                         ['meson_test_options += --no-suite shell'])
+
 
 if __name__ == '__main__':
     unittest.main()
