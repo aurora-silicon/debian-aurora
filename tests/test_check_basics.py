@@ -81,6 +81,14 @@ LOCK = ('auth requisite pam_nologin.so\nauth required pam_succeed_if.so user != 
 LOGIND_DEFAULTS = '# See logind.conf(5).\n[Login]\n#HandlePowerKey=poweroff\n#HandleLidSwitch=suspend\n'
 LOGIND = '[Login]\nHandlePowerKey=suspend\nHandlePowerKeyLongPress=poweroff\n'
 SEP_DROP_IN = 'usr/lib/systemd/logind.conf.d/05-aurora-sep.conf'
+# accounts-daemon.service as Debian ships it (its sandbox), and aurora-system-fixes' drop-in for it.
+ACCOUNTS_DAEMON = ('[Service]\nExecStart=/usr/libexec/accounts-daemon\nStateDirectory=AccountsService\nProtectSystem=strict\n'
+                   'ReadWritePaths=\\\n  -/etc/gdm3/daemon.conf \\\n  /etc/ \\\n  -/var/log/lastlog \\\n  -/var/mail/\n'
+                   'ReadOnlyPaths=\\\n  /run/systemd/seats/\n')
+ACCOUNTS_DROP_IN = 'accounts-daemon.service.d/50-aurora-adduser.conf'
+FIXES = ROOT / 'packages/aurora-system-fixes'
+# Its drop-in for GNOME's first setup.
+SETUP_DROP_IN = 'user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf'
 POWERDEVIL = ''.join(f'[{group}][SuspendAndShutdown]\nPowerButtonAction=1\n'
                      for group in ('AC', 'Battery', 'LowBattery'))
 
@@ -149,8 +157,14 @@ class CheckBasicsTests(unittest.TestCase):
         for name in ('sudo', 'su', 'passwd', 'mount', 'umount', 'chsh', 'gpasswd'):
             write(u / 'bin' / name, mode=0o4755)
         write(u / 'lib/dbus-1.0/dbus-daemon-launch-helper', mode=0o4754)
+        # adduser's own files, as its modules name them.
+        write(u / 'share/perl5/Debian/AdduserCommon.pm', "my $lockfile;\nmy $lockfile_path = '/run/adduser';\n")
+        write(u / 'share/perl5/Debian/AdduserStatefile.pm',
+              "our $STATE_DIR = '/var/lib/adduser';\nour $LOCK_FILE = \"$STATE_DIR/state.lock\";\n")
         if profile != 'minimal':
             logos(u)
+            write(u / 'lib/systemd/system/accounts-daemon.service', ACCOUNTS_DAEMON)
+            write(u / 'lib/systemd/system' / ACCOUNTS_DROP_IN, (FIXES / 'accounts-daemon-adduser.conf').read_text())
             for unit, target in (('cups.socket', 'sockets.target.wants'), ('cups.path', 'multi-user.target.wants'),
                                  ('avahi-daemon.service', 'multi-user.target.wants')):
                 write(u / 'lib/systemd/system' / unit, '[Install]\nWantedBy=multi-user.target\n')
@@ -171,6 +185,12 @@ class CheckBasicsTests(unittest.TestCase):
                   "<key name=\"favorite-apps\" type=\"as\">\n<default>\n[ 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop' ]\n</default>")
             write(u / 'share/glib-2.0/schemas/95_aurora-dock.gschema.override',
                   "[org.gnome.shell]\nfavorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop']\n")
+            # Debian builds GDM and the setup's copy worker with different folders.
+            write(u / 'sbin/gdm3', b'\0Moving %s to /run/gdm3/gnome-initial-setup\0')
+            write(u / 'libexec/gnome-initial-setup-copy-worker', b'\0/run/gdm/gnome-initial-setup\0')
+            write(u / 'lib/systemd/user/gnome-initial-setup-copy-worker.service',
+                  '[Service]\nExecStart=/usr/libexec/gnome-initial-setup-copy-worker\n')
+            write(u / 'lib/systemd' / SETUP_DROP_IN, (FIXES / 'gnome-initial-setup-copy-worker.conf').read_text())
         if profile == 'kde':
             write(u / 'bin/konsole', mode=0o755)
             write(u / 'share/applications/org.kde.konsole.desktop')
@@ -577,6 +597,95 @@ class CheckBasicsTests(unittest.TestCase):
             with self.subTest(profile=profile):
                 self.fresh()
                 self.assertIn('greeter: ok', self.assert_passes(profile).stdout)
+
+    # Creating users
+
+    def test_accounts_daemon_may_write_what_adduser_keeps(self):
+        rules = (FIXES / 'debian/rules').read_text()
+        self.assertIn(f'install -Dm644 accounts-daemon-adduser.conf $(SYSTEMD)/system/{ACCOUNTS_DROP_IN}\n', rules)
+        self.assertIn('install -Dm644 aurora-adduser.tmpfiles $(PKG)/usr/lib/tmpfiles.d/aurora-adduser.conf\n', rules)
+        # systemd skips a path that is missing when the service starts.
+        made = [line.split()[1] for line in (FIXES / 'aurora-adduser.tmpfiles').read_text().splitlines()
+                if not line.startswith('#')]
+        self.assertIn('\nReadWritePaths=' + ' '.join(f'-{path}' for path in made) + '\n',
+                      (FIXES / 'accounts-daemon-adduser.conf').read_text())
+        for profile in ('gnome', 'kde', 'minimal'):
+            with self.subTest(profile=profile):
+                self.fresh()
+                self.assertIn('accounts: ok', self.assert_passes(profile).stdout)
+
+    def test_accounts_daemon_that_may_not_write_what_adduser_keeps_fails(self):
+        units = 'usr/lib/systemd/system'
+        cases = (
+            # Debian's own unit, as in the 2026-12-22 Debian GNOME image.
+            (f'{units}/{ACCOUNTS_DROP_IN}', '', '/run/adduser and /var/lib/adduser'),
+            # Later drop-ins win, an empty setting clears the list, and a blank after a value means nothing.
+            (f'{units}/accounts-daemon.service.d/90-other.conf',
+             '[Service]\nProtectSystem=strict \nReadWritePaths= \nReadWritePaths=/run\n', '/var/lib/adduser'),
+            # An adduser that keeps its state elsewhere.
+            ('usr/share/perl5/Debian/AdduserStatefile.pm', "our $STATE_DIR = '/var/lib/adduser2';\n", '/var/lib/adduser2'),
+        )
+        for profile in ('gnome', 'kde'):
+            for path, text, closed in cases:
+                with self.subTest(profile=profile, path=path):
+                    self.fresh()
+                    self.assert_fails(profile, lambda root: write(root / path, text),
+                                      f'accounts: FAIL: accounts-daemon.service may not write {closed}, which')
+
+    def test_adduser_that_names_no_path_fails(self):
+        # A later adduser that writes its paths in another way, or whose modules have other names.
+        def rewrite(modules):
+            for module in modules.glob('*.pm'):
+                write(module, "our $STATE_DIR = state_dir();\n")
+        for case in (rewrite, lambda modules: modules.rename(modules.with_name('Other'))):
+            for profile in ('gnome', 'kde'):
+                with self.subTest(profile=profile):
+                    self.fresh()
+                    self.assert_fails(profile, lambda root: case(root / 'usr/share/perl5/Debian'),
+                                      'accounts: FAIL: cannot tell whether accounts-daemon.service may write what adduser keeps')
+
+    def test_accounts_daemon_that_debian_repaired_needs_no_drop_in(self):
+        def mutate(root):
+            units = root / 'usr/lib/systemd/system'
+            write(units / ACCOUNTS_DROP_IN)
+            write(units / 'accounts-daemon.service', ACCOUNTS_DAEMON.replace(
+                '  -/var/mail/\n', '  -/var/mail/ \\\n  -/var/lib/adduser/ \\\n  -/run/adduser\n'))
+        self.assertIn('accounts: ok', self.assert_passes('gnome', mutate).stdout)
+
+    # GNOME's first setup
+
+    def test_setup_worker_finds_the_choices_through_the_drop_in(self):
+        self.assertIn(f'install -Dm644 gnome-initial-setup-copy-worker.conf $(SYSTEMD)/{SETUP_DROP_IN}\n',
+                      (FIXES / 'debian/rules').read_text())
+        self.assertIn('setup: ok', self.assert_passes('gnome').stdout)
+
+    def test_setup_worker_that_looks_elsewhere_fails(self):
+        # Debian's own command, as in the 2026-12-22 Debian GNOME image, and
+        # the setup user's home, which GDM has moved away by then.
+        for option, folder in (('', '/run/gdm'), (' --src=/run/gdm3/home/gnome-initial-setup', '/run/gdm3/home')):
+            with self.subTest(folder=folder):
+                self.fresh()
+                self.assert_fails('gnome', lambda root: write(
+                    root / 'usr/lib/systemd' / SETUP_DROP_IN,
+                    f'[Service]\nExecStart=\nExecStart=/usr/libexec/gnome-initial-setup-copy-worker{option}\n'),
+                    f'reads {folder}/gnome-initial-setup, but GDM writes /run/gdm3/gnome-initial-setup')
+
+    def test_setup_folders_that_are_not_found_fail(self):
+        # Later programs that carry the folder in another way, or a worker that has moved.
+        def rebuilt(root):
+            write(root / 'usr/lib/systemd' / SETUP_DROP_IN)
+            write(root / 'usr/libexec/gnome-initial-setup-copy-worker', b'\0')
+            write(root / 'usr/sbin/gdm3', b'\0')
+        self.assert_fails('gnome', rebuilt, 'setup: FAIL: gnome-initial-setup-copy-worker reads (no folder found), but')
+        self.fresh()
+        self.assert_fails('gnome', lambda root: (root / 'usr/libexec').rename(root / 'usr/libexec-other'),
+                          'setup: FAIL: /usr/libexec/gnome-initial-setup-copy-worker is missing')
+
+    def test_setup_worker_built_with_gdms_folder_needs_no_drop_in(self):
+        def mutate(root):
+            write(root / 'usr/lib/systemd' / SETUP_DROP_IN)
+            write(root / 'usr/libexec/gnome-initial-setup-copy-worker', b'\0/run/gdm3/gnome-initial-setup\0')
+        self.assertIn('setup: ok', self.assert_passes('gnome', mutate).stdout)
 
     # Boot (the installer's EFI and /boot files)
 

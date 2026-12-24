@@ -54,6 +54,18 @@ class KernelBuildCacheTests(unittest.TestCase):
         for argument in ('--source-ref refs/heads/main', 'kernel-dist.yml', '--deny-self-hosted-runners'):
             self.assertIn(argument, run)
 
+    def test_only_main_saves_the_upstream_inputs(self):
+        workflow = yaml.safe_load((ROOT / '.github/workflows/package-level.yml').read_text())
+        steps = [s for s in workflow['jobs']['build']['steps']
+                 if 'cache/sources' == s.get('with', {}).get('path')]
+        self.assertEqual([s['uses'].split('@')[0] for s in steps], ['actions/cache/restore', 'actions/cache/save'])
+        restore, save = steps
+        self.assertEqual(restore['id'], 'sources')
+        self.assertEqual(save['with']['key'], '${{ steps.sources.outputs.cache-primary-key }}')
+        for condition in ("github.ref == 'refs/heads/main'", "github.event_name != 'pull_request'",
+                          "steps.sources.outputs.cache-hit != 'true'", "steps.source.outputs.key != ''"):
+            self.assertIn(condition, save['if'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -191,9 +191,12 @@ jobs:
                             [record, *record.get('extra_sources', {}).values()]):
               print('key=' + hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest())
           PY
+      # Only main saves these: a copy per branch would crowd out other entries
+      # in the 10 GB that GitHub keeps for a repository.
       - name: Reuse SHA-256 checked upstream inputs
+        id: sources
         if: steps.reuse.outputs.hit != 'true' && steps.source.outputs.key != ''
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: cache/sources
           key: deb-sources-v1-${{ steps.source.outputs.key }}
@@ -227,6 +230,7 @@ jobs:
           libva=$(python3 -c 'import json; print(json.load(open("sources.json"))["libva-v4l2-request-avd"]["commit"])')
           python3 scripts/fetch-flatpak-gl.py "$commit" out/flatpak-gl.tar --libva "$libva"
       - name: Build natively in a Debian testing container
+        id: build
         if: steps.reuse.outputs.hit != 'true'
         # Longest observed build step: 101 min (firefox, run 49793579255). A build
         # that hangs after sbuild starts (run 49731004593 sat 6 h) fails here, not
@@ -267,6 +271,15 @@ jobs:
           find out/packages -maxdepth 1 -type f ! -name '*.build' -printf '%f\n' | sort |
             comm -13 "$RUNNER_TEMP/inputs" - | while read -r file; do mv "out/packages/$file" out/built/; done
           ls -l out/built
+      - name: Save the SHA-256 checked upstream inputs
+        if: >-
+          steps.reuse.outputs.hit != 'true' && steps.source.outputs.key != '' &&
+          steps.sources.outputs.cache-hit != 'true' &&
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: cache/sources
+          key: ${{ steps.sources.outputs.cache-primary-key }}
       - name: Hash the binary packages for provenance
         working-directory: out/built
         env:
