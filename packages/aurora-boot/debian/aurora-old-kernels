@@ -2,9 +2,55 @@
 # aurora-old-kernels: from 7.4 on every Aurora kernel is a package of its own,
 # and apt removes old ones only on "autoremove", which nobody has to run (Ubuntu's
 # PackageKit even marks them as wanted). Keep /boot from filling up: once the
-# newest kernel runs, purge all but it and the one before.
+# newest kernel runs, purge old ones while keeping the two newest, the running
+# one, the kernel of the last boot before the current one, and any on hold.
 set -eu
 running=${AURORA_RUNNING_KERNEL:-$(uname -r)}
+state=${AURORA_BOOTED_KERNELS:-/var/lib/aurora/booted-kernels}
+
+current=''
+previous=''
+if [ -r "$state" ]; then
+    {
+        IFS= read -r current || true
+        IFS= read -r previous || true
+    } < "$state"
+fi
+
+record_boot() {
+    case $running in *aurora*) ;; *) return 0 ;; esac
+    [ "$current" != "$running" ] || return 0
+    previous=$current
+    current=$running
+    dir=${state%/*}
+    [ "$dir" = "$state" ] || mkdir -p "$dir"
+    tmp=$state.tmp.$$
+    if {
+        if [ -n "$previous" ]; then
+            printf '%s\n%s\n' "$current" "$previous"
+        else
+            printf '%s\n' "$current"
+        fi
+    } > "$tmp" && mv -f "$tmp" "$state"; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+case ${1:-} in
+    --record)
+        record_boot
+        exit 0
+        ;;
+    '')
+        record_boot
+        ;;
+    *)
+        echo "usage: aurora-old-kernels [--record]" >&2
+        exit 2
+        ;;
+esac
 
 # Installed kernels, newest first.
 kernels() {
@@ -23,8 +69,10 @@ while read -r status version package; do
         echo "the newest kernel ($package) does not run yet; keeping all"
         exit 0
     fi
-    # The two newest, the running one and one on hold stay.
-    [ "$count" -gt 2 ] && [ "$package" != "linux-image-$running" ] && [ "$status" = ii ] || continue
+    # The two newest, the running one, the previous booted one and one on hold stay.
+    [ "$count" -gt 2 ] && [ "$package" != "linux-image-$running" ] \
+        && { [ -z "$previous" ] || [ "$package" != "linux-image-$previous" ]; } \
+        && [ "$status" = ii ] || continue
     remove="$remove $package"
     headers=linux-headers-${package#linux-image-}
     [ "$(dpkg-query -W -f '${db:Status-Abbrev}' "$headers" 2>/dev/null)" != 'ii ' ] || remove="$remove $headers"
