@@ -1,0 +1,46 @@
+#!/bin/sh
+# aurora-old-kernels: from 7.4 on every Aurora kernel is a package of its own,
+# and apt removes old ones only on "autoremove", which nobody has to run (Ubuntu's
+# PackageKit even marks them as wanted). Keep /boot from filling up: once the
+# newest kernel runs, purge all but it and the one before.
+set -eu
+running=${AURORA_RUNNING_KERNEL:-$(uname -r)}
+
+# Installed kernels, newest first.
+kernels() {
+    dpkg-query -W -f '${db:Status-Abbrev} ${Version} ${Package}\n' 'linux-image-[0-9]*' 2>/dev/null |
+        while read -r status version package; do
+            case $status in ii|hi) ;; *) continue ;; esac
+            case $package in *aurora*) printf '%s %s %s\n' "$status" "$version" "$package" ;; esac
+        done | sort -k2,2Vr
+}
+
+count=0 remove=''
+while read -r status version package; do
+    [ -n "$package" ] || continue
+    count=$((count + 1))
+    if [ "$count" = 1 ] && [ "$package" != "linux-image-$running" ]; then
+        echo "the newest kernel ($package) does not run yet; keeping all"
+        exit 0
+    fi
+    # The two newest, the running one and one on hold stay.
+    [ "$count" -gt 2 ] && [ "$package" != "linux-image-$running" ] && [ "$status" = ii ] || continue
+    remove="$remove $package"
+    headers=linux-headers-${package#linux-image-}
+    [ "$(dpkg-query -W -f '${db:Status-Abbrev}' "$headers" 2>/dev/null)" != 'ii ' ] || remove="$remove $headers"
+done <<EOF
+$(kernels)
+EOF
+[ -n "$remove" ] || exit 0
+
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+# Nothing else may go with them.
+# shellcheck disable=SC2086
+planned=$(apt-get -s purge $remove | awk '/^(Remv|Purg|Inst) / { print $1, $2 }' | sort -u)
+echo "$planned" | while read -r action package; do
+    case " $remove " in *" $package "*) [ "$action" != Inst ] ;; *) false ;; esac ||
+        { echo "not removing old kernels: apt would also touch $package" >&2; exit 1; }
+done || exit 1
+echo "removing old kernels:$remove"
+# shellcheck disable=SC2086
+exec apt-get -y -qq -o DPkg::Lock::Timeout=600 purge $remove
