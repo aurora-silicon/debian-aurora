@@ -129,9 +129,11 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual(by_name[extra['archive_file']]['url'], extra['source_url'], key)
             self.assertEqual(by_name[extra['archive_file']]['sha256'], extra['sha256'], key)
 
+        self.assertIn('https://codeload.github.com/aurora-silicon/dxvk/tar.gz/',
+                      proton_pin['extra_sources']['dxvk']['source_url'])
         self.assertEqual(inputs['dxvk_commit'], proton_pin['extra_sources']['dxvk']['commit'])
-        self.assertEqual(inputs['dxvk_patches'], ['event-query-routing', 'storage-oom'])
-        self.assertEqual(len(inputs['ge_dxvk_patches']), 10)
+        self.assertEqual(inputs['dxvk_patches'], [])
+        self.assertEqual(len(inputs['ge_dxvk_patches']), 7)
         verify = load_module('verify_proton', PROTON_DIR / 'debian/verify-proton.py')
         self.assertCountEqual(inputs['dxvk_dlls'], [name + '.dll' for name in verify.DXVK_DLLS])
         for group in ('fex_submodules', 'vkd3d_submodules', 'dxvk_submodules'):
@@ -290,9 +292,9 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             })
             self.assertEqual(manifest['ntdll_patches']['order'],
                              ['proton/' + name for name in real_spec['ntdll_patches']])
-            self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 10)
-            self.assertEqual(manifest['dxvk_patches']['order'],
-                             ['proton/dxvk-event-query-routing.patch', 'proton/dxvk-storage-oom.patch'])
+            self.assertEqual(manifest['dxvk_repository'], 'https://github.com/aurora-silicon/dxvk')
+            self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 7)
+            self.assertEqual(len(manifest['dxvk_patches']['order']), 0)
             self.assertEqual(len(manifest['vkd3d_patches']['order']), 0)
             self.assertEqual(manifest['vkd3d_proton_repository'], 'https://github.com/aurora-silicon/vkd3d-proton')
             self.assertEqual(manifest['fex_commit'], real_spec['fex_commit'])

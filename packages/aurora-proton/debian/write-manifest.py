@@ -85,6 +85,7 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'wine_commit': spec['wine_commit'],
         'staging_commit': spec['staging_commit'],
         'fex_commit': spec['fex_commit'],
+        'dxvk_repository': 'https://github.com/aurora-silicon/dxvk',
         'dxvk_commit': spec['dxvk_commit'],
         'dxvk_patches': {
             'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
