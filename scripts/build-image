@@ -231,6 +231,11 @@ fi
 for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora update-aura; do
   chroot "$mountroot" dpkg-query -W "$package"
 done
+# The boot chain must be the pinned one: a snapshot that does not carry the
+# pinned U-Boot or kernel yet installs the older package without a word.
+pin_args=()
+[[ $channel != edge ]] || pin_args=(--edge)
+python3 "$root/scripts/check-boot-pins.py" --root "$mountroot" "${pin_args[@]}"
 for package in alsa-ucm-conf-asahi asahi-audio asahi-scripts sddm; do
   if chroot "$mountroot" dpkg-query -W -f '${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
     echo "$package is installed beside Aurora's stack" >&2; exit 1
@@ -295,6 +300,15 @@ sed -i 's|^SHELL=/bin/sh$|SHELL=/bin/bash|' "$mountroot/etc/default/useradd"
 grep -qx 'SHELL=/bin/bash' "$mountroot/etc/default/useradd"
 rm -f "$mountroot/etc/ssh/"ssh_host_* "$mountroot/var/lib/systemd/random-seed" "$mountroot/etc/hostname"
 printf 'uninitialized\n' > "$mountroot/etc/machine-id"
+# GNOME's setup has no page for the computer's name; without one the Mac would be
+# "localhost". Start with the name the text wizard proposes. Plasma's setup and
+# the wizard ask.
+[[ $desktop != gnome ]] || printf 'aurora\n' > "$mountroot/etc/hostname"
+# The keys that brltty and ssl-cert make when they are installed go too:
+# aurora-install-keys makes them on each Mac at its first boot.
+rm -f "$mountroot/etc/brlapi.key" "$mountroot/etc/ssl/private/ssl-cert-snakeoil.key" \
+  "$mountroot/etc/ssl/certs/ssl-cert-snakeoil.pem"
+find "$mountroot/etc/ssl/certs" -maxdepth 1 -lname ssl-cert-snakeoil.pem -delete
 # Debian's ssh.service expects host keys; create them when the owner first
 # enables remote login. A drop-in's ExecStartPre= runs after the unit's own,
 # and Debian's `sshd -t` fails without host keys, so the list is replaced with
@@ -376,6 +390,8 @@ mkdir -p "$mountroot/boot/efi/m1n1"
 # In the C locale t6040-j616s-tether.dtb sorts before t6040-j616s.dtb, and aura
 # boots the last tree of a board, so the board's main tree has to come last.
 LC_ALL=C chroot "$mountroot" update-aura /boot/efi/m1n1/boot.bin
+# Stage 2 carries the pinned U-Boot commit (its banner's -g<commit>).
+python3 "$root/scripts/check-boot-pins.py" --boot-bin "$mountroot/boot/efi/m1n1/boot.bin"
 monitor_free=false
 if [[ -e $mountroot/usr/share/aura/monitor-free ]]; then monitor_free=true; fi
 
@@ -471,6 +487,8 @@ done
 if $monitor_free; then
   python3 "$root/scripts/prepare-ctxr-stage2.py" "$root/out/$profile-installer/esp/m1n1"
 fi
+# The installer's ESP, as shipped, carries the pinned U-Boot.
+python3 "$root/scripts/check-boot-pins.py" --boot-bin "$root/out/$profile-installer/esp/m1n1/boot.bin"
 # GRUB finds /boot by UUID on the startup disk only, in the files the
 # installer writes; also verify the sealed root filesystem image itself.
 python3 "$root/scripts/check-basics.py" --profile "$desktop" --esp "$root/out/$profile-installer/esp" \

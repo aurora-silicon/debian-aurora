@@ -1,13 +1,13 @@
 {
   "source": "kwin",
-  "version": "4:6.7.4-3+aurora4",
+  "version": "4:6.7.4-3+aurora7",
   "kind": "rebuild",
   "debian": {
     "source": "kwin",
     "version": "4:6.7.4-3",
     "snapshot": "20261219T022952Z"
   },
-  "changes": "Bound compositor retries after DRM presentation and modeset failures.\nMap XF86Info to Qt Key_Info for Force Click shortcuts.\nPreserve output dimensions at fractional scales and keep windows on adjacent displays from painting over the last row or column.\nSync rebuild base to Debian testing 4:6.7.4-3 (fixes missing Qt::Qml link, Closes: #1155813) to clear apt-pin-995 holdback.\nNight Light: ambient white point on by default where a light sensor exposes in_colortemp_input, following iio-sensor-proxy's ColorTemperature (with lux-only sensor guard and unit test), matching alarm-aurora's kwin-aurora and fedora-aurora's kwin.",
+  "changes": "Keep the brightness keys and slider working when HDR was switched on and the display doesn't offer it any more.\nMake the brightness slider and keys change built-in panels in steps that look even.\nLearn how early the display controller needs a frame, so that moving windows and scrolling no longer drop to half the refresh rate.\nBound compositor retries after DRM presentation and modeset failures.\nMap XF86Info to Qt Key_Info for Force Click shortcuts.\nPreserve output dimensions at fractional scales and keep windows on adjacent displays from painting over the last row or column.\nSync rebuild base to Debian testing 4:6.7.4-3 (fixes missing Qt::Qml link, Closes: #1155813) to clear apt-pin-995 holdback.\nNight Light: ambient white point on by default where a light sensor exposes in_colortemp_input, following iio-sensor-proxy's ColorTemperature (with lux-only sensor guard and unit test), matching alarm-aurora's kwin-aurora and fedora-aurora's kwin.",
   "alarm": ["kwin-aurora"],
   "notes": "alarm-aurora also carries upstream c9d72079 (no crash on a scanout device without a render device). It fixes a regression from 6783f9610c, which moved the cross-GPU direct scanout check into the compositor in 6.8; 6.7.4 still checks in backends/drm/drm_egl_layer.cpp with the null check, so the fix is not needed here. Audited src/backends/drm/drm_egl_layer_surface.cpp (createSurface, lines 425-439) in 4:6.7.4-3: Plasma 6.7.4 already uses `if (auto surface = doTestFormats(sortedFormats, MultiGpuImportMode::None)) { return surface; }` and falls through to MultiGpuImportMode::GpuCopy and MultiGpuImportMode::DumbBuffer, so the Plasma 6.8 DumbBuffer fallback patch is not needed on 6.7.4."
 }
