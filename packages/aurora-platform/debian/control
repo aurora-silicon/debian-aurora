@@ -36,3 +36,20 @@ Description: Signed unified kernel images for the Aurora secure boot path
  Builds, and signs with the owner's key when one exists, a unified kernel image
  for each installed kernel. It does nothing until /etc/aurora/secboot.conf
  exists; see aurora-secboot(1).
+
+Package: aurora-attestation-client
+Architecture: all
+Depends: python3, ${misc:Depends}
+Suggests: tpm2-tools
+Description: Opt-in Aurora SEP and TPM attestation quote collector
+ Installs aurora-attest-collect and aurora-quote for on-demand remote
+ attestation evidence collection. Does not enable a TPM, enroll keys,
+ install boot hooks, or change boot policy.
+
+Package: aurora-attestation-verifier
+Architecture: all
+Depends: python3, python3-cbor2, python3-cryptography, openssl, ${misc:Depends}
+Description: Opt-in Aurora reference attestation verifier and Keylime policy tools
+ Installs the reference CoRIM, SEP CSR, Stage 1, and Keylime measured-boot
+ verification libraries and loopback WSGI services under
+ /usr/lib/aurora-attestation. Does not start any service by default.

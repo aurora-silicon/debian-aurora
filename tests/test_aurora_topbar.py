@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import pwd
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -55,7 +56,7 @@ class AuroraGnomeTopbarTests(unittest.TestCase):
         self.assertEqual(meta['settings-schema'], 'org.gnome.shell.extensions.aurora-topbar')
         self.assertIn('50', meta['shell-version'])
         self.assertIn('51', meta['shell-version'])
-        for mode in ('user', 'gdm', 'unlock-dialog'):
+        for mode in ('user', 'gdm', 'unlock-dialog', 'initial-setup'):
             self.assertIn(mode, meta['session-modes'])
 
         schema_root = ET.parse(PKG / 'org.gnome.shell.extensions.aurora-topbar.gschema.xml').getroot()
@@ -107,6 +108,26 @@ class AuroraGnomeTopbarTests(unittest.TestCase):
             self.assertTrue(mod.is_gdm_uid(120, Path('/nonexistent')))
         finally:
             pwd.getpwuid = orig_getpwuid
+
+    def test_monitors_sync_uses_only_the_systems_python(self):
+        self.assertEqual((PKG / 'aurora-gdm-monitors-sync').read_text().splitlines()[0], '#!/usr/bin/python3 -I')
+
+    def test_named_pipes_do_not_block(self):
+        # GDM waits for this script, so a pipe left by a user must not hang it.
+        script = f'''
+import importlib.machinery, importlib.util, os, stat, sys
+from pathlib import Path
+loader = importlib.machinery.SourceFileLoader('sync', {str(PKG / 'aurora-gdm-monitors-sync')!r})
+mod = importlib.util.module_from_spec(importlib.util.spec_from_loader('sync', loader))
+loader.exec_module(mod)
+pipe = Path(sys.argv[1]) / 'monitors.xml'
+os.mkfifo(pipe)
+assert mod.read_valid_monitors_xml(pipe, os.getuid()) is None
+assert mod.sync_to_dir(pipe.parent, b'data')
+assert stat.S_ISREG(os.lstat(pipe).st_mode) and pipe.read_bytes() == b'data'
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, '-B', '-c', script, tmp], check=True, timeout=20)
 
     def test_enable_script_strv_helpers(self):
         mod = load_script(PKG / 'aurora-gnome-topbar-enable', 'aurora_gnome_topbar_enable')

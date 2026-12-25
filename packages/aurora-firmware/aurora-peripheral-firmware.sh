@@ -21,7 +21,16 @@ has_any_firmware() {
 neo=false
 if grep -aq 'apple,j700' "$compatible"; then
   neo=true
+  # aop reads the light sensor's calibration while it probes, and does not
+  # probe again. In the initramfs, where the vendor firmware may still bring
+  # the file, hold aop back until it is in place. After root firmware
+  # extraction (AURORA_ADMIT_BLUETOOTH=1) nothing brings it any more, so load
+  # aop without it: only the light sensor stays off, while the speakers,
+  # headphone jack and microphone all need aop.
   if has_firmware apple/j700-aop-als-cal.bin; then
+    "$modprobe_command" aop
+  elif [ "${AURORA_ADMIT_BLUETOOTH:-0}" = 1 ]; then
+    echo 'Aurora: ALS calibration missing; the ambient light sensor stays off' >&2
     "$modprobe_command" aop
   else
     echo 'Aurora: ALS calibration missing; Neo AOP probe deferred' >&2

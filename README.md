@@ -22,10 +22,6 @@ sudo apt full-upgrade
 
 Kernel, Aura and U-Boot updates rebuild Stage 2 on the EFI system partition by themselves (`update-aura`); there is nothing to run by hand.
 
-### Known issues
-
-- **GNOME Settings > About shows "Disk Capacity: Unknown".** This is cosmetic: the disk itself is fine, only the size reported to the desktop is missing. Debian-only; the other distributions show the size. Images built from the current base snapshot carry a udisks2 that cannot size the Mac's internal SSD. The fix, udisks2 `2.11.2-1+aurora2`, is in [debian-aurora#259](https://github.com/aurora-silicon/debian-aurora/pull/259) and reaches installed systems through a normal update once it is published. Debian testing's own udisks2 2.12 sizes the drive the same way, so updating your packages and restarting may already clear it.
-
 ## Layout
 
 | Path | What |
@@ -110,7 +106,7 @@ A Release file is valid for seven days (`Valid-Until`), and `deploy-pages.yml` s
 | Workflow | Does |
 | --- | --- |
 | `checks.yml` | `scripts/test` and `bash -n` on the scripts, on every push and pull request |
-| `packages.yml` | On main: builds every recipe natively on arm64 in dependency order (`package-level.yml` builds one level), signs the repository in the `testing-signing` environment (`DEBIAN_SIGNING_KEY`, `DEBIAN_SIGNING_PASSPHRASE`), publishes it as an immutable release `testing-YYYYMMDD.N`, and deploys it to GitHub Pages via `deploy-pages.yml` |
+| `packages.yml` | On main: builds every recipe natively on arm64 in dependency order (`package-level.yml` builds one level), signs the repository in the `testing-signing` environment (`DEBIAN_SIGNING_KEY`, `DEBIAN_SIGNING_PASSPHRASE`), publishes it as an immutable release `testing-YYYYMMDD.N`, and deploys it to GitHub Pages via `deploy-pages.yml`. While the repository variable `AUTO_DEPLOY_TESTING` is `false`, a push to main only builds; a manual run publishes |
 | `deploy-pages.yml` | Daily, manual or called by `packages.yml`: chooses and checks each channel's snapshot release (`stage-channels.py`) against the key in `keys/fingerprint.txt`, waits for the `stable-promotion` environment when Stable changes, signs each Release file again in the `testing-signing` environment, and deploys the apt repository to `https://aurorasilicon.org/debian-aurora/<channel>` |
 | `images.yml` | Manual: builds one profile from a package release that `check-repository.py --image` accepts for the channel, attests `out/<profile>-filesystems.tar.zst` and uploads the `<profile>-candidate` artifact |
 | `publish-payload.yml` | Manual: aurora-distributions' `build-payload.yml` for a successful image run, signed with `INSTALLER_CATALOG_SIGNING_KEY` from the `catalog-signing` environment |

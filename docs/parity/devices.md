@@ -12,13 +12,13 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-fido | aurora-fido | aurora-fido | upstream | 0.2.0-2 | built |
 | aurora-touchid-rearm | aurora-touchid-rearm | aurora-touchid-rearm | upstream | 1-1 | built |
 | libfprint-aurora | libfprint | libfprint-2-2, libfprint-2-dev, gir1.2-fprint-2.0, libfprint-2-doc, libfprint-2-tests | upstream (Debian's packaging) | 1:1.94.100-1+aurora1 | built |
-| fprintd-aurora | fprintd | fprintd, libpam-fprintd, fprintd-doc | rebuild | 1.94.5-4+aurora2 | patched source tested, arm64 pending |
+| fprintd-aurora | fprintd | fprintd, libpam-fprintd, fprintd-doc | rebuild | 1.94.5-4+b2+aurora1 | patched source tested, arm64 pending |
 | aurora-xart | aurora-xart | aurora-xart (all) | upstream | 0.2.0-1 | built |
 | aurora-bless (+nvram, btsync, panel-nits) | aurora-bless | aurora-bless, aurora-nvram, aurora-btsync, aurora-panel-nits | upstream, network | 0.4.4.aurora5-1 | built |
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
 | aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | both arm64 packages built and checked |
-| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora1 | built (cross) |
+| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora2 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-11 | source and staged install checked |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
@@ -199,7 +199,7 @@ The architecture-independent package built with `dpkg-buildpackage -A` on Debian
 - **Version.** Keeps epoch 1 and sorts above Debian's 1:1.94.10-1. It also sorts above a future Debian 1:1.94.100-1.
 - **Tests.** An emulated native build passed alarm's two checks and meson test (131 OK, 0 failed; the lid-switch uinput subtests skip in the build root).
 
-### fprintd (rebuild, 1.94.5-4+aurora2)
+### fprintd (rebuild, 1.94.5-4+b2+aurora1)
 
 Patches 0007 and 0008 carry [the ALARM daemon change and test](https://github.com/aurora-silicon/alarm-aurora/tree/8564282957d12a2b14a437c6e2db2356d5964d0e/packages/fprintd-aurora).
 The daemon reports full storage without deleting prints from another OS.
@@ -261,13 +261,14 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
 - Backends use Debian's multiarch directory `/usr/lib/aarch64-linux-gnu/aurora-camera-denoise`. Arch uses `/usr/lib/aurora-camera-denoise`. Debian also installs README.md and docs/.
 - [Upstream documents the ANE model source](https://github.com/aurora-silicon/camera-denoise/blob/3e8792dd1c8042f0e2c314a45330b892f3b6f052/docs/ane-backend.md). The project trained the weights on its own clips and uses `tools/ane/build-model.py` and vane to compile the programs.
 
-### libinput (rebuild, 1.33.1-1+aurora1)
+### libinput (rebuild, 1.33.1-1+aurora2)
 
 Take libinput 1.33.1-1 from the December 20, 2026 Debian unstable
-source snapshot. The image and build root stay on testing. The seven
+source snapshot. The image and build root stay on testing. The eight
 patches from alarm-aurora apply unchanged and cover typing, palm
-rejection, resting contacts and gesture recognition when a finger
-is replaced.
+rejection, resting contacts, gesture recognition when a finger is
+replaced, and the J813 (13" M5 MacBook Air) `AttrTouchSizeRange=20:10`
+quirk.
 
 ### aurora-neo-platform-config (upstream, 0.1.0-4, all)
 

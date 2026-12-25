@@ -14,9 +14,9 @@ built from — and whose expected binaries are already served in the GPG-signed
 Testing index — can be skipped during planning and staged directly from the
 served channel after full signature, SHA-256 and Debian control verification.
 
-When a recipe is rebuilt anyway (for example on rebuild-all, a global build
-input change, or a downstream dependency rebuild whose own version did not
-change), each rebuilt .deb whose recipe is unchanged is replaced with the
+When a recipe is rebuilt anyway (for example on rebuild-all, a new archive
+snapshot, a build tooling edit that exercises TOOLING_SMOKE, or a downstream
+dependency rebuild whose own version did not change), each rebuilt .deb whose recipe is unchanged is replaced with the
 served file so the deployment check still passes. Every other .deb is left as
 built, so a recipe changed without a new version is still refused by the
 deployment check.
@@ -43,16 +43,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 # A snapshot is published minutes after it is signed.
 PUBLISH_WINDOW = datetime.timedelta(hours=6)
-LEVELS = ('level0', 'level1', 'level2', 'level3')
-# Changes to shared build tooling invalidate skipping so every recipe is
-# exercised under the updated build environment.
-GLOBAL_BUILD_PATHS = (
-    'scripts/build-package',
-    'scripts/recipe.py',
-    'images/base.json',
-    '.github/ci/kernel.sbuildrc',
-    '.github/workflows/package-level.yml',
-)
+LEVELS = ('level0', 'level1', 'level2', 'level3', 'level4')
+# The archive snapshot every recipe builds against: a move rebuilds them all.
+GLOBAL_BUILD_PATHS = ('images/base.json',)
+# Shared tooling. An unchanged recipe keeps its served .debs whatever built it
+# last (see reuse()), so a full rebuild would be discarded: an edit builds only
+# these recipes, one per kind (Architecture: all, native arm64, amd64 cross).
+TOOLING_PATHS = ('scripts/build-package', 'scripts/recipe.py', '.github/workflows/package-level.yml')
+TOOLING_SMOKE = ('aurora-logos', 'aurora-kbd-light', 'mesa-aurora-fex-guest')
+# Build configuration only some recipes read.
+RECIPE_BUILD_PATHS = {'linux-aurora': ('.github/ci/kernel.sbuildrc',)}
 
 
 def load(name, filename):
@@ -108,8 +108,17 @@ def served_packages(release, fetch):
     return {key: (digest, filename) for key, (digest, filename, _) in served_package_records(release, fetch).items()}
 
 
-def snapshot_commit(releases, channel, signed_at):
-    """The commit of the first channel release published after signed_at, or None."""
+def tag_commit(tag):
+    """The commit a release tag points to in this checkout, or None."""
+    shown = git('rev-parse', '--verify', '--quiet', f'refs/tags/{tag}^{{commit}}')
+    return shown.stdout.strip() if shown.returncode == 0 else None
+
+
+def snapshot_commit(releases, channel, signed_at, tag_commit=tag_commit):
+    """The commit of the first channel release published after signed_at, or None.
+
+    A release created with a branch as its target names that branch, not a
+    commit; its tag still names the commit."""
     pattern = re.compile(rf'{re.escape(channel)}-[0-9]{{8}}\.[1-9][0-9]*')
     after = []
     for release in releases:
@@ -120,10 +129,12 @@ def snapshot_commit(releases, channel, signed_at):
             continue
         when = datetime.datetime.fromisoformat(published.replace('Z', '+00:00'))
         if signed_at <= when <= signed_at + PUBLISH_WINDOW:
-            after.append((when, release.get('target_commitish') or ''))
+            after.append((when, release['tag_name'], release.get('target_commitish') or ''))
     if not after:
         return None
-    commit = min(after)[1]
+    _, tag, commit = min(after)
+    if not re.fullmatch('[0-9a-f]{40}', commit):
+        commit = tag_commit(tag) or ''
     return commit if re.fullmatch('[0-9a-f]{40}', commit) else None
 
 
@@ -207,13 +218,14 @@ def served_entries_for_recipe(recipe, source, served_by_source):
 
 
 def plan_reusable(levels, depends, served_records, commit, known=None, unchanged=recipe_unchanged,
-                  global_unchanged=build_inputs_unchanged):
+                  global_unchanged=build_inputs_unchanged, paths_unchanged=build_inputs_unchanged):
     """Partition planned levels into (build_levels, reused_recipes).
 
-    A recipe is reusable only when global build inputs are unchanged, its own
+    A recipe is reusable only when the archive snapshot is unchanged, its own
     recipe and pin are unchanged, all of its transitive build dependencies are
     also reusable, and its binaries are present in the GPG-signed served index
-    at the exact planned version and architectures."""
+    at the exact planned version and architectures. A tooling edit also builds
+    TOOLING_SMOKE; that does not rebuild the recipes depending on them."""
     if not global_unchanged(commit):
         return [list(members) for members in levels], []
     known = recipes() if known is None else known
@@ -230,6 +242,7 @@ def plan_reusable(levels, depends, served_records, commit, known=None, unchanged
             source, pin = meta
             direct_ok[name] = (
                 bool(unchanged(commit, name, pin))
+                and (name not in RECIPE_BUILD_PATHS or paths_unchanged(commit, RECIPE_BUILD_PATHS[name]))
                 and served_entries_for_recipe(item, source, served_by_source) is not None
             )
 
@@ -246,6 +259,8 @@ def plan_reusable(levels, depends, served_records, commit, known=None, unchanged
         name for name, ok in direct_ok.items()
         if ok and all(direct_ok.get(dep, False) for dep in reachable(name))
     }
+    if not paths_unchanged(commit, TOOLING_PATHS):
+        reusable -= set(TOOLING_SMOKE)
     build_levels = []
     reused_recipes = []
     for level_idx, members in enumerate(levels):
@@ -281,7 +296,7 @@ def parse_reused(plan, before_level=None):
 
 
 def verify_plan_coverage(plan, channel, root=ROOT):
-    """Fail closed unless level0..level3 and reused form a disjoint, exact
+    """Fail closed unless level0..level4 and reused form a disjoint, exact
     partition of every recipe in packages/*/recipe.json."""
     if channel not in signer.CHANNELS:
         raise SystemExit(f'unknown channel {channel}')
@@ -330,7 +345,7 @@ def stage_reused(packages, reused_recipes, served_records, commit, fetch_deb, kn
     if not reused_recipes:
         return []
     if not global_unchanged(commit):
-        raise SystemExit('global build inputs changed since the served snapshot; cannot reuse recipes')
+        raise SystemExit('the archive snapshot changed since the served snapshot; cannot reuse recipes')
     if metadata is None and known is None:
         metadata = recipe_metadata()
     if known is None:

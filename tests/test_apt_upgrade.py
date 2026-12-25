@@ -1,9 +1,9 @@
-"""Verify plain `apt-get upgrade` advances linux-image-aurora from the previous Testing snapshot.
+"""Verify that an update installs the new kernel beside the one before.
 
-Plain `apt-get upgrade` (without `--with-new-pkgs` or `dist-upgrade`) refuses
-to install newly named binary packages. If a kernel revision bump renames
-`linux-image-<ver>-<abi>-aurora`, `apt-get upgrade` upgrades Aura and U-Boot
-while holding back `linux-image-aurora`, stranding users on the old kernel.
+Every kernel is published under a name of its own (ABINUM). `apt upgrade`, which
+is `apt-get upgrade --with-new-pkgs`, installs it and leaves the old one alone,
+so the start menu keeps a kernel that worked. Plain `apt-get upgrade` never
+installs a new name: it leaves the kernel as it is.
 """
 
 from __future__ import annotations
@@ -15,11 +15,12 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Baseline package set from the live Testing .88 snapshot (linux-aurora 7.3.0-10).
-BASELINE_KERNEL_VERSION = '7.3.0-10'
+# An installed system with a kernel from before the names changed.
+BASELINE_KERNEL_VERSION = '7.3.0-39'
 BASELINE_KERNEL_RELEASE = '7.3.0-10-aurora'
 BASELINE_AURA_VERSION = '1.0.0~b20-3'
 BASELINE_UBOOT_VERSION = '2026.07.aurora13-3'
@@ -159,7 +160,7 @@ def build_installed_status(include_headers: bool) -> str:
     return '\n'.join(entries)
 
 
-def run_apt_get_upgrade_sim(status_text: str, packages_text: str) -> tuple[dict[str, str], list[str], list[str], str]:
+def run_apt_get_upgrade_sim(status_text: str, packages_text: str, *options: str) -> tuple[dict[str, str], list[str], list[str], str]:
     with tempfile.TemporaryDirectory(prefix='aurora-apt-sim-') as tmp:
         root = Path(tmp)
         repo = root / 'repo'
@@ -184,7 +185,7 @@ def run_apt_get_upgrade_sim(status_text: str, packages_text: str) -> tuple[dict[
         ]
         subprocess.run(['apt-get', *common, 'update'], check=True, capture_output=True, text=True)
         res = subprocess.run(
-            ['apt-get', *common, '-s', 'upgrade'],
+            ['apt-get', *common, '-s', 'upgrade', *(options or ('--with-new-pkgs',))],
             check=True,
             capture_output=True,
             text=True,
@@ -208,34 +209,41 @@ class KernelAptUpgradeTests(unittest.TestCase):
         self.aura_version = json.loads((ROOT / 'packages/aura/recipe.json').read_text())['version']
         self.uboot_version = json.loads((ROOT / 'packages/uboot-aurora/recipe.json').read_text())['version']
         self.kernel_control = (ROOT / 'packages/linux-aurora/debian/control').read_text()
+        self.release = re.search(r'(?m)^Package: linux-image-(\d\S+)$', self.kernel_control)[1]
 
-    def test_plain_apt_get_upgrade_advances_kernel_with_headers(self):
+    def test_apt_upgrade_adds_kernel_with_headers(self):
         status = build_installed_status(include_headers=True)
         packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
         upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
-        self.assertEqual(kept_back, [], f'packages held back by plain apt-get upgrade:\n{out}')
-        self.assertEqual(removed, [], f'packages removed by plain apt-get upgrade:\n{out}')
+        self.assertEqual(kept_back, [], f'packages held back by apt upgrade:\n{out}')
+        self.assertEqual(removed, [], f'packages removed by apt upgrade:\n{out}')
         self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
-        self.assertEqual(upgraded.get(f'linux-image-{BASELINE_KERNEL_RELEASE}'), self.kernel_version, out)
+        self.assertEqual(upgraded.get(f'linux-image-{self.release}'), self.kernel_version, out)
+        self.assertNotIn(f'linux-image-{BASELINE_KERNEL_RELEASE}', upgraded, out)
         self.assertEqual(upgraded.get('linux-headers-aurora'), self.kernel_version, out)
-        self.assertEqual(upgraded.get(f'linux-headers-{BASELINE_KERNEL_RELEASE}'), self.kernel_version, out)
+        self.assertEqual(upgraded.get(f'linux-headers-{self.release}'), self.kernel_version, out)
+        self.assertNotIn(f'linux-headers-{BASELINE_KERNEL_RELEASE}', upgraded, out)
         self.assertEqual(upgraded.get('aura'), self.aura_version, out)
         self.assertEqual(upgraded.get('uboot-aurora'), self.uboot_version, out)
 
-    def test_plain_apt_get_upgrade_advances_kernel_image_only(self):
+    def test_apt_upgrade_adds_kernel_image_only(self):
         status = build_installed_status(include_headers=False)
         packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
         upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
-        self.assertEqual(kept_back, [], f'packages held back by plain apt-get upgrade:\n{out}')
-        self.assertEqual(removed, [], f'packages removed by plain apt-get upgrade:\n{out}')
+        self.assertEqual(kept_back, [], f'packages held back by apt upgrade:\n{out}')
+        self.assertEqual(removed, [], f'packages removed by apt upgrade:\n{out}')
         self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
-        self.assertEqual(upgraded.get(f'linux-image-{BASELINE_KERNEL_RELEASE}'), self.kernel_version, out)
+        self.assertEqual(upgraded.get(f'linux-image-{self.release}'), self.kernel_version, out)
+        self.assertNotIn(f'linux-image-{BASELINE_KERNEL_RELEASE}', upgraded, out)
         self.assertNotIn('linux-headers-aurora', upgraded, out)
 
-    def test_upgrade_holds_uboot_until_the_kernel_can_adopt_live_mtp(self):
-        status = build_installed_status(include_headers=False)
-        packages = build_candidate_packages('7.3.0-15', self.kernel_control, self.aura_version, self.uboot_version)
+    def test_upgrade_holds_uboot_while_a_kernel_that_cannot_adopt_live_mtp_stays(self):
+        # uboot-aurora breaks kernels before 7.3.0-17, and they are kept now.
+        with mock.patch(f'{__name__}.BASELINE_KERNEL_VERSION', '7.3.0-10'):
+            status = build_installed_status(include_headers=False)
+        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
         upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
+        self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
         self.assertIn('uboot-aurora', kept_back, out)
         self.assertNotIn('uboot-aurora', upgraded, out)
         self.assertEqual(removed, [], out)
@@ -260,13 +268,20 @@ class KernelAptUpgradeTests(unittest.TestCase):
         self.assertIn(f'Package: linux-image-{release}', self.kernel_control)
         self.assertIn(f'Package: linux-headers-{release}', self.kernel_control)
 
-    def test_negative_control_detects_renamed_kernel_abi_held_back(self):
-        broken_control = self.kernel_control.replace(BASELINE_KERNEL_RELEASE, '7.3.0-99-aurora')
+    def test_plain_apt_get_upgrade_leaves_the_kernel_as_it_is(self):
         status = build_installed_status(include_headers=True)
-        packages = build_candidate_packages(self.kernel_version, broken_control, self.aura_version, self.uboot_version)
-        upgraded, kept_back, _removed, out = run_apt_get_upgrade_sim(status, packages)
+        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
+        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages, '--without-new-pkgs')
         self.assertIn('linux-image-aurora', kept_back, out)
         self.assertNotIn('linux-image-aurora', upgraded, out)
+        self.assertEqual(removed, [], out)
+
+    def test_a_kernel_under_the_old_name_would_replace_it(self):
+        control = self.kernel_control.replace(self.release, BASELINE_KERNEL_RELEASE)
+        status = build_installed_status(include_headers=True)
+        packages = build_candidate_packages(self.kernel_version, control, self.aura_version, self.uboot_version)
+        upgraded, _kept_back, _removed, out = run_apt_get_upgrade_sim(status, packages)
+        self.assertEqual(upgraded.get(f'linux-image-{BASELINE_KERNEL_RELEASE}'), self.kernel_version, out)
 
 
 if __name__ == '__main__':

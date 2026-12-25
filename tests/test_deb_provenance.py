@@ -108,7 +108,7 @@ class NamespaceGateTests(unittest.TestCase):
         self.assertLess(download, verify)
         self.assertLess(verify, build)
         caller = yaml.load((ROOT / '.github/workflows/packages.yml').read_text(), Loader=yaml.BaseLoader)
-        for level in ('level1', 'level2', 'level3'):
+        for level in ('level1', 'level2', 'level3', 'level4'):
             self.assertEqual(caller['jobs'][level]['with']['package-plan'], '${{ toJSON(needs.plan.outputs) }}')
 
     def test_deploy_pages_workflow_call_forwards_signing_secrets(self):
@@ -130,12 +130,12 @@ class NamespaceGateTests(unittest.TestCase):
         level_wf = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
         self.assertIn('rebuild-all', packages['on']['workflow_dispatch']['inputs'])
         self.assertIn('reused', packages['jobs']['plan']['outputs'])
-        for level in ('level0', 'level1', 'level2', 'level3'):
+        for level in ('level0', 'level1', 'level2', 'level3', 'level4'):
             self.assertIn(f"needs.plan.outputs.{level} != '[]'", packages['jobs'][level]['if'])
-        for level in ('level1', 'level2', 'level3'):
+        for level in ('level1', 'level2', 'level3', 'level4'):
             self.assertIn("needs.level0.result == 'skipped'", packages['jobs'][level]['if'])
         sign_if = packages['jobs']['sign']['if']
-        for level in ('level0', 'level1', 'level2', 'level3'):
+        for level in ('level0', 'level1', 'level2', 'level3', 'level4'):
             self.assertIn(f"needs.{level}.result == 'success' || needs.{level}.result == 'skipped'", sign_if)
         sign_steps = packages['jobs']['sign']['steps']
         verify_plan = next(i for i, s in enumerate(sign_steps) if '--verify-plan' in s.get('run', ''))
@@ -156,7 +156,7 @@ class NamespaceGateTests(unittest.TestCase):
 class ArtifactSelectionTests(unittest.TestCase):
     def setUp(self):
         self.plan = {'allow-namespace': 'true', 'level0': json.dumps([planned('aura'), planned('mesa')]),
-                     'level1': json.dumps([planned('linux-aurora')]), 'level2': '[]', 'level3': '[]'}
+                     'level1': json.dumps([planned('linux-aurora')]), 'level2': '[]', 'level3': '[]', 'level4': '[]'}
         self.jobs = [job('aura', 2, 12), job('aura', 1, 11), job('mesa', 1, 13),
                      job('mesa', 2, 15, runner_id=501, runner_name='hosted-1',
                          started_at='2026-12-01T11:00:00Z', completed_at='2026-12-01T11:05:00Z'),
@@ -257,6 +257,28 @@ class ArtifactSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'eligible runner'):
             self.resolve(before=4)
 
+    def test_the_32_core_size_is_accepted_only_for_the_kernel_and_mesa(self):
+        large = dict(self.jobs[-1], runner_group_name='Default', runner_group_id=1, runner_name='nsc-runner-example',
+                     labels=[provenance.NAMESPACE_LARGE_LABEL])
+        for package in ('linux-aurora', 'mesa'):
+            job = dict(large, name=f'level0 / build ({package})')
+            self.assertEqual(provenance.effective_job([job], RUN, 'level0', package, 'ubuntu-24.04-arm', True)[1],
+                             'self-hosted')
+            for change, allowed in (({'runner_name': 'other'}, True), ({'runner_group_id': 2}, True), ({}, False)):
+                with self.assertRaisesRegex(ValueError, 'eligible runner'):
+                    provenance.effective_job([job | change], RUN, 'level0', package, 'ubuntu-24.04-arm', allowed)
+            with self.assertRaisesRegex(ValueError, 'eligible runner'):
+                provenance.effective_job([job], RUN, 'level0', package, 'ubuntu-24.04', True)
+        with self.assertRaisesRegex(ValueError, 'eligible runner'):
+            provenance.effective_job([dict(large, name='level0 / build (kwin)')], RUN, 'level0', 'kwin',
+                                     'ubuntu-24.04-arm', True)
+
+    def test_the_workflow_sends_only_accepted_packages_to_the_32_core_size(self):
+        workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
+        packages = ', '.join(f'"{name}"' for name in sorted(provenance.NAMESPACE_LARGE_PACKAGES)).replace(', ', ',')
+        self.assertIn(f"contains(fromJSON('[{packages}]'), matrix.package.name) && "
+                      f"'{provenance.NAMESPACE_LARGE_LABEL}'", workflow['jobs']['build']['runs-on'])
+
     def test_ubicloud_runner_is_accepted_only_when_allowed_and_exact(self):
         job = self.jobs[-1] | {'runner_group_name': 'Default', 'runner_group_id': 1,
                                'runner_name': 'gr' + 'a1b2c3d4e5f6g7h8i9j0k1l2', 'labels': ['ubicloud-standard-30-arm']}
@@ -303,6 +325,7 @@ class ArtifactSelectionTests(unittest.TestCase):
             'level1': json.dumps([planned('linux-aurora')]),
             'level2': '[]',
             'level3': '[]',
+            'level4': '[]',
             'reused': json.dumps([
                 {'level': 0, 'name': 'aura', 'source': 'aura', 'version': '2:1-1', 'binaries': {'aura': 'arm64'}},
                 {'level': 1, 'name': 'mesa', 'source': 'mesa', 'version': '2:1-1', 'binaries': {'mesa': 'arm64'}},

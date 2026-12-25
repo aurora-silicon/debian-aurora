@@ -12,7 +12,7 @@ default paths, so this file only changes what differs from Fedora:
 - GRUB boots with the device tree U-Boot hands it, so there is no /boot/dtb
   link or /boot/dtb-<release> copy to keep (as on Arch);
 - apt removes packages, so the refusal names `apt remove`;
-- GRUB boots the newest Aurora kernel (*-aurora) first even when a kernel
+- GRUB boots the newest Aurora kernel (*-aurora<N> or *-aurora) first even when a kernel
   of another flavour, such as an Asahi kernel kept for recovery after an
   upgrade from Asahi Debian or Ubuntu, has a higher version
   (/etc/default/grub.d/49-aurora-kernel-first.cfg sets GRUB_TOP_LEVEL), so
@@ -36,9 +36,21 @@ Refused = bootchain.Refused
 # The shared refusal names Fedora's command and its /boot/dtb link.
 _DNF = re.compile(r"`sudo dnf remove ((?:'[^']*'(?: |(?=`)))+)`")
 _GRUB_DROPIN_NAME = '49-aurora-kernel-first.cfg'
-_SHIPPED_AURORA_DROPIN_LINES = (
-    'if [ -z "${GRUB_TOP_LEVEL-}" ]; then',
-    'for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do',
+_AURORA_LOOP = (
+    "for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$' | sort -V); do")
+# The drop-in before update-aura 20261023-17. It is a conffile, so a system may
+# keep it, and it promotes only kernels named *-aurora.
+_AURORA_LOOP_OLD = 'for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do'
+# Added in 20261023-18. An older drop-in promotes a kernel without its initrd too.
+_AURORA_INITRD = '[ -e "/boot/initrd.img-${aurora_kernel#/boot/vmlinuz-}" ] || continue'
+# Each shipped drop-in: (loop, check in it) -> (kernel names it promotes, needs the initrd).
+_AURORA_DROPINS = {
+    (_AURORA_LOOP, _AURORA_INITRD): (re.compile(r'-aurora[0-9]*$'), True),
+    (_AURORA_LOOP,): (re.compile(r'-aurora[0-9]*$'), False),
+    (_AURORA_LOOP_OLD,): (re.compile(r'-aurora$'), False),
+}
+_AURORA_DROPIN_START = ('if [ -z "${GRUB_TOP_LEVEL-}" ]; then',)
+_AURORA_DROPIN_END = (
     'GRUB_TOP_LEVEL=$aurora_kernel',
     'done',
     'unset aurora_kernel',
@@ -52,16 +64,19 @@ _DYNAMIC_TOP_LEVEL = re.compile(r'(?:^|[\s;|&])GRUB_TOP_LEVEL=')
 _CONTROL_FLOW = re.compile(r'^(?:if|elif|else|for|while|until|case)\b')
 
 
-def _is_shipped_aurora_dropin(path):
-    """Return True when path's active lines match the shipped 49-aurora-kernel-first.cfg."""
+def _shipped_aurora_dropin(path):
+    """What a shipped 49-aurora-kernel-first.cfg promotes, as in _AURORA_DROPINS, or None for any other file."""
     if not path.is_file():
-        return False
+        return None
     active = tuple(
         stripped
         for raw in path.read_text(errors='replace').splitlines()
         if (stripped := raw.strip()) and not stripped.startswith('#')
     )
-    return active == _SHIPPED_AURORA_DROPIN_LINES
+    for lines, promoted in _AURORA_DROPINS.items():
+        if active == _AURORA_DROPIN_START + lines + _AURORA_DROPIN_END:
+            return promoted
+    return None
 
 
 def _apply_grub_config_file(path, state):
@@ -134,7 +149,7 @@ class DebianUpdate(bootchain.Update):
         """Evaluate /etc/default/grub and /etc/default/grub.d/*.cfg in grub-mkconfig order.
 
         Returns (grub_default, top_level) where top_level is:
-        - None when 49-aurora-kernel-first.cfg promotes the newest *-aurora kernel;
+        - a tuple from _AURORA_DROPINS when 49-aurora-kernel-first.cfg applies;
         - '' when no top-level promotion applies (plain reverse-version order);
         - a literal kernel path string when GRUB_TOP_LEVEL was explicitly set.
         """
@@ -142,12 +157,12 @@ class DebianUpdate(bootchain.Update):
         _apply_grub_config_file(self.path('/etc/default/grub'), state)
         dropin_dir = self.path('/etc/default/grub.d')
         dropins = sorted(dropin_dir.glob('*.cfg')) if dropin_dir.is_dir() else []
-        aurora_promoted = False
+        aurora_promoted = None
         for path in dropins:
             if path.name == _GRUB_DROPIN_NAME:
-                if _is_shipped_aurora_dropin(path):
+                if promoted := _shipped_aurora_dropin(path):
                     if not state.get('GRUB_TOP_LEVEL'):
-                        aurora_promoted = True
+                        aurora_promoted = promoted
                 else:
                     _apply_grub_config_file(path, state)
             else:
@@ -157,9 +172,9 @@ class DebianUpdate(bootchain.Update):
                     state['GRUB_DEFAULT'] = after_state['GRUB_DEFAULT']
                 if 'GRUB_TOP_LEVEL' in after_state:
                     state['GRUB_TOP_LEVEL'] = after_state['GRUB_TOP_LEVEL']
-                    aurora_promoted = False
+                    aurora_promoted = None
 
-        top_level = None if aurora_promoted else state.get('GRUB_TOP_LEVEL', '')
+        top_level = aurora_promoted or state.get('GRUB_TOP_LEVEL', '')
         return state.get('GRUB_DEFAULT'), top_level
 
     def grub_default(self):
@@ -190,11 +205,17 @@ class DebianUpdate(bootchain.Update):
         order = sorted(versions, key=functools.cmp_to_key(bootchain.grub_vercmp), reverse=True)
         menu = [(version, version, '') for version in order]
         _, top_level = self._grub_config()
-        if top_level is None:
-            aurora = [entry for entry in menu if entry[1].endswith('-aurora')]
-            if aurora and menu[0] is not aurora[0]:
-                menu.remove(aurora[0])
-                menu.insert(0, aurora[0])
+        if isinstance(top_level, tuple):
+            names, needs_initrd = top_level
+            aurora = {entry[1]: entry for entry in menu if names.search(entry[1])
+                      and (not needs_initrd or self.path(f'/boot/initrd.img-{entry[1]}').exists())}
+            if aurora:
+                # The drop-in's own order: grub_vercmp puts 7.3.0-10-aurora after 7.3.0-aurora1.
+                newest = aurora[subprocess.run(['sort', '-V'], input='\n'.join(aurora), check=True, text=True,
+                                               stdout=subprocess.PIPE, env={**os.environ, 'LC_ALL': 'C'}
+                                               ).stdout.splitlines()[-1]]
+                menu.remove(newest)
+                menu.insert(0, newest)
         elif top_level:
             norm = os.path.normpath(top_level)
             matched = [
@@ -260,8 +281,9 @@ class DebianUpdate(bootchain.Update):
                     raise Refused('Stage 2 read-back failed')
                 if previous is not None:
                     bootchain.replace_file(target.with_name(target.name + '.old'), previous)
-                os.replace(staged, target)
-                bootchain.sync_dir(target.parent)
+                with bootchain.keep_open(target):
+                    os.replace(staged, target)
+                    bootchain.sync_renamed(target)
             finally:
                 staged.unlink(missing_ok=True)
         elif (unloaded := self.stage1_hold(target)):

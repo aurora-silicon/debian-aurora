@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths: [packages/**, scripts/build-package, scripts/recipe.py, scripts/sign-repository.py, scripts/deb_provenance.py,
-            scripts/reuse-served-debs.py, images/base.json, sources.json, keys/**,
+            scripts/reuse-served-debs.py, scripts/reuse-built-debs.py, images/base.json, sources.json, keys/**,
             .github/workflows/packages.yml, .github/workflows/package-level.yml, .github/ci/kernel.sbuildrc]
   workflow_dispatch:
     inputs:
@@ -54,7 +54,9 @@ jobs:
       level1: ${{ steps.plan.outputs.level1 }}
       level2: ${{ steps.plan.outputs.level2 }}
       level3: ${{ steps.plan.outputs.level3 }}
+      level4: ${{ steps.plan.outputs.level4 }}
       reused: ${{ steps.plan.outputs.reused }}
+      depends: ${{ steps.plan.outputs.depends }}
       edge-tag: ${{ steps.edge.outputs.tag }}
       edge-pair: ${{ steps.edge.outputs.pair }}
       linux-source-sha256: ${{ steps.linux-publication.outputs.source-sha256 }}
@@ -141,20 +143,10 @@ jobs:
           set -euo pipefail
           cat > "$RUNNER_TEMP/levels.py" <<'PY'
           from concurrent.futures import ThreadPoolExecutor
-          import json, os, re, subprocess, sys
+          import json, os, re, sys
           from pathlib import Path
 
-          from recipe import dsc_binary_architectures
-
-          def fields(path):
-              values, key = {}, None
-              for line in path.read_text().splitlines():
-                  if line[:1] in (' ', '\t') and key:
-                      values[key] += '\n' + line.strip()
-                  elif ':' in line:
-                      key, _, value = line.partition(':')
-                      values[key] = value.strip()
-              return values
+          from recipe import dsc_binary_architectures, metadata
 
           def names(relation):
               found = set()
@@ -164,19 +156,16 @@ jobs:
                       found.add(alternative.split(':')[0])
               return found
 
-          def prepare_one(name):
-              # recipe.py prints the .dsc last; patch output may come before it.
-              output = subprocess.run([sys.executable, 'scripts/recipe.py', 'prepare', name, f'out/work/{name}'],
-                                      stdout=subprocess.PIPE, text=True, check=True).stdout
-              return name, Path(output.splitlines()[-1])
+          def inspect_one(name):
+              return name, metadata(name, Path(f'out/work/{name}'))
 
           recipes = sorted(path.parent.name for path in Path('packages').glob('*/recipe.json'))
           workers = max(1, min(8, os.cpu_count() or 4, len(recipes)))
           with ThreadPoolExecutor(max_workers=workers) as pool:
-              prepared = dict(pool.map(prepare_one, recipes))
+              inspected = dict(pool.map(inspect_one, recipes))
           built, needs, identities = {}, {}, {}
           for name in recipes:
-              source = fields(prepared[name])
+              source = inspected[name]
               for binary in source['Binary'].split(','):
                   binary = binary.strip()
                   if binary in built:
@@ -251,15 +240,16 @@ jobs:
               fi
             '
           # One job below per level; a deeper graph needs another one.
-          jq -e '.levels | length <= 4' "$RUNNER_TEMP/plan.json" >/dev/null ||
-            { echo 'The recipes need more than four build levels; add a level job' >&2; exit 1; }
+          jq -e '.levels | length <= 5' "$RUNNER_TEMP/plan.json" >/dev/null ||
+            { echo 'The recipes need more than five build levels; add a level job' >&2; exit 1; }
           if [[ -f $RUNNER_TEMP/reuse-summary.txt ]]; then
             cat "$RUNNER_TEMP/reuse-summary.txt" >> "$GITHUB_STEP_SUMMARY"
           fi
-          for number in 0 1 2 3; do
+          for number in 0 1 2 3 4; do
             echo "level$number=$(jq -c ".levels[$number] // []" "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
           done
           echo "reused=$(jq -c '.reused // []' "$RUNNER_TEMP/split.json")" >> "$GITHUB_OUTPUT"
+          echo "depends=$(jq -c .depends "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
 
   level0:
     needs: plan
@@ -271,6 +261,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level0 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level1:
     needs: [plan, level0]
@@ -282,6 +273,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level1 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level2:
     needs: [plan, level0, level1]
@@ -293,6 +285,7 @@ jobs:
       packages: ${{ needs.plan.outputs.level2 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
   level3:
     needs: [plan, level0, level1, level2]
@@ -304,15 +297,70 @@ jobs:
       packages: ${{ needs.plan.outputs.level3 }}
       allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
       allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
+  level4:
+    needs: [plan, level0, level1, level2, level3]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && needs.plan.outputs.level4 != '[]' }}
+    uses: ./.github/workflows/package-level.yml
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
+    with:
+      level: 4
+      packages: ${{ needs.plan.outputs.level4 }}
+      allow-namespace: ${{ needs.plan.outputs.allow-namespace == 'true' }}
+      allow-ubicloud: ${{ needs.plan.outputs.allow-ubicloud == 'true' }}
+      reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
+      package-plan: ${{ toJSON(needs.plan.outputs) }}
+
+  # Trusted kernel builds run on Ubicloud, whose cache GitHub's runners cannot
+  # read. Save their ccache in GitHub's too, for the GitHub-hosted builds of a
+  # branch. This job runs no package code, and no other job waits for it.
+  kernel-ccache:
+    needs: [plan, level0, level1, level2, level3, level4]
+    if: >-
+      ${{ !cancelled() && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' &&
+          contains(format('{0}{1}{2}{3}{4}', needs.plan.outputs.level0, needs.plan.outputs.level1,
+                          needs.plan.outputs.level2, needs.plan.outputs.level3, needs.plan.outputs.level4),
+                   '"name":"linux-aurora"') }}
+    # The architecture is part of the key.
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # A pattern may match nothing: the build uploads a copy only when needed.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: kernel-ccache
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - name: Unpack the kernel ccache
+        id: unpack
+        run: |
+          if [[ -f $RUNNER_TEMP/kernel-ccache.tar ]]; then
+            tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/kernel-ccache.tar"
+            rm "$RUNNER_TEMP/kernel-ccache.tar"
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: steps.unpack.outputs.found == 'true'
+        with:
+          path: ${{ runner.temp }}/aurora-kernel-ccache
+          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('images/base.json') }}-${{ github.run_id }}
 
   # The signing key is only in the testing-signing environment, and it signs
   # in a container without network.
   sign:
-    needs: [plan, level0, level1, level2, level3]
+    needs: [plan, level0, level1, level2, level3, level4]
     # Levels with no changed recipes (or not needed by the graph) are skipped,
     # not failed; any failed or cancelled level still blocks signing.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' }}
+    # AUTO_DEPLOY_TESTING=false holds the Testing feed: a push to main builds but
+    # signs nothing. A later step would not hold it, because the daily
+    # deploy-pages.yml run serves the newest signed snapshot. A manual run signs.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.level0.result == 'success' || needs.level0.result == 'skipped') && (needs.level1.result == 'success' || needs.level1.result == 'skipped') && (needs.level2.result == 'success' || needs.level2.result == 'skipped') && (needs.level3.result == 'success' || needs.level3.result == 'skipped') && (needs.level4.result == 'success' || needs.level4.result == 'skipped') && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY_TESTING != 'false') }}
     runs-on: ubuntu-24.04
     environment: testing-signing
     permissions:
@@ -419,7 +467,7 @@ jobs:
   publish:
     needs: [plan, sign]
     # GitHub Actions skips downstream jobs with an implicit success() when any
-    # transitive ancestor (level2/level3) was skipped, even after sign succeeds.
+    # transitive ancestor (level2..level4) was skipped, even after sign succeeds.
     if: ${{ !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     outputs:

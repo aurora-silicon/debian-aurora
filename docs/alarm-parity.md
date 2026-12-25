@@ -36,11 +36,10 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | --- | --- | --- | --- |
 | alsa-ucm-conf-aurora | alsa-ucm-conf-aurora | upstream | |
 | aurora-audio | aurora-audio | upstream | built |
-| speakerguardd | speakerguardd | upstream | built, not installed (replaced by speakerguardd v2) |
 | speakerguardd-v2 | speakerguardd-v2 | upstream | built |
 | aurora-speaker-upgrade | aurora-speaker-upgrade | upstream | built |
-| speakersafetyd | speakersafetyd | rebuild (Debian 3.0.0) | built, not installed (replaced by speakerguardd v2) |
-| speakersafetyd-aurora-profiles | speakersafetyd-aurora-profiles | native | built, not installed (replaced by speakerguardd v2, docs/parity/audio.md) |
+| (asahi-alarm's speakersafetyd) | speakersafetyd | rebuild (Debian 3.0.0) | for the user opt-out only (`aurora-speaker-stack select speakersafetyd`) |
+| aurora-audio-legacy-speakers | aurora-audio-legacy-speakers | upstream | for the user opt-out only |
 | alsa-utils-aurora | alsa-utils | rebuild | built |
 | pipewire | pipewire | rebuild | built |
 | lsp-plugins-lv2 | lsp-plugins | rebuild | built |
@@ -94,7 +93,7 @@ Details and deviations: [parity/boot.md](parity/boot.md). Stage 2 composed from 
 | --- | --- | --- | --- |
 | networkmanager-aurora | network-manager | rebuild | built |
 | iwd-aurora | iwd | rebuild | built |
-| udisks2 | udisks2 | rebuild | built |
+| udisks2 | udisks2 | debian | debian (2.12.1-1 carries upstream f032f09cc760) |
 | docker | docker.io | rebuild | built |
 | firefox | firefox | rebuild (unstable's 162.0) | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | debian |

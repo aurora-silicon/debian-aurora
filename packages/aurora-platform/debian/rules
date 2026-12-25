@@ -8,9 +8,13 @@ override_dh_auto_build override_dh_auto_test:
 
 override_dh_auto_install:
 	$(call INSTALL,aurora-firstboot) install-common install-dracut
+	# From aurora-platform#163; drop this once the pinned commit contains it.
+	install -Dm644 debian/aurora-plasmalogin-notch.conf debian/aurora-firstboot/usr/lib/systemd/system/plasmalogin.service.d/aurora-notch.conf
 	$(call INSTALL,aurora-power-budget) install-power
 	$(call INSTALL,aurora-gamemode) install-gamemode
 	$(call INSTALL,aurora-secboot) install-secboot
+	$(call INSTALL,aurora-attestation-client) install-attestation-client
+	$(call INSTALL,aurora-attestation-verifier) install-attestation-stage1
 	# Debian's kernel packages run /etc/kernel hooks, not kernel-install
 	# plugins; these call the same aurora-secboot hook after dracut.
 	install -Dm755 debian/zz-aurora-secboot debian/aurora-secboot/etc/kernel/postinst.d/zz-aurora-secboot

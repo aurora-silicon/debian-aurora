@@ -1,20 +1,47 @@
 #!/usr/bin/make -f
 SHARE := debian/aurora-audio/usr/share
 
+LEGACY := debian/aurora-audio-legacy-speakers
+BUILD := debian/build
+
 %:
 	dh $@
 
+# speakerguardd v2 is the only speaker stack: aurora-audio is installed from a
+# tree without the Asahi speaker graphs. The graphs a user needs after choosing
+# speakersafetyd are cut from a full install of the same source.
+# debian/clean removes $(BUILD).
+override_dh_auto_build:
+	mkdir -p $(BUILD)/main $(BUILD)/legacy
+	tar -c --exclude=./debian --exclude=./.pc . | tar -x -C $(BUILD)/main
+	cp -a $(BUILD)/main/. $(BUILD)/legacy
+	patch -d $(BUILD)/main -Np1 < debian/0001-install-no-speaker-graphs.patch
+	patch -d $(BUILD)/legacy -Np1 < debian/0002-legacy-speakers-restore-plan-a-boards.patch
+	$(MAKE) -j1 -C $(BUILD)/legacy install DESTDIR=$(CURDIR)/$(BUILD)/legacy-full PREFIX=/usr
+	python3 -I debian/gen-legacy-speakers.py debian/aurora-speaker-stack $(BUILD)/legacy-full $(BUILD)/legacy-speakers
+
 override_dh_auto_install:
-	dh_auto_install -- PREFIX=/usr
+	$(MAKE) -j1 -C $(BUILD)/main install DESTDIR=$(CURDIR)/debian/aurora-audio PREFIX=/usr
+	mkdir -p $(LEGACY)
+	cp -a $(BUILD)/legacy-speakers/. $(LEGACY)/
+	install -Dm755 debian/aurora-speaker-stack debian/aurora-audio/usr/bin/aurora-speaker-stack
 	# MCA speaker PCMs and the J616's wake on period interrupts: a clock slew
 	# no longer re-prepares the speaker sink.
 	install -Dm644 debian/99-aurora-speaker-irq.conf $(SHARE)/wireplumber/wireplumber.conf.d/99-aurora-speaker-irq.conf
-	# speakerguardd v2 builds these boards' speaker graphs from the Mac's own
-	# tuning: no Asahi speaker graph is installed or named for them.
-	for board in j316 j413 j616 j700; do \
-	  test ! -e $(SHARE)/asahi-audio/$$board/graph.json || exit 1; \
-	  ! grep -q /usr/share/asahi-audio/$$board/graph.json $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf || exit 1; \
+	# No Asahi speaker graph, speaker FIR, raw speaker rule or volume lock, on any Mac.
+	test -z "$$(find $(SHARE)/asahi-audio \( -name 'graph*.json' -o -name '*.wav' \) -print)"
+	! grep -Ev '^[[:space:]]*#' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf | grep -E 'graph[^"/]*\.json|RawSpeakers|asahi-lock-volume'
+	test ! -e $(SHARE)/wireplumber/scripts/device/asahi-lock-volume.lua
+	# Every filter the rules still create (the microphones) is installed.
+	for f in $$(grep -Ev '^[[:space:]]*#' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf | grep -o '/usr/share/asahi-audio/[^"]*'); do \
+	  test -s debian/aurora-audio$$f || { echo "missing $$f" >&2; exit 1; }; \
 	done
+	# The opt-out package shares no file with aurora-audio and is inert until
+	# aurora-speaker-stack links its fragment in.
+	test -s $(LEGACY)/usr/share/aurora-audio/legacy-speakers/90-aurora-legacy-speakers.conf
+	test -z "$$(find $(LEGACY) -path '*/wireplumber.conf.d/*' -print)"
+	test -z "$$( (cd debian/aurora-audio && find . -type f; cd $(CURDIR)/$(LEGACY) && find . -type f) | sort | uniq -d)"
+	python3 -I debian/aurora-speaker-stack --help >/dev/null
 	grep -qF 'session.dont-restore-off-profile = true' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
 	grep -qF 'node.description = "External Headphones"' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
 	grep -qF 'Apple[JK][0-9][0-9][0-9][a-z]?Mic,0' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
@@ -25,7 +52,11 @@ override_dh_auto_install:
 	test -s $(SHARE)/wireplumber/scripts/device/asahi-headphone-law.lua
 	test -s $(SHARE)/wireplumber/scripts/lib/asahi-headphone-utils.lua
 	test -s $(SHARE)/wireplumber/scripts/default-nodes/aurora-network-sinks.lua
+	test -s $(SHARE)/wireplumber/scripts/default-nodes/aurora-raw-speakers.lua
 	test -s $(SHARE)/wireplumber/scripts/node/aurora-speaker-default.lua
 	grep -qF 'device.routes.default-sink-volume = 0.125' $(SHARE)/wireplumber/wireplumber.conf.d/99-asahi.conf
 	test -s $(SHARE)/asahi-audio/j704/mic.json
 	test -s $(SHARE)/asahi-audio/j714/headphones.json
+
+override_dh_installman:
+	dh_installman -paurora-audio debian/aurora-speaker-stack.8

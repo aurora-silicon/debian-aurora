@@ -1,0 +1,4 @@
+# The paths that accounts-daemon.service.d/50-aurora-adduser.conf opens for
+# adduser, with the owner and mode that adduser itself gives them.
+d /var/lib/adduser 0755 root root -
+f /run/adduser 0644 root root -
