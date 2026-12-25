@@ -4,7 +4,7 @@
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 7f2380347e3 to match fex-emu.\nUpdate aurora-steam-native Wine patches to b76ced0e1b36, adding win32u message-poll yield (#81), shared unaligned image sections (#82, shipping files/bin-arm64/wineserver), and short yield backoff (#79).\nSwitch vkd3d-proton to aurora-silicon/vkd3d-proton e5e9d0392d21 (includes the Borealis stack, #10 pure-UAV compression, and #13 placed-texture VA/bindless fixes; keeps GE's swapchain-drain patch).",
+  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 22fc93e530a to match fex-emu.\nUpdate aurora-steam-native Wine patches to eba36db5d8d1, adding win32u message-poll yield (#81), shared unaligned image sections (#82, shipping files/bin-arm64/wineserver), and short yield backoff (#79).\nSwitch vkd3d-proton to aurora-silicon/vkd3d-proton 1c37226c5e39 (includes the Borealis stack, #10 pure-UAV compression, #13 placed-texture VA/bindless fixes, narrow compute-burst barriers, and #15 RT extension gating; keeps GE's swapchain-drain patch).",
   "alarm": [
     "aurora-proton"
   ],

@@ -1,12 +1,12 @@
 {
   "source": "fex-emu",
-  "version": "2610+git202612241833.7f2380347e3-1",
+  "version": "2610+git202612250027.22fc93e530a-1",
   "kind": "upstream",
   "upstream": {
     "git": "fex-emu",
     "submodules": true
   },
-  "changes": "Update FEX to aurora-silicon/fex 7f2380347e3 (isolates FEX WinAPI last-error state from guest TEB->LastErrorValue, plus unaligned atomic fault, DiskCache, L1 cache, x87, FPCR and stale code address fixes).",
+  "changes": "Update FEX to aurora-silicon/fex 22fc93e530a (adds lock-free LookupCache invalidation #368, ARM64EC wait-free LSE WritePriorityMutex / DispatcherLoopTop L1 probe / direct entry-thunk dispatch #370, fork/copy-block/native-exit/split-atomic fixes #350-#354/#358, plus TEB LastError isolation, unaligned atomic, DiskCache, L1 cache, x87, FPCR and stale code address fixes).",
   "alarm": [
     "fex-emu",
     "fex-emu-steam"
