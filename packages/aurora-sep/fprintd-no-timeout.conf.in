@@ -1,7 +1,10 @@
-# Keep fprintd running instead of letting it exit after 30 s without a
-# client. Each new start probes the reader again, and the login and lock
-# screens ask it for the reader when they come up, so a resident fprintd
-# answers them at once. The packages fill in fprintd's path.
+# With a Touch ID reader, keep fprintd running instead of letting it exit
+# after 30 s without a client. Each new start probes the reader again, and the
+# login and lock screens ask it for the reader when they come up, so a
+# resident fprintd answers them at once.
+# fprintd looks for the reader only when it starts. So where there is none
+# yet, it keeps its own 30 s limit, and the next request looks again.
+# The packages fill in fprintd's path.
 [Service]
 ExecStart=
-ExecStart=@FPRINTD@ --no-timeout
+ExecStart=/bin/sh -c 'if /usr/libexec/aurora-sep-sensor-present; then exec @FPRINTD@ --no-timeout; fi; exec @FPRINTD@'
