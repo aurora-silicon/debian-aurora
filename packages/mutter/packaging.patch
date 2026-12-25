@@ -11,3 +11,13 @@
                 python3-dbus <!nocheck>,
                 python3-dbusmock,
                 python3-docutils,
+--- a/debian/libmutter-51-0.symbols
++++ b/debian/libmutter-51-0.symbols
+@@ -1684,6 +1684,7 @@
+  clutter_frame_clock_schedule_update_throttled@Base 51~rc
+  clutter_frame_clock_set_deadline_evasion@Base 47.0
+  clutter_frame_clock_set_fullscreen_update_time@Base 50~
++ clutter_frame_clock_set_hold_max_refresh_rate@Base 51.0-3+aurora8
+  clutter_frame_clock_set_mode@Base 46.0
+  clutter_frame_clock_set_passive@Base 49.0
+  clutter_frame_clock_uninhibit@Base 43.0
