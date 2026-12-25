@@ -11,7 +11,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612240314.aa9bc3c5009-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
-| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612202008.048670c2edc-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
+| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612220152.7bec4f582d9-1 | host launcher, default Proton, Remote Play and shader cache checks run in the package build, live streaming and Vulkan replay pending |
 | aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora7 | FEX pins match fex-emu, Wine yield backoff tested on the patched GE tree, native arm64 build pending |
 
 ## mesa
@@ -320,10 +320,14 @@ steam-installer and steam-launcher (same /usr/share/applications/steam.desktop;
 they are x86 only). Epoch 1, as alarm-aurora's: steam-devices declares
 relations on `steam (<< 1.0.0.51-1~)`, which an unversioned 0+git would match.
 Build checks validate the generated launchers (`bash -n`, no placeholders left),
-the `.desktop` files, all five upstream tests (`test-steam-native4k-launch-env.py`,
+the `.desktop` files, seven upstream tests (`test-steam-native4k-launch-env.py`,
 `test-offline-installer.py`, `test-aurora-play-settings.py`,
-`test-aurora-core-pinner.py`, `test-aurora-fex-vk.py`), and `debian/test-play.py`
-and `debian/test-installer.py`.
+`test-aurora-core-pinner.py`, `test-aurora-fex-vk.py`,
+`test-steam-helper-modes.py`, `test-steam-default-proton.py`), and
+`debian/test-play.py` and `debian/test-installer.py`.
+
+The launch loop makes the prepared Aurora Proton Steam's default for Windows
+games. A tool chosen in a game's properties or in Steam's settings is used instead.
 
 The arm64 launcher ships `remote-play.so` and `remote-play-va.so` beside the
 launch loop. The backend uses the host FFmpeg and VA-API libraries. The build

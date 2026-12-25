@@ -380,6 +380,7 @@ class AuroraSteamNativeWiringTests(unittest.TestCase):
             'aurora-play.aurora',
             'test-aurora-core-pinner.py',
             'test-aurora-fex-vk.py',
+            'test-steam-default-proton.py',
             'debian/test-play.py',
             'debian/test-installer.py',
         ):

@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612202008.048670c2edc-1",
+  "version": "1:0+git202612220152.7bec4f582d9-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Restore execute permissions on shader replay and driver query helpers in existing Steam installations (048670c2edc).",
+  "changes": "Use Aurora Proton for Windows games unless another tool is chosen in Steam (7bec4f582d9).\nLink the x86 Steam SDK directories before each start, for native x86 games.\nStart host programs such as xdg-open without the client's libraries.\nGive Steam the caller's umask and cut its console log to 8 MiB at each start.",
   "alarm": [
     "aurora-steam-native",
     "steam"
