@@ -10,7 +10,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.37 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.38 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
@@ -155,6 +155,20 @@ to save emulation time; the native CI build runs the test suites.
   (`avd`) + `/dev/media0` inside the patched RDD sandbox with 0 sandbox
   denials.
 
+### chromium: debian
+
+- Debian testing's `chromium` already builds arm64 with `use_vaapi=true`,
+  `use_v4l2_codec=true` and `use_av1_hw_decoder=true` (64 KiB aligned).
+  Verified on M4 Pro (J616s, 16 KiB pages, Mesa 27, `libva-v4l2-request-avd`):
+  shipped `chromium 156.0.8078.149-1` decodes H.264, HEVC 8/10-bit, VP9, AV1,
+  4K and 4K HDR10 (`P010`) on AVD via `VaapiVideoDecoder` with zero flags and
+  the GPU sandbox enabled. No Aurora Chromium rebuild is needed on Debian.
+- `/etc/chromium.d/90-aurora-vaapi` (shipped in `aurora-system-fixes`) adds
+  `AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding,VaapiIgnoreDriverChecks`
+  so hardware encode is enabled and VA-API decode stays active if a user
+  enables Vulkan/WebGPU (`gpu_mojo_media_client_linux.cc` otherwise gates
+  Vulkan VA-API on an Intel PCI vendor ID).
+
 ### gtk+2.0 (gtk2): debian
 
 - alarm-aurora builds GTK 2 only because Arch Linux ARM dropped it and Valve's
@@ -195,7 +209,7 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | drkonqi-ordering.conf | /usr/lib/systemd/user/{drkonqi-coredump-cleanup.timer,drkonqi-sentry-postman.path}.d/50-aurora-ordering.conf | kept; Debian's drkonqi 6.7.4 ships both units unchanged |
 | nm-dispatcher-persist.conf | /usr/lib/systemd/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf | kept; `ExecStart=/usr/lib/nm-dispatcher` changed to `/usr/libexec/nm-dispatcher` (Debian's libexecdir) |
 | 60-aurora-gpu-switcheroo.hwdb | /usr/lib/udev/hwdb.d/ | added (1.16): Apple Silicon platform GPU names for switcheroo-control |
-| 90-aurora-vaapi | /etc/chromium.d/ | added (1.17): enables Chromium VA-API hardware encode and GL decode (`AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding`) via `libva-v4l2-request` without clobbering an explicit `--enable-features=` or `AURORA_CHROMIUM_VAAPI=0` |
+| 90-aurora-vaapi | /etc/chromium.d/ | added (1.17, updated 1.38): enables Chromium VA-API hardware encode, GL decode, and Vulkan driver-check bypass (`AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding,VaapiIgnoreDriverChecks`) via `libva-v4l2-request` without clobbering an explicit `--enable-features=` or `AURORA_CHROMIUM_VAAPI=0` |
 | mpv.conf | /etc/mpv/ | added (1.17): `hwdec=auto-safe` (matching fedora-aurora; Debian's `mpv` ships no `/etc/mpv/mpv.conf`) |
 | accounts-daemon-adduser.conf | /usr/lib/systemd/system/accounts-daemon.service.d/50-aurora-adduser.conf | added (1.36): Debian's accountsservice 26.27.3-2 creates users with `adduser`, but its sandbox keeps `/var/lib/adduser` (adduser 3.160 and later) and, with systemd 263, `/run/adduser` read-only |
 | aurora-adduser.tmpfiles | /usr/lib/tmpfiles.d/aurora-adduser.conf | added (1.36): makes both before `accounts-daemon` starts, because systemd skips a path that is missing |

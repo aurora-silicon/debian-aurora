@@ -1,12 +1,12 @@
-# Enable hardware VA-API video encode (and GL decode / VBR encode) in Debian
-# Chromium via libva-v4l2-request (Apple AVD/AVE).
+# Enable hardware VA-API video encode (and GL decode / VBR encode / Vulkan
+# driver-check bypass) in Debian Chromium via libva-v4l2-request (Apple AVD/AVE).
 # Set AURORA_CHROMIUM_VAAPI=0 to opt out.
 if [ "${AURORA_CHROMIUM_VAAPI:-1}" != "0" ]; then
     case " ${CHROMIUM_FLAGS:-} " in
         *" --enable-features="*)
             ;;
         *)
-            export CHROMIUM_FLAGS="${CHROMIUM_FLAGS:+$CHROMIUM_FLAGS }--enable-features=AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding"
+            export CHROMIUM_FLAGS="${CHROMIUM_FLAGS:+$CHROMIUM_FLAGS }--enable-features=AcceleratedVideoEncoder,AcceleratedVideoDecodeLinuxGL,ChromeOSHWVBREncoding,VaapiIgnoreDriverChecks"
             ;;
     esac
 fi
