@@ -128,6 +128,10 @@ Debian's KDE packaging (`dh-sequence-kf6`, so programs are in
 
 ## mutter
 
+In `51.0-3+aurora8`, patch 0006 applies touchpad scroll speed in the seat's
+input context. The patch series applies to the pinned source with zero
+fuzz. The arm64 package build and a GNOME touchpad test are pending.
+
 alarm-aurora's five patches (identical to fedora-aurora's) apply to 51.0 in
 order, with line offsets only (fuzz 0), and are carried byte for byte:
 VRR preferred mode, PQ reference white from `PQ_REFERENCE_LUMINANCE`, VRR on
