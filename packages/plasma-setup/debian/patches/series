@@ -1,3 +1,4 @@
 0001-tmpfiles-keep-the-setup-user-s-files-non-executable.patch
 0002-debian-admin-group.patch
 0003-store-the-keyboard-in-etc-default-keyboard.patch
+0004-suppress-plasma-welcome-update-page.patch
