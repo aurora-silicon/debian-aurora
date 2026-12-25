@@ -49,7 +49,8 @@ and three of Debian's own:
   setup      the choices made in GNOME's first setup reach the new account: the
              worker that copies them looks in the folder that GDM writes
   apt        the image follows an Aurora channel at that channel's
-             distribution, with Aurora's key, pins Aurora Silicon above
+             distribution, with Aurora's key, and its Debian release, updates
+             and security suites by code name, pins Aurora Silicon above
              APT::Default-Release (990) without forcing downgrades, and no
              apt configuration turns off the Valid-Until check
 """
@@ -870,6 +871,7 @@ def check_logos(root):
 
 
 APT_SOURCE = '/etc/apt/sources.list.d/aurora.sources'
+DEBIAN_SOURCE = '/etc/apt/sources.list.d/debian.sources'
 APT_KEYRING = '/usr/share/keyrings/aurora-archive-keyring.gpg'
 APT_CHANNEL = re.compile(r'https://aurorasilicon\.org/debian-aurora/([a-z]+)')
 APT_ORIGIN = 'Aurora Silicon'
@@ -940,6 +942,25 @@ def channel_distribution(channel):
     return signer.distribution(channel) if channel in signer.CHANNELS else None
 
 
+def followed_suites(text):
+    """The suites of each enabled stanza in a .sources file.
+
+    apt update reads a stanza for sources only (deb-src) too, but no package
+    comes from it, so it is marked.
+    """
+    followed = []
+    # As apt reads it: no comment lines, field names in any letter case, values that go on in the next line.
+    for stanza in re.sub(r'^#.*\n', '', text, flags=re.M).split('\n\n'):
+        pairs = re.findall(r'^(Enabled|Types|Suites)[ \t]*:(.*(?:\n[ \t].*)*)', stanza, re.M | re.I)
+        fields = {name.title(): value for name, value in pairs}
+        # Off as in apt's StringToBool(): the number 0, however it is written, or one of five words.
+        off = re.fullmatch(r'[+-]?0([xb]?0+)?|no|false|without|off|disable', fields.get('Enabled', '').strip(), re.I)
+        if 'Suites' in fields and not off:
+            suites = ' '.join(sorted(fields['Suites'].split()))
+            followed.append(suites if 'deb' in fields.get('Types', '').split() else f'{suites} (sources only)')
+    return sorted(followed)
+
+
 def check_apt(root):
     text = root.text(APT_SOURCE)
     if text is None:
@@ -957,6 +978,13 @@ def check_apt(root):
         return f'{APT_SOURCE} asks the {match[1]} channel for {fields.get("Suites")!r}, not {distribution}'
     if fields.get('Signed-By') != APT_KEYRING:
         return f'{APT_SOURCE} is not checked with {APT_KEYRING}'
+    # Exactly what scripts/build-image writes, so a suite added there has to be
+    # added here too. apt says nothing when one is missing.
+    release = assignments(root.text('/etc/os-release')).get('VERSION_CODENAME')
+    expected = [f'{release} {release}-updates', f'{release}-security']
+    followed = followed_suites(root.text(DEBIAN_SOURCE) or '')
+    if followed != expected:
+        return f'{DEBIAN_SOURCE} follows {" and ".join(followed) or "nothing"}, not {" and ".join(expected)}'
     priorities = []
     for name in apt_preference_files(root):
         priorities.extend(aurora_origin_pin_priorities(root.text(name) or ''))

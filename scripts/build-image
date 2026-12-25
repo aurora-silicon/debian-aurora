@@ -42,10 +42,10 @@ desktop=${profile#debian-}
 # development key (scripts/dev-signing-key) for an image that is never published.
 key=${AURORA_ARCHIVE_KEY:-$root/packages/aurora-archive-keyring/keys/aurora-debian-archive.asc}
 [[ -s $key ]]
-read -r suite mirror live_mirror keyring < <(python3 -c '
+read -r suite codename mirror live_mirror keyring < <(python3 -c '
 import json, sys
 base = json.load(open(sys.argv[1]))
-print(base["suite"], base["mirror"], base["live_mirror"], base["keyring"])' "$root/images/base.json")
+print(base["suite"], base["codename"], base["mirror"], base["live_mirror"], base["keyring"])' "$root/images/base.json")
 components=$(python3 -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1]))["components"]))' \
   "$root/images/base.json")
 
@@ -394,8 +394,9 @@ python3 "$root/scripts/check-boot-pins.py" --boot-bin "$mountroot/boot/efi/m1n1/
 monitor_free=false
 if [[ -e $mountroot/usr/share/aura/monitor-free ]]; then monitor_free=true; fi
 
-# Built from the pinned snapshot; the installed system follows live Debian
-# testing and the Aurora channel it was built for.
+# Built from the pinned snapshot; the installed system follows live Debian and
+# the Aurora channel it was built for. Its Debian sources name the release by
+# code name, because "testing" is the next release once this one is stable.
 rm -f "$mountroot/etc/apt/sources.list.d/aurora-build.sources" "$mountroot/etc/apt/keyrings/aurora-build.gpg"
 rm -f "$mountroot/etc/apt/sources.list"
 # mmdebstrap keeps its --aptopt options in 99mmdebstrap; they are for the
@@ -403,7 +404,7 @@ rm -f "$mountroot/etc/apt/sources.list"
 # (check-basics.py's apt check).
 rm -f "$mountroot/etc/apt/apt.conf.d/99mmdebstrap"
 printf 'Types: deb\nURIs: %s\nSuites: %s %s-updates\nComponents: %s\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\nTypes: deb\nURIs: https://security.debian.org/debian-security\nSuites: %s-security\nComponents: %s\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' \
-  "$live_mirror" "$suite" "$suite" "$components" "$suite" "$components" > "$mountroot/etc/apt/sources.list.d/debian.sources"
+  "$live_mirror" "$codename" "$codename" "$components" "$codename" "$components" > "$mountroot/etc/apt/sources.list.d/debian.sources"
 printf 'Types: deb\nURIs: https://aurorasilicon.org/debian-aurora/%s\nSuites: %s\nComponents: main\nSigned-By: /usr/share/keyrings/aurora-archive-keyring.gpg\n' \
   "$channel" "$distribution" > "$mountroot/etc/apt/sources.list.d/aurora.sources"
 chroot "$mountroot" apt-get clean
