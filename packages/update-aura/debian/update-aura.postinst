@@ -20,6 +20,11 @@ fi
 if [ -f /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
     update-grub || echo "update-aura: update-grub failed; the boot menu is unchanged" >&2
 fi
+# dpkg --configure -a after an interrupted trigger lands here, and the trigger
+# itself is lost. Ask for it again while Stage 2 is still due.
+if [ "$(uname -m)" = aarch64 ] && [ -e /var/lib/update-aura/stage2-due ]; then
+    dpkg-trigger --no-await /usr/lib/aurora-boot || :
+fi
 if [ -r /etc/profile.d/aurora-upgrade-offer.sh ]; then
     (AURORA_OFFER_FORCE=1 . /etc/profile.d/aurora-upgrade-offer.sh) || true
 fi
@@ -30,6 +35,7 @@ case "$1" in
         # aura or U-Boot changed: compose a new Stage 2 and arm its trial.
         if [ "$(uname -m)" = aarch64 ]; then
             update-aura || echo "update-aura did not update Stage 2; the previous Stage 2 is kept" >&2
+            /usr/libexec/aurora/aurora-stage2-due --clear || :
         fi
         ;;
 esac
