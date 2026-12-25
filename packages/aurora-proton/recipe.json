@@ -4,7 +4,7 @@
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 0b43167b5989 to match fex-emu.\nUnify aurora-steam-native Wine patches on 6ef14deeeb13 (#63 GE-Proton11-9 ntdll sync, #84 wine-arm64-fast-emulation-return.patch right after slim-syscall-dispatcher), dropping the separate yield_backoff_commit overlay.\nSwitch DXVK to aurora-silicon/dxvk c729a40ec1cd (#1/#2/#4/#5/#6/#7/#8/#9/#10, dropping the three absorbed GE patches and two aurora-steam-native patches) and bump vkd3d-proton to aurora-silicon/vkd3d-proton bdbbec853205 (#16/#17/#19/#20).",
+  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 125e8f237115 to match fex-emu.\nUnify aurora-steam-native Wine patches on 6ef14deeeb13 (#63 GE-Proton11-9 ntdll sync, #84 wine-arm64-fast-emulation-return.patch right after slim-syscall-dispatcher), dropping the separate yield_backoff_commit overlay.\nSwitch DXVK to aurora-silicon/dxvk c729a40ec1cd (#1/#2/#4/#5/#6/#7/#8/#9/#10, dropping the three absorbed GE patches and two aurora-steam-native patches) and bump vkd3d-proton to aurora-silicon/vkd3d-proton bdbbec853205 (#16/#17/#19/#20).",
   "alarm": [
     "aurora-proton"
   ],
