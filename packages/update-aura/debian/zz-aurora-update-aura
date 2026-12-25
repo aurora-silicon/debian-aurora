@@ -13,6 +13,10 @@
 # A refusal keeps the last complete Stage 2 and says why; like alarm-aurora's
 # pacman hook, it does not fail the package transaction.
 [ "$(uname -m)" = aarch64 ] || exit 0
+# Due until update-aura is through, also after a power loss. This runs before
+# zz-update-grub, so the mark is there before the new kernel can be booted.
+due=/usr/libexec/aurora/aurora-stage2-due
+"$due" --mark || echo "update-aura: could not note that Stage 2 is due" >&2
 case "$0" in
     */postinst.d/*)
         if [ -n "${DPKG_MAINTSCRIPT_PACKAGE:-}" ] \
@@ -26,4 +30,5 @@ esac
 # Kernel packages with debconf purge with their standard output connected to
 # debconf, which takes each line for a command, and the purge fails.
 /usr/bin/update-aura >&2 || echo "update-aura did not update Stage 2; the previous Stage 2 is kept" >&2
+"$due" --clear || :
 exit 0

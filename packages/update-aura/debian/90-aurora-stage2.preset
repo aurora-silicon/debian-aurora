@@ -1,2 +1,3 @@
 enable aurora-stage2-commit.service
 enable aurora-stage2-guard.timer
+enable aurora-stage2-due.service

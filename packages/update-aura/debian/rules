@@ -39,7 +39,9 @@ override_dh_auto_install:
 	ln -s update-aura $(PKG)/usr/bin/update-m1n1
 	install -Dm644 -t $(PKG)/usr/libexec/aurora debian/bootchain.py debian/bootchain_debian.py
 	install -Dm755 debian/aurora-stage2-commit $(PKG)/usr/libexec/aurora/aurora-stage2-commit
+	install -Dm755 debian/aurora-stage2-due $(PKG)/usr/libexec/aurora/aurora-stage2-due
 	install -Dm644 -t $(PKG)/usr/lib/systemd/system debian/aurora-stage2-commit.service \
+	  debian/aurora-stage2-due.service \
 	  debian/aurora-stage2-guard.service debian/aurora-stage2-guard.timer
 	install -Dm644 debian/90-aurora-stage2.preset $(PKG)/usr/lib/systemd/system-preset/90-aurora-stage2.preset
 	# aurora-secboot stage1 build --enforce looks for this marker.
@@ -56,8 +58,9 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	cd debian && python3 -m unittest -q test_bootchain test_bootchain_debian
 endif
 
-# The preset enables the boot-time commit and its guard timer; neither is
-# started by a package installation nor stopped on upgrade (stopping them
-# could interrupt an uncommitted Stage 2 trial or disarm its guard timer).
+# The preset enables the boot-time commit, its guard timer and the unit that
+# finishes an interrupted update. None is started by a package installation or
+# stopped on upgrade (stopping them could interrupt an uncommitted Stage 2
+# trial or disarm its guard timer).
 override_dh_installsystemd:
-	dh_installsystemd -pupdate-aura --no-start --no-stop-on-upgrade aurora-stage2-commit.service aurora-stage2-guard.timer
+	dh_installsystemd -pupdate-aura --no-start --no-stop-on-upgrade aurora-stage2-commit.service aurora-stage2-guard.timer aurora-stage2-due.service
