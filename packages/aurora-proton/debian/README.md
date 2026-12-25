@@ -27,12 +27,13 @@ The build checks that both ARM64X and ARM64EC views retain CHPE metadata
 and GE's exports, adding only `__wine_qpc_arm64_info`. It rejects imports,
 delay imports and new import thunks in `ntdll.dll`.
 
-DXVK is built at GE-Proton11-9's commit `71ec7b5be6c5`. After GE's ten
-patches, the build applies `dxvk-event-query-routing.patch` and
-`dxvk-storage-oom.patch` from `aurora-steam-native` in that order. These
-route D3D11 event queries and report storage allocation failures to games.
-The build checks PE machine type, exports including ordinal-only entries,
-and imports before replacing `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`,
+DXVK is built from `aurora-silicon/dxvk` (`c729a40ec1cd`), which includes
+Aurora's Borealis optimizations (direct swapchain present, D3D11 event-query
+routing and `GetData` flush, explicit WAR barriers and TBDR render-pass
+load/store elision, storage allocation fixes) and GE's Wine-Wayland swapchain
+backpressure and HDR auto-detection patches, followed by GE's seven remaining
+DXVK patches. The build checks PE machine type, exports including ordinal-only
+entries, and imports before replacing `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`,
 `d3d11.dll` and `dxgi.dll` under `files/lib/wine/dxvk/aarch64-windows`.
 GE's i386 libraries and OpenVR bridge stay unchanged.
 

@@ -1,12 +1,12 @@
 {
   "source": "fex-emu",
-  "version": "2610+git202612250027.22fc93e530a-1",
+  "version": "2610+git202612252245.125e8f23711-1",
   "kind": "upstream",
   "upstream": {
     "git": "fex-emu",
     "submodules": true
   },
-  "changes": "Update FEX to aurora-silicon/fex 22fc93e530a (adds lock-free LookupCache invalidation #368, ARM64EC wait-free LSE WritePriorityMutex / DispatcherLoopTop L1 probe / direct entry-thunk dispatch #370, fork/copy-block/native-exit/split-atomic fixes #350-#354/#358, plus TEB LastError isolation, unaligned atomic, DiskCache, L1 cache, x87, FPCR and stale code address fixes).",
+  "changes": "Update FEX to aurora-silicon/fex 125e8f237115 (incremental CodeBuffer turnover #359, inline ARM64 ClearICache #380, rare x86 fixes #361, ARM64EC fast exception guard & direct dispatch #382/#384, AVX high-loop promotion #385, Windows SMC host page size fix #387, inline SIMD leaf calls #388, and +80 follow-up commits incl. #366, #371, #372, #374, #375, #376, #377, #379, #381, #383, #386, #390, #391, #392, #393, #394, #395, #396, #397, #398, #400, #401, #402, #403, #404, #405, #407).",
   "alarm": [
     "fex-emu",
     "fex-emu-steam"

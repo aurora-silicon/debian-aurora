@@ -87,12 +87,14 @@ class AuroraProtonRecipeTests(unittest.TestCase):
         # aurora-proton consumes pinned graphics and Wine patches from aurora-steam-native,
         # so its vkd3d-patches pin may lag aurora-steam-native launcher-only updates.
         self.assertEqual(inputs['steam_native_commit'], proton_pin['extra_sources']['vkd3d-patches']['commit'])
-        self.assertEqual(inputs['yield_backoff_commit'], proton_pin['extra_sources']['wine-yield-backoff']['commit'])
+        self.assertNotIn('yield_backoff_commit', inputs)
+        self.assertNotIn('wine-yield-backoff', proton_pin['extra_sources'])
         self.assertEqual(inputs['ge_archive_sha256'], proton_pin['sha256'])
         self.assertEqual(inputs['ntdll_patches'], [
             'wine-arm64-alert-futex.patch',
             'wine-arm64-alert-adaptive-spin.patch',
             'wine-arm64-slim-syscall-dispatcher.patch',
+            'wine-arm64-fast-emulation-return.patch',
             'wine-ntdll-virtual-query-seqlock.patch',
             'wine-uninterrupted-section-abort.patch',
             'wine-arm64-el0-qpc.patch',
@@ -129,9 +131,11 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual(by_name[extra['archive_file']]['url'], extra['source_url'], key)
             self.assertEqual(by_name[extra['archive_file']]['sha256'], extra['sha256'], key)
 
+        self.assertIn('https://codeload.github.com/aurora-silicon/dxvk/tar.gz/',
+                      proton_pin['extra_sources']['dxvk']['source_url'])
         self.assertEqual(inputs['dxvk_commit'], proton_pin['extra_sources']['dxvk']['commit'])
-        self.assertEqual(inputs['dxvk_patches'], ['event-query-routing', 'storage-oom'])
-        self.assertEqual(len(inputs['ge_dxvk_patches']), 10)
+        self.assertEqual(inputs['dxvk_patches'], [])
+        self.assertEqual(len(inputs['ge_dxvk_patches']), 7)
         verify = load_module('verify_proton', PROTON_DIR / 'debian/verify-proton.py')
         self.assertCountEqual(inputs['dxvk_dlls'], [name + '.dll' for name in verify.DXVK_DLLS])
         for group in ('fex_submodules', 'vkd3d_submodules', 'dxvk_submodules'):
@@ -182,32 +186,26 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fetch.download_verified('https://example.invalid/sample.bin', 'not-a-sha256', root / 'bad.bin')
 
-    def test_yield_backoff_keeps_ge_11_9_patch_set(self):
+    def test_prepare_steam_native_extracts_unified_patch_set(self):
         fetch = load_module('aurora_proton_fetch_inputs', PROTON_DIR / 'debian/fetch-inputs.py')
         spec = json.loads((PROTON_DIR / 'debian/inputs.json').read_text())
-        dispatcher = 'wine-arm64-slim-syscall-dispatcher.patch'
-        verifier = 'ge-proton11-9/verify-ntdll.py'
-        backoff = [
+        names = [
+            'ge-proton11-9/verify-ntdll.py',
+            'wine-arm64-slim-syscall-dispatcher.patch',
+            'wine-arm64-fast-emulation-return.patch',
             'wine-arm64-yield-spin-backoff.patch',
-            'test-yield-spin-backoff.sh',
-            'yield-spin-backoff-test.c',
-            'wine-win32u-message-poll-yield.patch',
-            'wine-share-unaligned-image-sections.patch',
         ]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for key, names in [('steam_native_commit', [verifier, dispatcher]),
-                               ('yield_backoff_commit', [dispatcher, *backoff])]:
-                prefix = 'aurora-steam-native-' + spec[key]
-                with tarfile.open(root / (prefix + '.tar.gz'), 'w:gz') as archive:
-                    for name in names:
-                        item = tarfile.TarInfo(f'{prefix}/proton/{name}')
-                        item.size = len(key)
-                        archive.addfile(item, io.BytesIO(key.encode()))
+            prefix = 'aurora-steam-native-' + spec['steam_native_commit']
+            with tarfile.open(root / (prefix + '.tar.gz'), 'w:gz') as archive:
+                for name in names:
+                    item = tarfile.TarInfo(f'{prefix}/proton/{name}')
+                    item.size = len(name)
+                    archive.addfile(item, io.BytesIO(name.encode()))
             fetch.prepare_steam_native(spec, root, root / 'staged')
-            for name in [verifier, dispatcher, *backoff]:
-                expected = 'yield_backoff_commit' if name in backoff else 'steam_native_commit'
-                self.assertEqual((root / 'staged/proton' / name).read_text(), expected, name)
+            for name in names:
+                self.assertEqual((root / 'staged/proton' / name).read_text(), name, name)
 
     def test_write_manifest_and_prepare_proton_end_to_end(self):
         write_manifest = load_module('aurora_proton_write_manifest', PROTON_DIR / 'debian/write-manifest.py')
@@ -283,16 +281,12 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual(manifest['schema'], 2)
             self.assertEqual(len(manifest['replacements']), 16)
             self.assertEqual(manifest['ntdll_patches']['commit'], real_spec['steam_native_commit'])
-            self.assertEqual(manifest['ntdll_patches']['commit_overrides'], {
-                'proton/wine-arm64-yield-spin-backoff.patch': real_spec['yield_backoff_commit'],
-                'proton/wine-win32u-message-poll-yield.patch': real_spec['yield_backoff_commit'],
-                'proton/wine-share-unaligned-image-sections.patch': real_spec['yield_backoff_commit'],
-            })
+            self.assertNotIn('commit_overrides', manifest['ntdll_patches'])
             self.assertEqual(manifest['ntdll_patches']['order'],
                              ['proton/' + name for name in real_spec['ntdll_patches']])
-            self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 10)
-            self.assertEqual(manifest['dxvk_patches']['order'],
-                             ['proton/dxvk-event-query-routing.patch', 'proton/dxvk-storage-oom.patch'])
+            self.assertEqual(manifest['dxvk_repository'], 'https://github.com/aurora-silicon/dxvk')
+            self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 7)
+            self.assertEqual(len(manifest['dxvk_patches']['order']), 0)
             self.assertEqual(len(manifest['vkd3d_patches']['order']), 0)
             self.assertEqual(manifest['vkd3d_proton_repository'], 'https://github.com/aurora-silicon/vkd3d-proton')
             self.assertEqual(manifest['fex_commit'], real_spec['fex_commit'])
