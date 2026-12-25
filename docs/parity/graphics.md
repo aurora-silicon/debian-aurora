@@ -11,7 +11,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
 | fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612240314.aa9bc3c5009-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
-| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612202008.048670c2edc-1 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
+| aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612202008.048670c2edc-2 | cross-built both packages on Debian forky, host launcher, Remote Play and shader cache checks passed, live streaming and Vulkan replay pending |
 | aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora7 | FEX pins match fex-emu, Wine yield backoff tested on the patched GE tree, native arm64 build pending |
 
 ## mesa

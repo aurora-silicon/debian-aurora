@@ -56,7 +56,9 @@ Architecture: all
 Depends:
  aurora-gamemode,
  aurora-steam-native (= ${binary:Version}),
+ kmod,
  python3,
+ steam-devices,
  systemd,
  ${misc:Depends}
 Conflicts: steam-installer, steam-launcher
