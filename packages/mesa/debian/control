@@ -173,6 +173,8 @@ Depends:
  libvulkan1,
  ${misc:Depends},
  ${shlibs:Depends}
+Breaks: mesa-libgallium (<< 27.0.0~)
+Replaces: mesa-libgallium (<< 27.0.0~)
 Multi-Arch: same
 Description: free implementation of the OpenGL API -- DRI modules
  This version of Mesa provides GLX and DRI capabilities: it is capable of

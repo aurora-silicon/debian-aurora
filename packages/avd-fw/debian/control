@@ -17,6 +17,9 @@ Package: avd-fw
 Architecture: all
 Multi-Arch: foreign
 Depends: ${misc:Depends}
+Provides: firmware-apple-avd
+Conflicts: firmware-apple-avd
+Replaces: firmware-apple-avd
 Description: open firmware for the Apple Video Decoder (AVD)
  Open replacement firmware for the Cortex-M3 controller of the Apple Video
  Decoder in Apple Silicon Macs, generations v2 through v5, including the
