@@ -263,7 +263,7 @@ index d76026a..b84c07b 100644
  
  template<typename Slot>
 diff --git a/src/tabbox/tabboxhandler.cpp b/src/tabbox/tabboxhandler.cpp
-index 636ef62..07618f8 100644
+index 636ef62..f4517eb 100644
 --- a/src/tabbox/tabboxhandler.cpp
 +++ b/src/tabbox/tabboxhandler.cpp
 @@ -26,6 +26,8 @@
@@ -305,7 +305,7 @@ index 636ef62..07618f8 100644
  {
      // first try look'n'feel package
      QString file = QStandardPaths::locate(
-@@ -181,6 +189,42 @@ QObject *TabBoxHandlerPrivate::createSwitcherItem()
+@@ -181,6 +189,44 @@ QObject *TabBoxHandlerPrivate::createSwitcherItem()
          pkg.setPath(path);
          file = pkg.filePath("mainscript");
      }
@@ -322,6 +322,8 @@ index 636ef62..07618f8 100644
 +        return;
 +    }
 +    if (!m_qmlContext) {
++        // show() only does this together with creating the context
++        qmlRegisterType<SwitcherItem>("org.kde.kwin", 3, 0, "TabBoxSwitcher");
 +        m_qmlContext = std::make_unique<QQmlContext>(Scripting::self()->qmlEngine());
 +    }
 +    m_preloadComponent = std::make_unique<QQmlComponent>(Scripting::self()->qmlEngine());
@@ -348,7 +350,7 @@ index 636ef62..07618f8 100644
      if (file.isNull()) {
          qCDebug(KWIN_TABBOX) << "Could not find QML file for window switcher";
          return nullptr;
-@@ -240,7 +284,8 @@ void TabBoxHandlerPrivate::show()
+@@ -240,7 +286,8 @@ void TabBoxHandlerPrivate::show()
          Q_EMIT item->aboutToShow();
  
          // When SwitcherItem gets hidden, destroy also the window and main item
@@ -358,7 +360,7 @@ index 636ef62..07618f8 100644
              if (!item->isVisible()) {
                  if (QQuickWindow *w = window()) {
                      w->hide();
-@@ -289,6 +334,13 @@ void TabBoxHandler::setConfig(const TabBoxConfig &config)
+@@ -289,6 +336,13 @@ void TabBoxHandler::setConfig(const TabBoxConfig &config)
      Q_EMIT configChanged();
  }
  
@@ -372,7 +374,7 @@ index 636ef62..07618f8 100644
  void TabBoxHandler::show()
  {
      d->isShown = true;
-@@ -433,7 +485,13 @@ Window *TabBoxHandler::client(const QModelIndex &index) const
+@@ -433,7 +487,13 @@ Window *TabBoxHandler::client(const QModelIndex &index) const
  
  void TabBoxHandler::createModel(bool partialReset)
  {
