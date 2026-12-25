@@ -17,7 +17,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
 | aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 3 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
 | plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-3+aurora1 | recipe (synced to Forky 26.134.222-3) |
-| plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
+| plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 2 | 1 built (emulated), 2 not built yet |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
 | power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+b1+aurora1 | recipe (emulated build pending) |
 | upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora3 | rebuilt against 20261221T143900Z (idevice/libplist-2.0-12 enabled) |
@@ -206,9 +206,9 @@ would run only in native builds; cross builds are `nocheck`.
 ## plymouth-theme-aurora
 
 Native package with alarm-aurora's theme, logos (byte-identical to aura's),
-`aurora-plymouth` helper, `plymouth-start.service.d/aurora-plymouth.conf`
-drop-in and `test_geometry.py` (run in `dh_auto_test`; its 9 tests pass in
-the emulated build), all byte for byte.
+password prompt images, `aurora-plymouth` helper,
+`plymouth-start.service.d/aurora-plymouth.conf` drop-in and `test_geometry.py`
+(run in `dh_auto_test`), all byte for byte.
 
 Deviations:
 - Initramfs: Debian's kernel packages prefer dracut, so the mkinitcpio hook and
