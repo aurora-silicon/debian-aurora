@@ -121,6 +121,7 @@ The architecture-independent package built with `dpkg-buildpackage -A` on Debian
   - touchid-pam and its pacman hook are not shipped. The PAM lines come from the libpam-fprintd and aurora-touchid-rearm profiles above.
   - aurora-touchid-setup is in /usr/sbin, Debian's place for admin commands, and its unit's `ExecStart=/usr/sbin/...` is kept. alarm moves it to /usr/bin, which is the same directory on Arch.
   - The fprintd path in the no-timeout drop-in is `/usr/libexec/fprintd` (Debian's).
+  - The fprintd drop-ins have no `ExecCondition=` or `Requires=`, and fprintd stays resident only with a reader. Debian's `dbus-daemon` makes a caller wait 25 s for a unit that is skipped or fails, so `sudo` on a Mac without Touch ID did; Arch's `dbus-broker` answers at once.
   - `/usr/lib/dracut/dracut.conf.d/90-aurora-sep.conf` (`omit_drivers+=" apple_sep "`) is added from fedora-aurora, for images built with dracut. aurora-sep-luks's dracut module overrides it when the kernel has the key-store-only phase, as on Fedora.
   - README.md describes the Debian PAM profiles instead of the pacman hook, says there is no SELinux policy, and names libpam-fprintd and libfprint-2-2. The greeter script's message names libglib2.0-bin instead of glib2-devel.
   - dh_compress leaves the Markdown docs uncompressed, because the units and scripts name README.md and XART-SAFETY.md.
