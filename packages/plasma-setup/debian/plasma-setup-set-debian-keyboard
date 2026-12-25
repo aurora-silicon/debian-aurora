@@ -1,0 +1,22 @@
+#!/bin/sh
+# plasma-setup-set-debian-keyboard <layouts> <variants> <options>
+# Store the keyboard chosen in the first setup in /etc/default/keyboard, as
+# Debian's gnome-initial-setup does. Run by plasma-setup through pkexec.
+# aurora-initrd-keymap.path then gives it to the disk password prompt.
+set -eu
+file=${AURORA_DEBIAN_KEYBOARD:-/etc/default/keyboard}
+[ "$#" -eq 3 ] && [ -n "$1" ] || { echo "Usage: $0 <layouts> <variants> <options>" >&2; exit 1; }
+case $1$2$3 in
+    *[!a-zA-Z0-9,_:-]*) echo "Invalid characters in the keyboard settings" >&2; exit 1 ;;
+esac
+[ -f "$file" ] || { echo "$file is missing (keyboard-configuration)" >&2; exit 1; }
+new=$file.plasma-setup
+cp -p "$file" "$new"
+awk -v l="$1" -v v="$2" -v o="$3" '
+    BEGIN { value["XKBLAYOUT"] = l; value["XKBVARIANT"] = v; value["XKBOPTIONS"] = o }
+    { key = $0; sub(/=.*/, "", key) }
+    key in value { if (!(key in seen)) print key "=\"" value[key] "\""; seen[key] = 1; next }
+    { print }
+    END { for (key in value) if (!(key in seen)) print key "=\"" value[key] "\"" }' "$file" > "$new"
+sync "$new"
+mv -f "$new" "$file"

@@ -13,6 +13,8 @@ override_dh_auto_install:
 	$(call INSTALL,aurora-power-budget) install-power
 	$(call INSTALL,aurora-gamemode) install-gamemode
 	$(call INSTALL,aurora-secboot) install-secboot
+	$(call INSTALL,aurora-attestation-client) install-attestation-client
+	$(call INSTALL,aurora-attestation-verifier) install-attestation-stage1
 	# Debian's kernel packages run /etc/kernel hooks, not kernel-install
 	# plugins; these call the same aurora-secboot hook after dracut.
 	install -Dm755 debian/zz-aurora-secboot debian/aurora-secboot/etc/kernel/postinst.d/zz-aurora-secboot

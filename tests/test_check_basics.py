@@ -117,6 +117,11 @@ def touchid_files(root, profile):
     write(root / SEP_DROP_IN, LOGIND)
 
 
+# What Debian's packages enable on a desktop and nothing can start on demand.
+SERVICES = (('switcheroo-control.service', 'graphical.target.wants'), ('ModemManager.service', 'multi-user.target.wants'),
+            ('keyboard-setup.service', 'sysinit.target.wants'), ('console-setup.service', 'multi-user.target.wants'))
+
+
 class CheckBasicsTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -166,7 +171,7 @@ class CheckBasicsTests(unittest.TestCase):
             write(u / 'lib/systemd/system/accounts-daemon.service', ACCOUNTS_DAEMON)
             write(u / 'lib/systemd/system' / ACCOUNTS_DROP_IN, (FIXES / 'accounts-daemon-adduser.conf').read_text())
             for unit, target in (('cups.socket', 'sockets.target.wants'), ('cups.path', 'multi-user.target.wants'),
-                                 ('avahi-daemon.service', 'multi-user.target.wants')):
+                                 ('avahi-daemon.service', 'multi-user.target.wants'), *SERVICES):
                 write(u / 'lib/systemd/system' / unit, '[Install]\nWantedBy=multi-user.target\n')
                 link(e / 'systemd/system' / target / unit, f'/usr/lib/systemd/system/{unit}')
             write(u / 'lib/polkit-1/polkit-agent-helper-1', mode=0o755)
@@ -181,6 +186,7 @@ class CheckBasicsTests(unittest.TestCase):
             write(u / 'share/glib-2.0/schemas/org.gnome.desktop.background.gschema.xml',
                   "<key name=\"picture-uri\" type=\"s\">\n<default>'file:///usr/share/backgrounds/gnome/adwaita-l.jxl'</default>")
             write(u / 'share/applications/firefox.desktop')
+            write(root / 'etc/hostname', 'aurora\n')
             write(u / 'share/glib-2.0/schemas/org.gnome.shell.gschema.xml',
                   "<key name=\"favorite-apps\" type=\"as\">\n<default>\n[ 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop' ]\n</default>")
             write(u / 'share/glib-2.0/schemas/95_aurora-dock.gschema.override',
@@ -406,6 +412,19 @@ class CheckBasicsTests(unittest.TestCase):
                   "[org.gnome.shell:ubuntu]\nfavorite-apps = [ 'firefox-esr.desktop' ]\n")
         self.assert_fails('gnome', mutate, 'org.gnome.shell:ubuntu')
 
+    def test_gnome_image_without_a_computer_name_fails(self):
+        for name in (None, 'localhost\n', 'build_host.example\n'):
+            with self.subTest(name):
+                def mutate(root):
+                    (root / 'etc/hostname').unlink()
+                    if name is not None:
+                        write(root / 'etc/hostname', name)
+                self.fresh()
+                self.assert_fails('gnome', mutate, 'names no computer')
+
+    def test_a_name_in_an_image_whose_setup_asks_fails(self):
+        self.assert_fails('minimal', lambda root: write(root / 'etc/hostname', 'builder\n'), 'the first setup names the Mac')
+
     def test_missing_plasma_wallpapers_fails(self):
         def mutate(root):
             # What plasma-workspace alone ships: Next, Air and Horos.
@@ -480,6 +499,22 @@ class CheckBasicsTests(unittest.TestCase):
             for unit, target in (('cups.socket', 'sockets.target.wants'), ('cups.path', 'multi-user.target.wants')):
                 (root / 'etc/systemd/system' / target / unit).unlink()
                 (root / 'usr/lib/systemd/system' / unit).unlink()
+        self.assert_passes('gnome', mutate)
+
+    # Services that nothing starts on demand
+
+    def test_service_that_nothing_starts_on_demand_must_be_on(self):
+        for unit, target in SERVICES:
+            with self.subTest(unit=unit):
+                self.fresh()
+                off = lambda root: (root / 'etc/systemd/system' / target / unit).rename(root / unit)
+                self.assert_fails('gnome', off, f'services: FAIL: {unit} is installed but not enabled')
+
+    def test_image_without_those_services_passes(self):
+        def mutate(root):
+            for unit, target in SERVICES:
+                (root / 'etc/systemd/system' / target / unit).rename(root / f'{unit}.link')
+                (root / 'usr/lib/systemd/system' / unit).rename(root / unit)
         self.assert_passes('gnome', mutate)
 
     # Network time

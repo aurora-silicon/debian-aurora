@@ -29,7 +29,8 @@ fi
 #    the ssh drop-in below), so the presets were never applied in full;
 #  - one of the service's units is on or masked;
 #  - it was started before: the image never did that, so somebody turned it on
-#    and it was turned off again;
+#    and it was turned off again (the initrd's own services don't count: it
+#    starts a copy of console-setup.service);
 #  - the administrator's own preset turns it off (systemctl preset reads
 #    /etc/systemd/system-preset first).
 # Someone who disabled a service that was already off leaves no trace; masking
@@ -47,7 +48,7 @@ aurora_off_by_image() {
         [ -f "${DPKG_ROOT:-}/usr/lib/systemd/system/$unit" ] || continue
         [ "$(aurora_systemctl is-enabled "$unit" 2>/dev/null)" = disabled ] || return 0
         if [ -n "$(journalctl ${DPKG_ROOT:+--root="$DPKG_ROOT"} --quiet --lines=1 --output=cat \
-            "UNIT=$unit" JOB_TYPE=start JOB_RESULT=done 2>/dev/null)" ]; then
+            "UNIT=$unit" JOB_TYPE=start JOB_RESULT=done _RUNTIME_SCOPE=system 2>/dev/null)" ]; then
             return 0
         fi
         aurora_units="$aurora_units $unit"
@@ -77,6 +78,33 @@ if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 202610
             deb-systemd-invoke start "$unit" >/dev/null || true
         done
     fi
+fi
+
+# Images built before 20261018.17 had these off in the same way:
+# switcheroo-control and ModemManager, which nothing can start on demand, and
+# the two units that give the text console its keyboard layout and font. Turn
+# them on once, by the same rules.
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 20261018.17 \
+    && [ -f "${DPKG_ROOT:-}/etc/systemd/system/ssh.service.d/10-aurora-host-keys.conf" ]; then
+    aurora_on="$(aurora_off_by_image switcheroo-control.service) $(aurora_off_by_image ModemManager.service)"
+    # Not started now: they set the keyboard mode of every text console, also
+    # of the one a desktop runs on. The next start applies them.
+    aurora_console=$(aurora_off_by_image keyboard-setup.service console-setup.service)
+    for unit in $aurora_on $aurora_console; do
+        aurora_systemctl --quiet --preset-mode=enable-only preset "$unit" || true
+    done
+    if [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then
+        for unit in $aurora_on; do
+            deb-systemd-invoke start "$unit" >/dev/null || true
+        done
+    fi
+fi
+
+# Record the kernel currently running on an installed system so the first
+# upgrade that skips an intermediate kernel keeps the one that worked before.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ] \
+    && [ -e /etc/aurora/image-layout ] && [ -x /usr/libexec/aurora-old-kernels ]; then
+    /usr/libexec/aurora-old-kernels --record || true
 fi
 
 #DEBHELPER#

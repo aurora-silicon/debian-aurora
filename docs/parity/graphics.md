@@ -10,7 +10,7 @@ packages. Debian versions are testing's at snapshot 20261120T000000Z.
 | aurora-flatpak-gl | aurora-flatpak-gl → same | upstream (mesa-aurora pin, network) | 26.3.0~devel.202612070125.73256d5c5e0-3 | native Flatpak extension build pending |
 | libva-v4l2-request-avd | libva-v4l2-request → same | upstream (libva-v4l2-request-avd pin) | 1.3+r11.gbdb86cb-1 | built (cross) |
 | avd-fw | avd-fw → same (Architecture: all) | upstream (avd-fw pin) | 0.1.aurora4-1 | built (cross); all eight images match the clang 22 hash manifest |
-| fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612231842.3ad7fcdbd2e-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
+| fex-emu, fex-emu-steam | fex-emu → fex-emu, fex-emu-config, fex-emu-steam | upstream (`{"git": "fex-emu", "submodules": true}`) | 2610+git202612240314.aa9bc3c5009-1 | All four FEX patches apply with zero fuzz, native arm64 build pending |
 | aurora-steam-native, steam | aurora-steam-native → aurora-steam-native (arm64), steam (all) | upstream (aurora-steam-native pin) | 1:0+git202612220152.7bec4f582d9-1 | host launcher, default Proton, Remote Play and shader cache checks run in the package build, live streaming and Vulkan replay pending |
 | aurora-proton | aurora-proton → aurora-proton (arm64) | native (network, native-only) | 11.9+aurora7 | FEX pins match fex-emu, Wine yield backoff tested on the patched GE tree, native arm64 build pending |
 
@@ -239,7 +239,7 @@ coprocessor, not host code (linux-aurora depends on it by this name).
 
 ## fex-emu
 
-Aurora's FEX fork at 3ad7fcdbd2e with its submodules, alarm-aurora's three
+Aurora's FEX fork at aa9bc3c5009 with its submodules, alarm-aurora's three
 patches (all apply unchanged), built with clang and lld, LTO,
 `-DTUNE_CPU=none`, OVERRIDE_VERSION `FEX-2610-aurora-g3ad7fcd`,
 plus the separate Steam compatibility tool build ("FEX (Aurora)",

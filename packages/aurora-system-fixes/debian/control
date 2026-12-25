@@ -11,6 +11,7 @@ Package: aurora-system-fixes
 Architecture: all
 Multi-Arch: foreign
 Depends: systemd, udev, bluez (>= 5.87), ethtool, iw, procps,
+ systemd-zram-generator | zram-tools,
  aurora-panel-nits, aurora-nvram, aurora-btsync, aurora-control, ${misc:Depends}
 Description: Aurora system drop-ins awaiting named upstream fixes
  systemd, udev and GSettings defaults for Apple Silicon Macs, each
@@ -20,6 +21,7 @@ Description: Aurora system drop-ins awaiting named upstream fixes
   - wake for network access while on the power adapter, as on macOS;
   - trackpad clicks played by the host where the trackpad has an actuator;
   - the Mission Control key opening the GNOME overview;
+  - compressed swap in RAM, sized as on Fedora;
   - a reboot or kexec watchdog within the Apple watchdog's range;
   - PCIe ASPM substates and no realtime utilization floor;
   - ordering fixes for DrKonqi's user units, the NetworkManager dispatcher
