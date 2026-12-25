@@ -1,10 +1,46 @@
 #!/bin/sh
 # aurora-old-kernels: from 7.4 on every Aurora kernel is a package of its own,
-# and apt removes old ones only on "autoremove", which nobody has to run (Ubuntu's
-# PackageKit even marks them as wanted). Keep /boot from filling up: once the
-# newest kernel runs, purge all but it and the one before.
+# and apt removes old ones only on "autoremove", which nobody has to run.
+# Keep /boot from filling up: once the newest kernel runs, purge old
+# auto-installed kernels while keeping the two newest, the running one, the
+# kernel of the last boot before the current one, and any kernel that is held,
+# pinned in apt preferences, manually installed, or chosen by GRUB or
+# update-aura.
 set -eu
 running=${AURORA_RUNNING_KERNEL:-$(uname -r)}
+state=${AURORA_BOOTED_KERNELS:-/var/lib/aurora/booted-kernels}
+seen=${AURORA_SEEN_KERNELS:-/var/lib/aurora/seen-kernels}
+root=${AURORA_ROOT:-/}
+
+current=''
+previous=''
+if [ -r "$state" ]; then
+    {
+        IFS= read -r current || true
+        IFS= read -r previous || true
+    } < "$state"
+fi
+
+record_boot() {
+    case $running in *aurora*) ;; *) return 0 ;; esac
+    [ "$current" != "$running" ] || return 0
+    previous=$current
+    current=$running
+    dir=${state%/*}
+    [ "$dir" = "$state" ] || mkdir -p "$dir"
+    tmp=$state.tmp.$$
+    if {
+        if [ -n "$previous" ]; then
+            printf '%s\n%s\n' "$current" "$previous"
+        else
+            printf '%s\n' "$current"
+        fi
+    } > "$tmp" && mv -f "$tmp" "$state"; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
 
 # Installed kernels, newest first.
 kernels() {
@@ -15,21 +51,503 @@ kernels() {
         done | sort -k2,2Vr
 }
 
+# Ubuntu's PackageKit marks every kernel an update brings as manually installed,
+# so that mark alone does not say that somebody wants to keep it. At a start,
+# take it off the kernels that are newer than all known ones, and remember them:
+# a mark set after that is the owner's. The first run only takes note of what is
+# installed, and nothing is marked while dpkg runs.
+note_kernels() {
+    names=$(kernels | while read -r _status _version package; do echo "$package"; done)
+    [ -n "$names" ] || return 0
+    if [ -s "$seen" ]; then
+        [ -z "${DPKG_MAINTSCRIPT_NAME:-}" ] || return 0
+        new=''
+        for package in $names; do
+            ! grep -qxF "$package" "$seen" || break
+            new="$new $package linux-headers-${package#linux-image-}"
+        done
+        if [ -n "$new" ]; then
+            marked=$(apt-mark showmanual 'linux-image-[0-9]*' 'linux-headers-[0-9]*') || return 1
+            unmark=''
+            for package in $marked; do
+                case " $new " in *" $package "*) unmark="$unmark $package" ;; esac
+            done
+            # shellcheck disable=SC2086
+            [ -z "$unmark" ] || apt-mark auto $unmark >/dev/null || return 1
+        fi
+    fi
+    mkdir -p "${seen%/*}"
+    { [ ! -f "$seen" ] || cat "$seen"; echo "$names"; } | sort -u > "$seen.tmp.$$" && sync "$seen.tmp.$$" && mv -f "$seen.tmp.$$" "$seen"
+}
+
+case ${1:-} in
+    --record)
+        record_boot
+        note_kernels || echo "could not take note of the installed kernels" >&2
+        exit 0
+        ;;
+    '')
+        record_boot
+        ;;
+    *)
+        echo "usage: aurora-old-kernels [--record]" >&2
+        exit 2
+        ;;
+esac
+
+installed=$(kernels)
+[ -n "$installed" ] || exit 0
+
+# Fast exit if the newest kernel is not running yet, or <= 2 kernels exist.
+first_pkg='' total=0
+while read -r _status _version package; do
+    [ -n "$package" ] || continue
+    total=$((total + 1))
+    [ -n "$first_pkg" ] || first_pkg=$package
+done <<EOF
+$installed
+EOF
+if [ "$first_pkg" != "linux-image-$running" ]; then
+    echo "the newest kernel ($first_pkg) does not run yet; keeping all"
+    exit 0
+fi
+[ "$total" -gt 2 ] || exit 0
+
+# Manually installed kernels and headers are never removed.
+manual=$(apt-mark showmanual 'linux-image-[0-9]*' 'linux-headers-[0-9]*') || {
+    echo "not removing old kernels: apt-mark showmanual failed" >&2
+    exit 1
+}
+
+# Packages protected by apt preferences pins, GRUB selection, or update-aura DTBS.
+configured=$(
+    AURORA_INSTALLED=$installed python3 - "$root" <<'PY'
+import fnmatch
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(sys.argv[1])
+APT_PREF_NAME = re.compile(r'^[A-Za-z0-9_.-]+$')
+GRUB_DROPIN_NAME = '49-aurora-kernel-first.cfg'
+AURORA_LOOP_RC = (
+    "for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$'"
+    " | sed 's/-rc/~rc/' | LC_ALL=C sort -V | sed 's/~rc/-rc/'); do"
+)
+AURORA_LOOP = (
+    "for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora* 2>/dev/null | grep -E -e '-aurora[0-9]*$' | sort -V); do"
+)
+AURORA_LOOP_OLD = 'for aurora_kernel in $(ls -1 /boot/vmlinuz-*-aurora 2>/dev/null | sort -V); do'
+AURORA_INITRD = '[ -e "/boot/initrd.img-${aurora_kernel#/boot/vmlinuz-}" ] || continue'
+AURORA_DROPINS = {
+    (AURORA_LOOP_RC, AURORA_INITRD),
+    (AURORA_LOOP_RC,),
+    (AURORA_LOOP, AURORA_INITRD),
+    (AURORA_LOOP,),
+    (AURORA_LOOP_OLD,),
+}
+AURORA_DROPIN_START = ('if [ -z "${GRUB_TOP_LEVEL-}" ]; then',)
+AURORA_DROPIN_END = (
+    'GRUB_TOP_LEVEL=$aurora_kernel',
+    'done',
+    'unset aurora_kernel',
+    'fi',
+)
+SHELL_ASSIGN = re.compile(
+    r"""^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(?:'([^']*)'|"([^"]*)"|([^\s#"'`]*))(?:\s*(?:#.*)?)?$"""
+)
+SHELL_UNSET = re.compile(r'^\s*unset\s+(.+?)(?:\s*(?:#.*)?)?$')
+CONTROL_FLOW = re.compile(r'^(?:if|elif|else|for|while|until|case)\b')
+
+
+def rpath(rel):
+    return ROOT / rel.lstrip('/')
+
+
+def fail(msg):
+    print(f'not removing old kernels: {msg}', file=sys.stderr)
+    sys.exit(1)
+
+
+def is_shipped_aurora_dropin(path):
+    if not path.is_file():
+        return False
+    active = tuple(
+        stripped
+        for raw in path.read_text(errors='replace').splitlines()
+        if (stripped := raw.strip()) and not stripped.startswith('#')
+    )
+    return any(active == AURORA_DROPIN_START + lines + AURORA_DROPIN_END for lines in AURORA_DROPINS)
+
+
+def apply_shell_config(path, state, tracked, fail_dynamic):
+    if not path.is_file():
+        return
+    active = [
+        (raw, stripped)
+        for raw in path.read_text(errors='replace').splitlines()
+        if (stripped := raw.strip()) and not stripped.startswith('#')
+    ]
+    dyn_re = {
+        name: re.compile(rf'(?:^|[\s;|&]){re.escape(name)}=')
+        for name in fail_dynamic
+    }
+    has_cf = any(CONTROL_FLOW.match(stripped) for _, stripped in active)
+    if has_cf:
+        for name, rx in dyn_re.items():
+            if any(
+                rx.search(stripped)
+                or ((m := SHELL_UNSET.match(raw)) and name in m[1].split())
+                for raw, stripped in active
+            ):
+                fail(f'dynamic {name} in {path.name} cannot be evaluated')
+    for raw, stripped in active:
+        unset_m = SHELL_UNSET.match(raw)
+        if unset_m:
+            for name in unset_m[1].split():
+                if name in tracked:
+                    state[name] = ''
+            continue
+        assign = SHELL_ASSIGN.match(raw)
+        if assign:
+            name = assign[1]
+            if name not in tracked:
+                continue
+            single_q, double_q, bare = assign[2], assign[3], assign[4]
+            if single_q is not None:
+                value = single_q
+            elif double_q is not None:
+                if '$' in double_q or '`' in double_q:
+                    if name in fail_dynamic:
+                        fail(f'dynamic {name} in {path.name} cannot be evaluated')
+                    continue
+                value = double_q
+            else:
+                if '$' in bare or '`' in bare:
+                    if name in fail_dynamic:
+                        fail(f'dynamic {name} in {path.name} cannot be evaluated')
+                    continue
+                value = bare
+            state[name] = value
+        else:
+            for name, rx in dyn_re.items():
+                if rx.search(stripped):
+                    fail(f'dynamic {name} in {path.name} cannot be evaluated')
+
+
+def extract_vmlinuz_release(path_str):
+    norm = os.path.normpath(path_str.strip())
+    base = os.path.basename(norm)
+    if base.startswith('vmlinuz-') and len(base) > len('vmlinuz-'):
+        return base[len('vmlinuz-'):]
+    return None
+
+
+def parse_grub_cfg(path):
+    if not path.is_file():
+        return []
+    entries = []
+    stack = []
+    header_re = re.compile(r"""^\s*(menuentry|submenu)\s+(?:'([^']*)'|"([^"]*)")(.*)\{\s*$""")
+    id_re = re.compile(r"""\$menuentry_id_option\s+(?:'([^']*)'|"([^"]*)"|([^\s{}]+))""")
+    linux_re = re.compile(r"""^\s*linux(?:efi|16)?\s+(\S+)""")
+    for raw in path.read_text(errors='replace').splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        hm = header_re.match(raw)
+        if hm:
+            kind = hm[1]
+            title = hm[2] if hm[2] is not None else hm[3]
+            rest = hm[4]
+            idm = id_re.search(rest)
+            eid = (idm[1] or idm[2] or idm[3]) if idm else ''
+            node = {'kind': kind, 'title': title, 'id': eid, 'children': [], 'kernels': [], 'depth': 1}
+            if stack:
+                stack[-1]['children'].append(node)
+            else:
+                entries.append(node)
+            stack.append(node)
+            continue
+        if stack:
+            lm = linux_re.match(raw)
+            if lm and stack[-1]['kind'] == 'menuentry':
+                rel = extract_vmlinuz_release(lm[1])
+                if rel:
+                    stack[-1]['kernels'].append(rel)
+            opens = stripped.count('{')
+            closes = stripped.count('}')
+            stack[-1]['depth'] += opens - closes
+            while stack and stack[-1]['depth'] <= 0:
+                rem = -stack[-1]['depth']
+                stack.pop()
+                if stack and rem:
+                    stack[-1]['depth'] -= rem
+    return entries
+
+
+def resolve_grub_entry(entries, spec):
+    if not entries or not spec:
+        return []
+    parts = spec.split('>')
+    level = entries
+    node = None
+    for part in parts:
+        part = part.strip()
+        matched = None
+        if part.isdigit():
+            idx = int(part)
+            if 0 <= idx < len(level):
+                matched = level[idx]
+        if matched is None:
+            for item in level:
+                if part in (item['title'], item['id']):
+                    matched = item
+                    break
+        if matched is None:
+            return []
+        node = matched
+        level = matched['children']
+    if node is None:
+        return []
+    if node['kind'] == 'menuentry':
+        return list(node['kernels'])
+    # Submenu selected without child: protect its first entry.
+    cur = node
+    while cur['children']:
+        cur = cur['children'][0]
+    return list(cur['kernels'])
+
+
+def match_release_tokens(text, releases):
+    found = set()
+    for rel in releases:
+        if re.search(
+            rf'(?:(?<![A-Za-z0-9._+-])|(?<=gnulinux-)|(?<=vmlinuz-)){re.escape(rel)}(?![A-Za-z0-9._+]|-(?:[0-9]|rc|aurora))',
+            text,
+        ):
+            found.add(rel)
+    return found
+
+
+def apt_preference_files():
+    files = []
+    main = rpath('/etc/apt/preferences')
+    if main.is_file():
+        files.append(main)
+    pref_dir = rpath('/etc/apt/preferences.d')
+    if pref_dir.is_dir():
+        for path in sorted(pref_dir.iterdir()):
+            if not path.is_file():
+                continue
+            name = path.name
+            if APT_PREF_NAME.fullmatch(name) and ('.' not in name or name.endswith('.pref')):
+                files.append(path)
+    return files
+
+
+def apt_pinned_packages(candidates):
+    pinned = set()
+    architecture = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
+    if not architecture:
+        fail('unknown native architecture')
+    for path in apt_preference_files():
+        text = path.read_text(errors='replace')
+        for stanza in re.split(r'\r?\n[ \t]*\r?\n', text.strip()):
+            fields = {}
+            key = None
+            for line in stanza.splitlines():
+                if not line or line.startswith('#'):
+                    continue
+                if line.startswith((' ', '\t')):
+                    if key:
+                        fields[key] += ' ' + line.strip()
+                    continue
+                name, sep, value = line.partition(':')
+                key = name.strip().lower() if sep else None
+                if key:
+                    fields[key] = value.strip()
+            pkg_field = fields.get('package', '')
+            prio_raw = fields.get('pin-priority', '')
+            if not pkg_field or not prio_raw:
+                continue
+            try:
+                prio = int(prio_raw)
+            except ValueError:
+                continue
+            if prio <= 0:
+                continue
+            for pat in pkg_field.split():
+                # Architecture qualifiers are outside the package glob or /regex/.
+                base, sep, arch = pat.rpartition(':')
+                if sep and re.fullmatch(r'[a-z0-9][a-z0-9-]*', arch):
+                    if arch not in (architecture, 'any', 'native'):
+                        continue
+                    pat = base
+                if pat == '*':
+                    continue
+                if len(pat) >= 2 and pat.startswith('/') and pat.endswith('/'):
+                    try:
+                        rx = re.compile(pat[1:-1])
+                    except re.error:
+                        continue
+                    for pkg in candidates:
+                        if rx.search(pkg):
+                            pinned.add(pkg)
+                else:
+                    for pkg in candidates:
+                        if fnmatch.fnmatchcase(pkg, pat):
+                            pinned.add(pkg)
+    return pinned
+
+
+installed_imgs = []
+for line in os.environ.get('AURORA_INSTALLED', '').splitlines():
+    parts = line.split()
+    if len(parts) >= 3:
+        installed_imgs.append(parts[2])
+
+releases = [pkg[len('linux-image-'):] for pkg in installed_imgs if pkg.startswith('linux-image-')]
+candidates = set(installed_imgs) | {f'linux-headers-{rel}' for rel in releases}
+protected = set()
+
+# 1. APT preferences pins.
+protected.update(apt_pinned_packages(candidates))
+
+# 2. GRUB configuration (/etc/default/grub and /etc/default/grub.d/*.cfg).
+grub_state = {}
+apply_shell_config(
+    rpath('/etc/default/grub'), grub_state,
+    tracked=('GRUB_DEFAULT', 'GRUB_TOP_LEVEL'),
+    fail_dynamic=('GRUB_TOP_LEVEL',),
+)
+grub_d = rpath('/etc/default/grub.d')
+if grub_d.is_dir():
+    for path in sorted(grub_d.glob('*.cfg')):
+        if path.name == GRUB_DROPIN_NAME and is_shipped_aurora_dropin(path):
+            continue
+        apply_shell_config(
+            path, grub_state,
+            tracked=('GRUB_DEFAULT', 'GRUB_TOP_LEVEL'),
+            fail_dynamic=('GRUB_TOP_LEVEL',),
+        )
+
+top_level = grub_state.get('GRUB_TOP_LEVEL', '')
+if top_level:
+    rel = extract_vmlinuz_release(top_level)
+    if rel:
+        protected.add(f'linux-image-{rel}')
+
+# Collect chosen GRUB menu specs (GRUB_DEFAULT, grubenv next_entry/saved_entry).
+grub_specs = []
+grub_default = grub_state.get('GRUB_DEFAULT')
+if grub_default and grub_default != 'saved':
+    grub_specs.append(grub_default)
+elif not grub_default:
+    grub_specs.append('0')
+
+for env_rel in ('/boot/grub/grubenv', '/boot/grub2/grubenv'):
+    env_path = rpath(env_rel)
+    if not env_path.is_file():
+        continue
+    env_vals = {}
+    for line in env_path.read_text(errors='replace').splitlines():
+        if not line or line.startswith('#'):
+            continue
+        k, sep, v = line.partition('=')
+        if sep:
+            env_vals[k.strip()] = v.strip()
+    if env_vals.get('next_entry'):
+        grub_specs.append(env_vals['next_entry'])
+    if env_vals.get('saved_entry') and (grub_default in (None, 'saved')):
+        grub_specs.append(env_vals['saved_entry'])
+
+grub_entries = []
+for cfg_rel in ('/boot/grub/grub.cfg', '/boot/grub2/grub.cfg'):
+    cfg_path = rpath(cfg_rel)
+    if cfg_path.is_file():
+        grub_entries = parse_grub_cfg(cfg_path)
+        if grub_entries:
+            break
+
+for spec in grub_specs:
+    for rel in match_release_tokens(spec, releases):
+        protected.add(f'linux-image-{rel}')
+    for rel in resolve_grub_entry(grub_entries, spec):
+        protected.add(f'linux-image-{rel}')
+
+# 3. /boot/grub/custom.cfg (and grub2).
+for custom_rel in ('/boot/grub/custom.cfg', '/boot/grub2/custom.cfg'):
+    custom_path = rpath(custom_rel)
+    if not custom_path.is_file():
+        continue
+    for raw in custom_path.read_text(errors='replace').splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        for m in re.finditer(r'vmlinuz-([A-Za-z0-9._+-]+)', stripped):
+            protected.add(f'linux-image-{m[1]}')
+        if 'default' in stripped:
+            for rel in match_release_tokens(stripped, releases):
+                protected.add(f'linux-image-{rel}')
+
+# 4. update-aura DTBS override (/etc/default/update-m1n1 | update-aura.legacy, then update-aura).
+ua_state = {}
+legacy = rpath('/etc/default/update-m1n1')
+if not legacy.is_file():
+    legacy = rpath('/etc/default/update-aura.legacy')
+apply_shell_config(legacy, ua_state, tracked=('DTBS',), fail_dynamic=('DTBS',))
+apply_shell_config(rpath('/etc/default/update-aura'), ua_state, tracked=('DTBS',), fail_dynamic=('DTBS',))
+dtbs = ua_state.get('DTBS', '')
+if dtbs:
+    for token in dtbs.split():
+        norm = os.path.normpath(token)
+        m = re.match(r'^/(?:usr/)?lib/modules/([^/]+)(?:/|$)', norm)
+        if m:
+            protected.add(f'linux-image-{m[1]}')
+        m2 = re.match(r'^/boot/dtb-([^/]+)(?:/|$)', norm)
+        if m2:
+            protected.add(f'linux-image-{m2[1]}')
+
+for pkg in sorted(protected):
+    print(pkg)
+PY
+) || exit 1
+
+is_protected() {
+    case "$protected_list" in
+        *"
+$1
+"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+protected_list="
+${manual}
+${configured}
+"
+
 count=0 remove=''
 while read -r status version package; do
     [ -n "$package" ] || continue
     count=$((count + 1))
-    if [ "$count" = 1 ] && [ "$package" != "linux-image-$running" ]; then
-        echo "the newest kernel ($package) does not run yet; keeping all"
-        exit 0
-    fi
-    # The two newest, the running one and one on hold stay.
-    [ "$count" -gt 2 ] && [ "$package" != "linux-image-$running" ] && [ "$status" = ii ] || continue
+    # The two newest, the running one, the previous booted one, any held,
+    # manually installed, pinned, or GRUB/update-aura-chosen kernel stay.
+    [ "$count" -gt 2 ] && [ "$package" != "linux-image-$running" ] \
+        && { [ -z "$previous" ] || [ "$package" != "linux-image-$previous" ]; } \
+        && [ "$status" = ii ] \
+        && ! is_protected "$package" || continue
     remove="$remove $package"
     headers=linux-headers-${package#linux-image-}
-    [ "$(dpkg-query -W -f '${db:Status-Abbrev}' "$headers" 2>/dev/null)" != 'ii ' ] || remove="$remove $headers"
+    if [ "$(dpkg-query -W -f '${db:Status-Abbrev}' "$headers" 2>/dev/null)" = 'ii ' ] \
+        && ! is_protected "$headers"; then
+        remove="$remove $headers"
+    fi
 done <<EOF
-$(kernels)
+$installed
 EOF
 [ -n "$remove" ] || exit 0
 
