@@ -1,10 +1,10 @@
 {
   "source": "aurora-proton",
-  "version": "11.9+aurora9",
+  "version": "11.9+aurora10",
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 22fc93e530a to match fex-emu.\nUpdate aurora-steam-native Wine patches to eba36db5d8d1, adding win32u message-poll yield (#81), shared unaligned image sections (#82, shipping files/bin-arm64/wineserver), and short yield backoff (#79).\nSwitch vkd3d-proton to aurora-silicon/vkd3d-proton 1c37226c5e39 (includes the Borealis stack, #10 pure-UAV compression, #13 placed-texture VA/bindless fixes, narrow compute-burst barriers, and #15 RT extension gating; keeps GE's swapchain-drain patch).",
+  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 490e0593794 to match fex-emu.\nUnify aurora-steam-native Wine patches on 6ef14deeeb13 (#63 GE-Proton11-9 ntdll sync, #84 wine-arm64-fast-emulation-return.patch right after slim-syscall-dispatcher), dropping the separate yield_backoff_commit overlay.\nSwitch DXVK to aurora-silicon/dxvk c729a40ec1cd (#1/#2/#4/#5/#6/#7/#8/#9/#10, dropping the three absorbed GE patches and two aurora-steam-native patches) and bump vkd3d-proton to aurora-silicon/vkd3d-proton b24492091c81 (#16/#17).",
   "alarm": [
     "aurora-proton"
   ],

@@ -60,8 +60,10 @@ Description: Native ARM64 Proton with Wine, FEX, DXVK and vkd3d-proton fixes
  libraries (libarm64ecfex.{dll,so} and libwow64fex.{dll,so}) built from the
  pinned FEX fork sources aligned with fex-emu, and ARM64X vkd3d-proton
  (d3d12.dll and d3d12core.dll) built with Aurora's Borealis patches.
- ARM64X DXVK includes GE's patches plus Aurora's D3D11 event-query routing
- and storage allocation fixes.
+ ARM64X DXVK is built from aurora-silicon/dxvk (Borealis direct swapchain
+ present, D3D11 event-query flush/routing, TBDR render-pass load/store elision
+ and explicit WAR barriers, storage allocation fixes, and Wine-Wayland
+ swapchain/HDR fixes) plus the remaining GE patches.
  .
  Every replacement is verified at build time against GE-Proton11-9's original
  exports, imports, runtime libraries and symbol version floor. GE's runtime
