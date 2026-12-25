@@ -68,12 +68,12 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 
 ### Presets
 
-An install's first boot applies every preset in enable-only mode. On Debian, maintainer scripts enable units at installation without consulting presets, and Debian ships no `99-default.preset`. Without one, that first boot would enable every installed unit nobody chose.
+An install's first boot applies every preset in enable-only mode. Debian ships no `99-default.preset`. Without a rule for the rest, that first boot would enable every installed unit nobody chose.
 
 `aurora-boot` carries these presets:
 
 - `80-aurora-image.preset`: alarm-aurora's units, with Debian's names.
-- `81-aurora-image-enable.preset`: the units the image keeps on, which Debian's maintainer scripts enable without consulting presets:
+- `81-aurora-image-enable.preset`: the units the image keeps on, which Debian's packages enable:
   - NetworkManager, systemd-resolved and Bluetooth;
   - the display managers and Plasma's first-run setup;
   - `polkit-agent-helper.socket`: Debian's polkitd (127 and later) installs `polkit-agent-helper-1` without the set-user-ID bit on systemd systems and reaches it only through this socket, so with it off no graphical authentication prompt works (`check-basics.py`'s privileges check);
@@ -83,9 +83,8 @@ An install's first boot applies every preset in enable-only mode. On Debian, mai
   - Debian's maintenance jobs: apt's daily timers, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim`, `logrotate`, `man-db` and `fwupd-refresh`.
 
   Debian's ifupdown (`networking.service`) stays off, because NetworkManager runs the network.
-- `99-aurora-default.preset` (`disable *`): the disable-everything rule Arch and Fedora ship as `99-default.preset`.
 
-The build applies the presets in full before enabling the image's own units, so nothing a maintainer script enabled stays on unless a preset names it. A full pass also drops `/etc/systemd/system/default.target`, which the build sets afterwards.
+The build adds `disable *` only while it runs (`scripts/image-presets start`) and applies the presets in full before enabling the image's own units, so nothing a maintainer script enabled stays on unless a preset names it. At the end it replaces that rule with `/etc/systemd/system-preset/99-aurora-image.preset`, a list of the units the finished image leaves off (`scripts/image-presets finish`). Debian's maintainer scripts ask the presets when a package is first installed, so a wildcard on the installed system would keep every service installed later off. A full pass also drops `/etc/systemd/system/default.target`, which the build sets afterwards.
 
 At the end, the build runs two checks, and the finalizer runs the same two:
 - applying the presets in enable-only mode, as the first boot does, must change nothing;

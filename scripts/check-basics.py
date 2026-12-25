@@ -298,9 +298,8 @@ def check_time(root):
     return 'no network time service (systemd-timesyncd, chrony or ntpsec) is installed'
 
 
-# Units Debian's packages enable on a desktop, which a full preset pass with
-# 99-aurora-default.preset turns off unless 81-aurora-image-enable.preset
-# names them: without them GNOME Settings shows "No Print Service".
+# Units Debian's packages enable on a desktop. The image build turns them off
+# unless 81-aurora-image-enable.preset names them; without them GNOME Settings shows "No Print Service".
 PRINTING_UNITS = (('cups.socket', 'sockets.target.wants'),
                   ('cups.path', 'multi-user.target.wants'),
                   ('avahi-daemon.service', 'multi-user.target.wants'))

@@ -25,5 +25,5 @@ override_dh_auto_install:
 	ln -s ../aurora-old-kernels.timer $(PKG)/usr/lib/systemd/system/timers.target.wants/aurora-old-kernels.timer
 	install -Dm755 debian/zzz-aurora-restart $(PKG)/etc/kernel/postinst.d/zzz-aurora-restart
 	install -Dm644 -t $(PKG)/usr/lib/systemd/system-preset preset/80-aurora-image.preset \
-	  preset/81-aurora-image-enable.preset preset/85-aurora-enable.preset preset/99-aurora-default.preset
+	  preset/81-aurora-image-enable.preset preset/85-aurora-enable.preset
 	install -Dm644 preset/user/85-aurora-enable.preset $(PKG)/usr/lib/systemd/user-preset/85-aurora-enable.preset
