@@ -153,7 +153,7 @@ cp "$root/packages/aurora-archive-keyring/aurora.pref" "$mountroot/etc/apt/prefe
 # every update, which would undo the hardened core image.
 packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot aurora-firstboot aurora-firmware
   aura uboot-aurora update-aura grub-efi-arm64-bin grub2-common dracut cryptsetup-bin systemd-cryptsetup
-  btrfs-progs python3 network-manager wpasupplicant bluez wireless-regdb firmware-linux aurora-sep fprintd libpam-fprintd
+  btrfs-progs python3 network-manager systemd-timesyncd wpasupplicant bluez wireless-regdb firmware-linux aurora-sep fprintd libpam-fprintd
   avd-fw libva-v4l2-request upower mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 mesa-aurora-fex-guest
   aurora-system-fixes aurora-logos aurora-audio alsa-utils alsa-ucm-conf-aurora aurora-bless
   aurora-nvram aurora-btsync aurora-wifisync aurora-panel-nits aurora-camera-denoise aurora-kbd-light aurora-wifi-firmware lzfse
@@ -231,6 +231,11 @@ fi
 for package in alsa-ucm-conf-aurora aurora-audio linux-image-aurora update-aura; do
   chroot "$mountroot" dpkg-query -W "$package"
 done
+# The boot chain must be the pinned one: a snapshot that does not carry the
+# pinned U-Boot or kernel yet installs the older package without a word.
+pin_args=()
+[[ $channel != edge ]] || pin_args=(--edge)
+python3 "$root/scripts/check-boot-pins.py" --root "$mountroot" "${pin_args[@]}"
 for package in alsa-ucm-conf-asahi asahi-audio asahi-scripts sddm; do
   if chroot "$mountroot" dpkg-query -W -f '${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
     echo "$package is installed beside Aurora's stack" >&2; exit 1
@@ -295,6 +300,10 @@ sed -i 's|^SHELL=/bin/sh$|SHELL=/bin/bash|' "$mountroot/etc/default/useradd"
 grep -qx 'SHELL=/bin/bash' "$mountroot/etc/default/useradd"
 rm -f "$mountroot/etc/ssh/"ssh_host_* "$mountroot/var/lib/systemd/random-seed" "$mountroot/etc/hostname"
 printf 'uninitialized\n' > "$mountroot/etc/machine-id"
+# GNOME's setup has no page for the computer's name; without one the Mac would be
+# "localhost". Start with the name the text wizard proposes. Plasma's setup and
+# the wizard ask.
+[[ $desktop != gnome ]] || printf 'aurora\n' > "$mountroot/etc/hostname"
 # The keys that brltty and ssl-cert make when they are installed go too:
 # aurora-install-keys makes them on each Mac at its first boot.
 rm -f "$mountroot/etc/brlapi.key" "$mountroot/etc/ssl/private/ssl-cert-snakeoil.key" \
@@ -380,6 +389,8 @@ mkdir -p "$mountroot/boot/efi/m1n1"
 # In the C locale t6040-j616s-tether.dtb sorts before t6040-j616s.dtb, and aura
 # boots the last tree of a board, so the board's main tree has to come last.
 LC_ALL=C chroot "$mountroot" update-aura /boot/efi/m1n1/boot.bin
+# Stage 2 carries the pinned U-Boot commit (its banner's -g<commit>).
+python3 "$root/scripts/check-boot-pins.py" --boot-bin "$mountroot/boot/efi/m1n1/boot.bin"
 monitor_free=false
 if [[ -e $mountroot/usr/share/aura/monitor-free ]]; then monitor_free=true; fi
 
@@ -472,6 +483,8 @@ done
 if $monitor_free; then
   python3 "$root/scripts/prepare-ctxr-stage2.py" "$root/out/$profile-installer/esp/m1n1"
 fi
+# The installer's ESP, as shipped, carries the pinned U-Boot.
+python3 "$root/scripts/check-boot-pins.py" --boot-bin "$root/out/$profile-installer/esp/m1n1/boot.bin"
 # GRUB finds /boot by UUID on the startup disk only, in the files the
 # installer writes; also verify the sealed root filesystem image itself.
 python3 "$root/scripts/check-basics.py" --profile "$desktop" --esp "$root/out/$profile-installer/esp" \
