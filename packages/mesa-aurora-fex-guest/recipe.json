@@ -1,11 +1,11 @@
 {
   "source": "mesa-aurora-fex-guest",
-  "version": "27.0.0~devel.202612232225.6e98bc6c876-1",
+  "version": "27.0.0~devel.202612240911.203ffb6c617-1",
   "kind": "upstream",
   "upstream": {
     "pin": "mesa-aurora-fex-guest"
   },
-  "changes": "Update Mesa to 6e98bc6c876: 64-bit x86 programs get OpenGL in Steam's container again.\nUpdate Mesa to 31cd8f72b07: On Macs with M3 and M4, a program that computes on the graphics chip could now and then read old data, without any message; on Macs with M1 and M2 only with two queues. This should no longer happen.\nUpdate Mesa to 11abc4b3046: MacBook Pro with M6: the desktop no longer stays black except for the mouse pointer.\nAurora's x86_64 Mesa (aurora-silicon/mesa 6e98bc6c876, the same commit as the host mesa) as the FEX guest graphics layer with PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk) drivers alongside Asahi, Borealis, Zink and softpipe, and aurora-fex-mesa.service.\nRevision 2 checks the guest Vulkan driver as libvulkan_aurora.so or libvulkan_asahi.so, whichever Mesa builds.",
+  "changes": "Update Mesa to 203ffb6c617: Games with several ray generation shaders no longer lose the GPU on M4 with drm/asahi (Ace Combat 8 demo). OpenGL keeps what was drawn earlier with antialiasing and several color targets, and copies inside one texture give the right pixels. A query no longer reports success with the value 0. Shaders that read a multisampled texture with an offset compile on M3 and later. Min/max samplers give the right values on cube maps and custom borders on M1 and M2. The end of a constant buffer no longer reads as 0 on Macs without soft faults.\nUpdate Mesa to 6e98bc6c876: 64-bit x86 programs get OpenGL in Steam's container again.\nUpdate Mesa to 31cd8f72b07: On Macs with M3 and M4, a program that computes on the graphics chip could now and then read old data, without any message; on Macs with M1 and M2 only with two queues. This should no longer happen.\nUpdate Mesa to 11abc4b3046: MacBook Pro with M6: the desktop no longer stays black except for the mouse pointer.\nAurora's x86_64 Mesa (aurora-silicon/mesa 203ffb6c617, the same commit as the host mesa) as the FEX guest graphics layer with PCIe eGPU Gallium (radeonsi, r600, r300, iris, crocus, nouveau) and Vulkan (amd/RADV with 16 KiB pad-page fix, intel/ANV, intel_hasvk) drivers alongside Asahi, Borealis, Zink and softpipe, and aurora-fex-mesa.service.\nRevision 2 checks the guest Vulkan driver as libvulkan_aurora.so or libvulkan_asahi.so, whichever Mesa builds.",
   "alarm": [
     "mesa-aurora-fex-guest"
   ],
