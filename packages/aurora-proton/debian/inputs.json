@@ -3,8 +3,8 @@
   "ge_commit": "01bfbf67b35418fdd705f2be09e0bfb43eece24b",
   "wine_commit": "981e2f0b9007fd70a6e0ed6119cb18f4164e26f9",
   "staging_commit": "6cc805ea57132eeaf44764e9213823c9b8d0d300",
-  "fex_commit": "d3b32e2eb2f8e104ae3b9f28aa1ca752b801f3f0",
-  "vkd3d_commit": "5de423474aa66cea099385d19b66506b3ae6600d",
+  "fex_commit": "0b43167b5989f7d3c4fa72b9f5224153f280ce29",
+  "vkd3d_commit": "bdbbec853205ee8f2e0cef0eb6b0170104583460",
   "steam_native_commit": "6ef14deeeb138eed85cc2fef336ddbdecd71f7dd",
   "llvm_mingw_archive": "llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64.tar.xz",
   "ge_archive": "GE-Proton11-9-aarch64.tar.gz",
@@ -174,9 +174,9 @@
       "sha256": "6d9442ead9ace3b3e4c3389bfef69f93f873305e0705e6cc60978ac895320872"
     },
     {
-      "filename": "fex-d3b32e2eb2f8e104ae3b9f28aa1ca752b801f3f0.tar.gz",
-      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/d3b32e2eb2f8e104ae3b9f28aa1ca752b801f3f0",
-      "sha256": "b48757d8795a553dd9c03935538c08d032101b25d8a4f3ee1feebafcd240d968"
+      "filename": "fex-0b43167b5989f7d3c4fa72b9f5224153f280ce29.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/fex/tar.gz/0b43167b5989f7d3c4fa72b9f5224153f280ce29",
+      "sha256": "f454787b498034f0796e598ce946a5e1e8936e80818a855e62d27e32e0f47926"
     },
     {
       "filename": "cpp-optparse-9f94388a339fcbb0bc95c17768eb786c85988f6e.tar.gz",
@@ -229,9 +229,9 @@
       "sha256": "34e71c085636fbc1726482996d92719d0a16e6a6097970ecf2990a27b3821162"
     },
     {
-      "filename": "vkd3d-proton-5de423474aa66cea099385d19b66506b3ae6600d.tar.gz",
-      "url": "https://codeload.github.com/aurora-silicon/vkd3d-proton/tar.gz/5de423474aa66cea099385d19b66506b3ae6600d",
-      "sha256": "a0cf36e6f1d01b73e515202c414fca2fb70cab81a5cf8734ded7b8cac7c2da3d"
+      "filename": "vkd3d-proton-bdbbec853205ee8f2e0cef0eb6b0170104583460.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/vkd3d-proton/tar.gz/bdbbec853205ee8f2e0cef0eb6b0170104583460",
+      "sha256": "b2d0782626ef9b0697a7b37471dd1ff2d0459bd13222d5032d88cb1d6f264103"
     },
     {
       "filename": "aurora-steam-native-6ef14deeeb138eed85cc2fef336ddbdecd71f7dd.tar.gz",

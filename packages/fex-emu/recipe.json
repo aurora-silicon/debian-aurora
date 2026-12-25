@@ -1,12 +1,12 @@
 {
   "source": "fex-emu",
-  "version": "2610+git202612251720.d3b32e2eb2f-1",
+  "version": "2610+git202612252051.0b43167b598-1",
   "kind": "upstream",
   "upstream": {
     "git": "fex-emu",
     "submodules": true
   },
-  "changes": "Update FEX to aurora-silicon/fex d3b32e2eb2f8 (incremental CodeBuffer turnover #359, inline ARM64 ClearICache #380, rare x86 fixes #361, ARM64EC fast exception guard & direct dispatch #382/#384, AVX high-loop promotion #385, Windows SMC host page size fix #387, inline SIMD leaf calls #388, and +55 follow-up commits incl. #366, #371, #372, #374, #375, #376, #377, #379, #381, #383, #386, #390, #391, #392, #393, #396).",
+  "changes": "Update FEX to aurora-silicon/fex 0b43167b5989 (incremental CodeBuffer turnover #359, inline ARM64 ClearICache #380, rare x86 fixes #361, ARM64EC fast exception guard & direct dispatch #382/#384, AVX high-loop promotion #385, Windows SMC host page size fix #387, inline SIMD leaf calls #388, and +55 follow-up commits incl. #366, #371, #372, #374, #375, #376, #377, #379, #381, #383, #386, #390, #391, #392, #393, #394, #395, #396, #398, #400, #403).",
   "alarm": [
     "fex-emu",
     "fex-emu-steam"
