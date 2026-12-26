@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612202008.048670c2edc-1",
+  "version": "1:0+git202612262001.46c1b9a2f3a-1",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Restore execute permissions on shader replay and driver query helpers in existing Steam installations (048670c2edc).",
+  "changes": "Bump aurora-steam-native to 46c1b9a2f3a3 (#83/#92 aurora-cpu-topology, #85 Wayland default, #87 full-disk start, #89 ~/.steam link check, #91 alert-spin setup wait).",
   "alarm": [
     "aurora-steam-native",
     "steam"
