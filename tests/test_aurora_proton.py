@@ -98,11 +98,9 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             'wine-arm64-el0-qpc.patch',
             'ge-proton11-9/wine-arm64-futex-queue-fast-wake.patch',
             'wine-ntdll-unwind-seqlock-cache.patch',
-            'wine-win32u-message-poll-yield.patch',
-            'wine-share-unaligned-image-sections.patch',
             'wine-arm64-yield-spin-backoff.patch',
         ])
-        self.assertEqual(len(inputs['vkd3d_patches']), 0)
+        self.assertEqual(len(inputs['vkd3d_patches']), 18)
 
         by_name = {item['filename']: item for item in inputs['downloads']}
         self.assertEqual(len(by_name), len(inputs['downloads']))
@@ -187,13 +185,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
         spec = json.loads((PROTON_DIR / 'debian/inputs.json').read_text())
         dispatcher = 'wine-arm64-slim-syscall-dispatcher.patch'
         verifier = 'ge-proton11-9/verify-ntdll.py'
-        backoff = [
-            'wine-arm64-yield-spin-backoff.patch',
-            'test-yield-spin-backoff.sh',
-            'yield-spin-backoff-test.c',
-            'wine-win32u-message-poll-yield.patch',
-            'wine-share-unaligned-image-sections.patch',
-        ]
+        backoff = ['wine-arm64-yield-spin-backoff.patch', 'test-yield-spin-backoff.sh', 'yield-spin-backoff-test.c']
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for key, names in [('steam_native_commit', [verifier, dispatcher]),
@@ -235,7 +227,6 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/ntdll.so': (b'orig-ntdll', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/winepulse.so': (b'orig-pulse', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/win32u.so': (b'orig-win32u', 0o755),
-                    'GE-Proton11-9-aarch64/files/bin-arm64/wineserver': (b'orig-wineserver', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/libarm64ecfex.so': (b'orig-ec-so', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-unix/libwow64fex.so': (b'orig-w64-so', 0o755),
                     'GE-Proton11-9-aarch64/files/lib/wine/aarch64-windows/libarm64ecfex.dll': (b'orig-ec-dll', 0o755),
@@ -261,7 +252,6 @@ class AuroraProtonRecipeTests(unittest.TestCase):
                 'ntdll.dll': b'new-pe',
                 'winepulse.so': b'new-pulse',
                 'win32u.so': b'new-win32u',
-                'wineserver': b'new-wineserver',
                 'fex/aarch64-unix/libarm64ecfex.so': b'new-ec-so',
                 'fex/aarch64-unix/libwow64fex.so': b'new-w64-so',
                 'fex/aarch64-windows/libarm64ecfex.dll': b'new-ec-dll',
@@ -281,20 +271,16 @@ class AuroraProtonRecipeTests(unittest.TestCase):
 
             manifest = write_manifest.build_manifest(source_dir, test_spec, inputs_dir, PROTON_DIR / 'debian', {})
             self.assertEqual(manifest['schema'], 2)
-            self.assertEqual(len(manifest['replacements']), 16)
+            self.assertEqual(len(manifest['replacements']), 15)
             self.assertEqual(manifest['ntdll_patches']['commit'], real_spec['steam_native_commit'])
-            self.assertEqual(manifest['ntdll_patches']['commit_overrides'], {
-                'proton/wine-arm64-yield-spin-backoff.patch': real_spec['yield_backoff_commit'],
-                'proton/wine-win32u-message-poll-yield.patch': real_spec['yield_backoff_commit'],
-                'proton/wine-share-unaligned-image-sections.patch': real_spec['yield_backoff_commit'],
-            })
+            self.assertEqual(manifest['ntdll_patches']['commit_overrides'],
+                             {'proton/wine-arm64-yield-spin-backoff.patch': real_spec['yield_backoff_commit']})
             self.assertEqual(manifest['ntdll_patches']['order'],
                              ['proton/' + name for name in real_spec['ntdll_patches']])
             self.assertEqual(len(manifest['ge_dxvk_patches']['order']), 10)
             self.assertEqual(manifest['dxvk_patches']['order'],
                              ['proton/dxvk-event-query-routing.patch', 'proton/dxvk-storage-oom.patch'])
-            self.assertEqual(len(manifest['vkd3d_patches']['order']), 0)
-            self.assertEqual(manifest['vkd3d_proton_repository'], 'https://github.com/aurora-silicon/vkd3d-proton')
+            self.assertEqual(len(manifest['vkd3d_patches']['order']), 18)
             self.assertEqual(manifest['fex_commit'], real_spec['fex_commit'])
 
             # Prepare with schema 1 so we exercise full extraction, 15-file replacement, and lease-based pruning.
@@ -337,7 +323,6 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual((target / 'files/lib/wine/aarch64-windows/ntdll.dll').read_bytes(), b'new-pe')
             self.assertEqual((target / 'files/lib/wine/aarch64-unix/ntdll.so').read_bytes(), b'new-ntdll')
             self.assertEqual((target / 'files/lib/wine/aarch64-unix/win32u.so').read_bytes(), b'new-win32u')
-            self.assertEqual((target / 'files/bin-arm64/wineserver').read_bytes(), b'new-wineserver')
             self.assertIn('Aurora-Proton11-9', (target / 'compatibilitytool.vdf').read_text())
             self.assertFalse(old_rev.exists(), 'uninstalled old revision should be pruned under exclusive lease')
             self.assertEqual((target / 'user_settings.py').read_text(), 'user_settings = {"PROTON_LOG": "1"}\n')

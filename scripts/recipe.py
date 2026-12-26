@@ -30,7 +30,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 MAINTAINER = 'Aurora Silicon <noreply@aurorasilicon.org>'
 DISTRIBUTION = 'aurora'
-VERSION = re.compile(r'(?:(?P<epoch>[0-9]+):)?(?P<upstream>[0-9][A-Za-z0-9.+~]*?)(?:-(?P<revision>[A-Za-z0-9.+~]+))?')
+VERSION = re.compile(r'(?:(?P<epoch>[0-9]+):)?(?P<upstream>[0-9][A-Za-z0-9.+~-]*?)(?:-(?P<revision>[A-Za-z0-9.+~]+))?')
 SOURCE = re.compile(r'[a-z0-9][a-z0-9.+-]+')
 KINDS = ('upstream', 'native', 'rebuild')
 IMMUTABLE_SNAPSHOT_MIRROR = re.compile(r'^https://snapshot\.debian\.org/archive/[^/]+/[0-9]{8}T[0-9]{6}Z/?$')
@@ -231,6 +231,11 @@ def pinned(upstream, sources):
         record = sources.get(upstream['pin'])
         if not record or not re.fullmatch(r'[0-9a-f]{40}', record.get('commit', '')):
             raise RecipeError(f'unknown or unpinned source {upstream["pin"]}')
+        if upstream.get('payload'):
+            # What the pinned commit's shared build produced, instead of its source.
+            if not re.fullmatch(r'[0-9a-f]{64}', record.get('payload_sha256', '')):
+                raise RecipeError(f'{upstream["pin"]}: no shared build is pinned')
+            return record['payload_url'], record['payload_sha256']
         slug = record['repository'].removeprefix('https://github.com/').removesuffix('.git')
         if slug == record['repository']:
             raise RecipeError(f'{upstream["pin"]}: only GitHub pins have a codeload archive')
@@ -550,7 +555,8 @@ def prepare(name, work, root=ROOT, cache=None, components=()):
             unpack(orig, tree, spec.get('strip', 1))
             # A pin's extra sources become Debian component tarballs
             # (orig-<key>), which dpkg-source unpacks in <key>/.
-            for key, extra in (sources[spec['pin']].get('extra_sources') or {}).items() if 'pin' in spec else ():
+            for key, extra in (sources[spec['pin']].get('extra_sources') or {}).items() \
+                    if 'pin' in spec and not spec.get('payload') else ():
                 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*', key):
                     raise RecipeError(f'{name}: extra source {key} is not a valid component name')
                 component = download(extra['source_url'], extra['sha256'], cache / 'sources')

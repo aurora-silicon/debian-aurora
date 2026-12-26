@@ -97,13 +97,13 @@ jobs:
     # full test coverage runs unmodified while other packages use Namespace.
     # The kernel and Mesa use Namespace's 32-core machines.
     # With AURORA_UBICLOUD_ARM64 on, the same arm64 recipes build on Ubicloud
-    # (kernel and Mesa only, 30 vCPU; the rest keep Namespace); deb_provenance.py accepts
+    # (Mesa only, 30 vCPU; the rest keep Namespace); deb_provenance.py accepts
     # only that exact label on a Ubicloud runner in this run.
     runs-on: >-
       ${{ needs.gate.outputs.ubicloud-allowed == 'true' &&
           !contains(fromJSON('["aurora-sep-luks","firefox","libva-v4l2-request","speakerguardd-v2"]'), matrix.package.name) &&
           matrix.package.runner == 'ubuntu-24.04-arm' &&
-          contains(fromJSON('["linux-aurora","mesa"]'), matrix.package.name) && 'ubicloud-standard-30-arm' ||
+          matrix.package.name == 'mesa' && 'ubicloud-standard-30-arm' ||
           needs.gate.outputs.namespace-allowed == 'true' &&
           !contains(fromJSON('["aurora-sep-luks","firefox","libva-v4l2-request","speakerguardd-v2"]'), matrix.package.name) &&
           (matrix.package.runner == 'ubuntu-24.04' && 'namespace-profile-linux-amd64-build' ||
@@ -191,8 +191,8 @@ jobs:
                             [record, *record.get('extra_sources', {}).values()]):
               print('key=' + hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest())
           PY
-      # Only main saves these: a copy per branch crowds the compiler cache out of
-      # the 10 GB that GitHub keeps for a repository.
+      # Only main saves these: a copy per branch would crowd out other entries
+      # in the 10 GB that GitHub keeps for a repository.
       - name: Reuse SHA-256 checked upstream inputs
         id: sources
         if: steps.reuse.outputs.hit != 'true' && steps.source.outputs.key != ''
@@ -206,20 +206,17 @@ jobs:
         with:
           path: cache/build-root-*
           key: deb-buildroot-v1-${{ matrix.package.runner }}-${{ hashFiles('images/base.json') }}
-      - name: Prepare kernel ccache directories
-        if: matrix.package.name == 'linux-aurora'
-        run: mkdir -p "$RUNNER_TEMP/aurora-kernel-ccache" "$RUNNER_TEMP/aurora-kernel-stats"
-      # ccache compares the configuration and the flags of each compile itself. The
-      # snapshot is in the key because it decides the compiler's own libraries.
-      - name: Restore persistent kernel ccache
-        id: ccache
+      # aurora-silicon/linux compiles the kernel once for every distribution.
+      # recipe.py checks the pinned digest; this checks who built it.
+      - name: Verify the shared kernel build
         if: steps.reuse.outputs.hit != 'true' && matrix.package.name == 'linux-aurora'
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}/aurora-kernel-ccache
-          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('images/base.json') }}-${{ github.run_id }}
-          restore-keys: |
-            deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('images/base.json') }}-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r _ archive _ < <(python3 scripts/recipe.py fetch linux-aurora)
+          gh attestation verify "$archive" --repo aurora-silicon/linux --source-ref refs/heads/main \
+            --signer-workflow aurora-silicon/linux/.github/workflows/kernel-dist.yml --deny-self-hosted-runners
       # aurora-silicon/mesa builds the extension once for every distribution.
       # Without a verified payload the package builds it from source.
       - name: Fetch the shared Flatpak GL build
@@ -242,7 +239,6 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package.name }}
           CROSS: ${{ matrix.package.runner == 'ubuntu-24.04' && '--cross' || '' }}
-          AURORA_KERNEL_TOOLCHAIN: ${{ matrix.package.name == 'linux-aurora' && hashFiles('images/base.json') || '' }}
         run: |
           set -euo pipefail
           mkdir -p out/packages
@@ -252,30 +248,13 @@ jobs:
           if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
-          docker_args=()
-          if [[ $PACKAGE == linux-aurora ]]; then
-            mkdir -p "$RUNNER_TEMP/aurora-kernel-ccache" "$RUNNER_TEMP/aurora-kernel-stats"
-            docker_args+=(
-              -v "$RUNNER_TEMP/aurora-kernel-ccache:/var/cache/aurora-kernel"
-              -v "$RUNNER_TEMP/aurora-kernel-stats:/run/aurora-kernel-ccache"
-              -e AURORA_KERNEL_TOOLCHAIN
-            )
-          fi
           docker run --rm --privileged -v "$PWD:/src" -w /src -e PACKAGE -e CROSS \
-            -e BUILDER_UID="$(id -u)" -e BUILDER_GID="$(id -g)" "${docker_args[@]}" \
+            -e BUILDER_UID="$(id -u)" -e BUILDER_GID="$(id -g)" \
             debian:testing bash -euo pipefail -c '
-              cleanup_cache_perms() {
-                if [[ $PACKAGE == linux-aurora ]]; then
-                  chown -R "$BUILDER_UID:$BUILDER_GID" /var/cache/aurora-kernel /run/aurora-kernel-ccache 2>/dev/null || true
-                fi
-              }
-              trap cleanup_cache_perms EXIT
               apt-get update -qq
               extra_pkgs=()
               if [[ $PACKAGE == aurora-flatpak-gl ]]; then
                 extra_pkgs=(binutils bubblewrap dbus-daemon elfutils flatpak flatpak-builder libarchive-tools ostree zstd)
-              elif [[ $PACKAGE == linux-aurora ]]; then
-                extra_pkgs=(ccache)
               fi
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
                 debian-archive-keyring dpkg-dev git mmdebstrap patch python3 sbuild uidmap xz-utils \
@@ -284,32 +263,8 @@ jobs:
               useradd --create-home --uid "$BUILDER_UID" builder
               usermod --add-subuids 100000-165535 --add-subgids 100000-165535 builder
               build_env=(AURORA_BUILD_JOBS="$(nproc)" AURORA_FLATPAK_GL_REPO_TAR=/src/out/flatpak-gl.tar)
-              if [[ $PACKAGE == linux-aurora ]]; then
-                # sbuild maps root to the first subordinate UID and GID. Give it
-                # both bind mounts, including files restored as the runner.
-                read -r _ _ root_uid _ < <(getsubids builder)
-                read -r _ _ root_gid _ < <(getsubids -g builder)
-                chown -R "$root_uid:$root_gid" /var/cache/aurora-kernel /run/aurora-kernel-ccache
-                build_env+=(SBUILD_CONFIG=/src/.github/ci/kernel.sbuildrc AURORA_KERNEL_TOOLCHAIN="$AURORA_KERNEL_TOOLCHAIN")
-              fi
               runuser -u builder -- env "${build_env[@]}" scripts/build-package $CROSS "$PACKAGE"
-              if [[ $PACKAGE == linux-aurora && -f /run/aurora-kernel-ccache/job/stats.log ]]; then
-                echo "=== Kernel ccache stats ==="
-                export CCACHE_DIR=/var/cache/aurora-kernel/objects
-                export CCACHE_STATSLOG=/run/aurora-kernel-ccache/job/stats.log
-                ccache --show-log-stats || true
-                # Replace the saved cache when over 5 % of the compiles were new.
-                # Hits refresh an object, so this keeps what this build used.
-                if ccache --print-log-stats | awk '"'"'
-                    $1 == "cache_miss" { miss = $2 }
-                    $1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { hit += $2 }
-                    END { exit !(miss * 20 > hit + miss) }'"'"' &&
-                  ccache --evict-older-than "$((SECONDS + 60))s"; then
-                  touch /run/aurora-kernel-ccache/outdated
-                fi
-              fi
             ' 2>&1 | tee build.log
-          if [[ -f $RUNNER_TEMP/aurora-kernel-stats/outdated ]]; then echo 'ccache-outdated=true' >> "$GITHUB_OUTPUT"; fi
           # Only this recipe's own results go into its artifact. Exclude sbuild's
           # timestamped *.build logs whose ISO-8601 colons actions/upload-artifact rejects.
           mkdir -p out/built
@@ -325,45 +280,6 @@ jobs:
         with:
           path: cache/sources
           key: ${{ steps.sources.outputs.cache-primary-key }}
-      - name: Save persistent kernel ccache
-        if: >-
-          success() && steps.build.outputs.ccache-outdated == 'true' && matrix.package.name == 'linux-aurora' &&
-          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ${{ runner.temp }}/aurora-kernel-ccache
-          key: ${{ steps.ccache.outputs.cache-primary-key }}
-      # A Ubicloud runner restores and saves in Ubicloud's cache, which the
-      # GitHub-hosted builds of a branch cannot read. The kernel-ccache job in
-      # packages.yml saves this copy in GitHub's.
-      - name: Check whether GitHub's cache needs a copy of the kernel ccache
-        id: ccache-copy
-        if: >-
-          steps.build.outcome == 'success' && matrix.package.name == 'linux-aurora' &&
-          runner.environment == 'self-hosted' &&
-          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OUTDATED: ${{ steps.build.outputs.ccache-outdated }}
-          KEY: ${{ steps.ccache.outputs.cache-primary-key }}
-        run: |
-          # Without new objects, any earlier copy will do.
-          if [[ $OUTDATED != true ]]; then KEY=${KEY%"$GITHUB_RUN_ID"}; fi
-          copies=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs/heads/main&key=$KEY" --jq .total_count) || copies=0
-          if [[ $copies == 0 ]]; then
-            tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/kernel-ccache.tar" aurora-kernel-ccache
-            echo 'needed=true' >> "$GITHUB_OUTPUT"
-          fi
-        continue-on-error: true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: steps.ccache-copy.outputs.needed == 'true'
-        with:
-          name: kernel-ccache
-          path: ${{ runner.temp }}/kernel-ccache.tar
-          compression-level: 0
-          overwrite: true
-          retention-days: 1
-        continue-on-error: true
       - name: Hash the binary packages for provenance
         working-directory: out/built
         env:

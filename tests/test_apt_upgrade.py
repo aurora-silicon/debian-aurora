@@ -1,9 +1,9 @@
-"""Verify that an update installs the new kernel beside the one before.
+"""Verify that apt installs each new kernel beside the one before it.
 
-Every kernel is published under a name of its own (ABINUM). `apt upgrade`, which
-is `apt-get upgrade --with-new-pkgs`, installs it and leaves the old one alone,
-so the start menu keeps a kernel that worked. Plain `apt-get upgrade` never
-installs a new name: it leaves the kernel as it is.
+Every kernel build has its own packages behind `linux-image-aurora`, as in
+Debian itself: `apt upgrade` and `apt full-upgrade` install the new kernel and
+keep the running one until `apt autoremove`. Plain `apt-get upgrade` never
+installs new packages, so it holds the kernel back.
 """
 
 from __future__ import annotations
@@ -19,8 +19,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# An installed system with a kernel from before the names changed.
-BASELINE_KERNEL_VERSION = '7.3.0-39'
+# The last kernel built in this repository, and one that uboot-aurora breaks.
+BASELINE_KERNEL_VERSION = '7.3.0-27'
+OLD_KERNEL_VERSION = '7.3.0-10'
 BASELINE_KERNEL_RELEASE = '7.3.0-10-aurora'
 BASELINE_AURA_VERSION = '1.0.0~b20-3'
 BASELINE_UBOOT_VERSION = '2026.07.aurora13-3'
@@ -31,7 +32,13 @@ DUMMY_DEPS = (
     ('aurora-audio', '4.1.aurora2-6'),
     ('avd-fw', '1.0-1'),
     ('aurora-stage2-trial', '1.0-1'),
+    ('make', '4.4.1-2'),
     ('pahole', '1.29-1'),
+    ('clang', '1:21.1.8-74'),
+    ('lld', '1:21.1.8-74'),
+    ('llvm', '1:21.1.8-74'),
+    # The first version that never boots a kernel without its initrd (debian-aurora#352).
+    ('update-aura', '20261023-18'),
 )
 
 
@@ -80,12 +87,13 @@ def build_candidate_packages(kernel_version: str, kernel_control_text: str, aura
             'SHA256': '0' * 64,
             'Description': stanza.get('Description', pkg),
         }
-        if 'Depends' in stanza:
-            deps = expand_depends(stanza['Depends'], kernel_version)
+        for field in ('Pre-Depends', 'Depends'):
+            deps = expand_depends(stanza.get(field, ''), kernel_version)
             if deps:
-                entry['Depends'] = deps
-        if 'Provides' in stanza:
-            entry['Provides'] = stanza['Provides']
+                entry[field] = deps
+        for field in ('Provides', 'Breaks'):
+            if field in stanza:
+                entry[field] = stanza[field]
         stanzas.append(format_stanza(entry))
 
     uboot_control = (ROOT / 'packages/uboot-aurora/debian/control').read_text()
@@ -113,7 +121,7 @@ def build_candidate_packages(kernel_version: str, kernel_control_text: str, aura
     return '\n'.join(stanzas)
 
 
-def build_installed_status(include_headers: bool) -> str:
+def build_installed_status(include_headers: bool, kernel: str = BASELINE_KERNEL_VERSION) -> str:
     entries = []
     for pkg, ver in DUMMY_DEPS:
         entries.append(format_stanza({
@@ -127,24 +135,24 @@ def build_installed_status(include_headers: bool) -> str:
     installed_pkgs = [
         ('aura', BASELINE_AURA_VERSION, '', ''),
         ('uboot-aurora', BASELINE_UBOOT_VERSION, '', ''),
-        ('aurora-userpages', BASELINE_KERNEL_VERSION, '', ''),
+        ('aurora-userpages', kernel, '', ''),
         (
             f'linux-image-{BASELINE_KERNEL_RELEASE}',
-            BASELINE_KERNEL_VERSION,
+            kernel,
             'kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages',
             'linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem',
         ),
         (
             'linux-image-aurora',
-            BASELINE_KERNEL_VERSION,
+            kernel,
             f'linux-image-{BASELINE_KERNEL_RELEASE}',
             '',
         ),
     ]
     if include_headers:
         installed_pkgs.extend([
-            (f'linux-headers-{BASELINE_KERNEL_RELEASE}', BASELINE_KERNEL_VERSION, 'pahole', ''),
-            ('linux-headers-aurora', BASELINE_KERNEL_VERSION, f'linux-headers-{BASELINE_KERNEL_RELEASE}', ''),
+            (f'linux-headers-{BASELINE_KERNEL_RELEASE}', kernel, 'pahole', ''),
+            ('linux-headers-aurora', kernel, f'linux-headers-{BASELINE_KERNEL_RELEASE}', ''),
         ])
 
     for pkg, ver, deps, provides in installed_pkgs:
@@ -160,7 +168,7 @@ def build_installed_status(include_headers: bool) -> str:
     return '\n'.join(entries)
 
 
-def run_apt_get_upgrade_sim(status_text: str, packages_text: str, *options: str) -> tuple[dict[str, str], list[str], list[str], str]:
+def run_apt_sim(status_text: str, packages_text: str, *command: str) -> tuple[dict[str, str], list[str], list[str], str]:
     with tempfile.TemporaryDirectory(prefix='aurora-apt-sim-') as tmp:
         root = Path(tmp)
         repo = root / 'repo'
@@ -185,7 +193,7 @@ def run_apt_get_upgrade_sim(status_text: str, packages_text: str, *options: str)
         ]
         subprocess.run(['apt-get', *common, 'update'], check=True, capture_output=True, text=True)
         res = subprocess.run(
-            ['apt-get', *common, '-s', 'upgrade', *(options or ('--with-new-pkgs',))],
+            ['apt-get', *common, '-s', *command],
             check=True,
             capture_output=True,
             text=True,
@@ -209,79 +217,107 @@ class KernelAptUpgradeTests(unittest.TestCase):
         self.aura_version = json.loads((ROOT / 'packages/aura/recipe.json').read_text())['version']
         self.uboot_version = json.loads((ROOT / 'packages/uboot-aurora/recipe.json').read_text())['version']
         self.kernel_control = (ROOT / 'packages/linux-aurora/debian/control').read_text()
-        self.release = re.search(r'(?m)^Package: linux-image-(\d\S+)$', self.kernel_control)[1]
+        self.release = self.kernel_version.rsplit('-', 1)[0].replace('~rc', '-rc')
 
-    def test_apt_upgrade_adds_kernel_with_headers(self):
-        status = build_installed_status(include_headers=True)
-        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
-        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
-        self.assertEqual(kept_back, [], f'packages held back by apt upgrade:\n{out}')
-        self.assertEqual(removed, [], f'packages removed by apt upgrade:\n{out}')
-        self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
-        self.assertEqual(upgraded.get(f'linux-image-{self.release}'), self.kernel_version, out)
-        self.assertNotIn(f'linux-image-{BASELINE_KERNEL_RELEASE}', upgraded, out)
-        self.assertEqual(upgraded.get('linux-headers-aurora'), self.kernel_version, out)
-        self.assertEqual(upgraded.get(f'linux-headers-{self.release}'), self.kernel_version, out)
-        self.assertNotIn(f'linux-headers-{BASELINE_KERNEL_RELEASE}', upgraded, out)
-        self.assertEqual(upgraded.get('aura'), self.aura_version, out)
-        self.assertEqual(upgraded.get('uboot-aurora'), self.uboot_version, out)
+    def simulate(self, *command, kernel=BASELINE_KERNEL_VERSION, headers=False, uboot=None):
+        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version,
+                                            uboot or self.uboot_version)
+        return run_apt_sim(build_installed_status(headers, kernel), packages, *command)
 
-    def test_apt_upgrade_adds_kernel_image_only(self):
-        status = build_installed_status(include_headers=False)
-        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
-        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
-        self.assertEqual(kept_back, [], f'packages held back by apt upgrade:\n{out}')
-        self.assertEqual(removed, [], f'packages removed by apt upgrade:\n{out}')
-        self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
-        self.assertEqual(upgraded.get(f'linux-image-{self.release}'), self.kernel_version, out)
-        self.assertNotIn(f'linux-image-{BASELINE_KERNEL_RELEASE}', upgraded, out)
-        self.assertNotIn('linux-headers-aurora', upgraded, out)
+    def test_packages_are_named_after_the_release(self):
+        names = [s['Package'] for s in parse_control_stanzas(self.kernel_control) if 'Package' in s]
+        self.assertEqual(names, [f'linux-image-{self.release}', f'linux-headers-{self.release}',
+                                 'linux-image-aurora', 'linux-headers-aurora', 'aurora-userpages'])
 
-    def test_upgrade_holds_uboot_while_a_kernel_that_cannot_adopt_live_mtp_stays(self):
-        # uboot-aurora breaks kernels before 7.3.0-17, and they are kept now.
-        with mock.patch(f'{__name__}.BASELINE_KERNEL_VERSION', '7.3.0-10'):
-            status = build_installed_status(include_headers=False)
-        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
-        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
-        self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
-        self.assertIn('uboot-aurora', kept_back, out)
-        self.assertNotIn('uboot-aurora', upgraded, out)
-        self.assertEqual(removed, [], out)
+    def test_upgrade_installs_the_new_kernel_beside_the_old_one(self):
+        for command in (('upgrade', '--with-new-pkgs'), ('dist-upgrade',)):  # apt upgrade, apt full-upgrade
+            for headers in (False, True):
+                with self.subTest(command=command, headers=headers):
+                    upgraded, kept_back, removed, out = self.simulate(*command, headers=headers)
+                    self.assertEqual((kept_back, removed), ([], []), out)
+                    self.assertEqual(upgraded.get(f'linux-image-{self.release}'), self.kernel_version, out)
+                    self.assertEqual(upgraded.get('linux-image-aurora'), self.kernel_version, out)
+                    self.assertEqual(f'linux-headers-{self.release}' in upgraded, headers, out)
+                    self.assertNotIn(f'linux-image-{BASELINE_KERNEL_RELEASE}', upgraded, out)
+                    self.assertEqual(upgraded.get('aura'), self.aura_version, out)
+                    self.assertEqual(upgraded.get('uboot-aurora'), self.uboot_version, out)
+
+    def test_headers_bring_the_compiler_dkms_calls(self):
+        headers = next(s for s in parse_control_stanzas(self.kernel_control)
+                       if s.get('Package') == f'linux-headers-{self.release}')
+        depends = {item.split()[0] for item in headers['Depends'].split(',')}
+        self.assertLessEqual({'clang', 'lld', 'llvm', 'make', 'pahole'}, depends)
+
+    def test_plain_apt_get_upgrade_only_holds_the_kernel_back(self):
+        upgraded, kept_back, removed, out = self.simulate('upgrade')
+        self.assertEqual((kept_back, removed), (['linux-image-aurora'], []), out)
+        self.assertNotIn(f'linux-image-{self.release}', upgraded, out)
+
+    def test_uboot_waits_until_a_kernel_that_cannot_adopt_live_mtp_is_gone(self):
+        for command in (('upgrade', '--with-new-pkgs'), ('dist-upgrade',)):
+            with self.subTest(command=command):
+                upgraded, kept_back, removed, out = self.simulate(*command, kernel=OLD_KERNEL_VERSION)
+                self.assertIn('uboot-aurora', kept_back, out)
+                self.assertEqual(removed, [], out)
+                self.assertEqual(upgraded.get(f'linux-image-{self.release}'), self.kernel_version, out)
 
     def test_upgrade_holds_aura_until_its_uboot_is_available(self):
         # 2026.07.aurora16-1 is the first e03891d1 build; aurora15-2 (2b7cca5b) is older.
-        status = build_installed_status(include_headers=False)
-        packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version,
-                                            '2026.07.aurora15-2')
-        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages)
+        upgraded, kept_back, removed, out = self.simulate('upgrade', '--with-new-pkgs', uboot='2026.07.aurora15-2')
         self.assertIn('aura', kept_back, out)
         self.assertNotIn('aura', upgraded, out)
         self.assertEqual(upgraded.get('uboot-aurora'), '2026.07.aurora15-2', out)
         self.assertEqual(removed, [], out)
 
-    def test_rules_abinum_matches_control_and_baseline(self):
-        rules = (ROOT / 'packages/linux-aurora/debian/rules').read_text()
-        m = re.search(r'(?m)^ABINUM\s*:=\s*(\d+)\s*$', rules)
-        self.assertIsNotNone(m, 'ABINUM := <int> missing from debian/rules')
-        upstream = self.kernel_version.rsplit('-', 1)[0]
-        release = f'{upstream}-{m.group(1)}-aurora'
-        self.assertIn(f'Package: linux-image-{release}', self.kernel_control)
-        self.assertIn(f'Package: linux-headers-{release}', self.kernel_control)
 
-    def test_plain_apt_get_upgrade_leaves_the_kernel_as_it_is(self):
-        status = build_installed_status(include_headers=True)
+    def simulate_update_aura(self, offered: str) -> tuple[dict[str, str], list[str], list[str], str]:
+        """An installed update-aura without the initrd check, and `offered` in the repository."""
         packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version, self.uboot_version)
-        upgraded, kept_back, removed, out = run_apt_get_upgrade_sim(status, packages, '--without-new-pkgs')
-        self.assertIn('linux-image-aurora', kept_back, out)
-        self.assertNotIn('linux-image-aurora', upgraded, out)
+        packages += '\n' + format_stanza({
+            'Package': 'update-aura', 'Version': offered, 'Architecture': 'arm64',
+            'Maintainer': 'Aurora Silicon <noreply@aurorasilicon.org>',
+            'Filename': f'pool/main/update-aura_{offered}_arm64.deb', 'Size': '1024',
+            'SHA256': '0' * 64, 'Description': 'update-aura',
+        })
+        status = build_installed_status(False)
+        current = format_stanza({'Package': 'update-aura', 'Status': 'install ok installed', 'Architecture': 'arm64',
+                                 'Version': dict(DUMMY_DEPS)['update-aura'], 'Description': 'update-aura'})
+        self.assertIn(current, status)
+        return run_apt_sim(status.replace(current, current.replace(dict(DUMMY_DEPS)['update-aura'], '20261023-17')),
+                           packages, 'dist-upgrade')
+
+    def test_update_aura_is_configured_before_the_kernel_is_unpacked(self):
+        # Until the new update-aura is configured, the kernel would be the default without its initrd.
+        upgraded, _, removed, out = self.simulate_update_aura('20261023-18')
+        self.assertEqual(upgraded.get('update-aura'), '20261023-18', out)
+        self.assertIn(f'linux-image-{self.release}', upgraded, out)
+        self.assertLess(out.index('\nConf update-aura '), out.index(f'\nInst linux-image-{self.release} '), out)
         self.assertEqual(removed, [], out)
 
-    def test_a_kernel_under_the_old_name_would_replace_it(self):
-        control = self.kernel_control.replace(self.release, BASELINE_KERNEL_RELEASE)
-        status = build_installed_status(include_headers=True)
-        packages = build_candidate_packages(self.kernel_version, control, self.aura_version, self.uboot_version)
-        upgraded, _kept_back, _removed, out = run_apt_get_upgrade_sim(status, packages)
-        self.assertEqual(upgraded.get(f'linux-image-{BASELINE_KERNEL_RELEASE}'), self.kernel_version, out)
+    def test_the_kernel_waits_for_an_update_aura_with_the_initrd_check(self):
+        upgraded, _, removed, out = self.simulate_update_aura('20261023-17')
+        self.assertFalse([name for name in upgraded if name.startswith('linux-image-')], out)
+        self.assertEqual(removed, [], out)
+
+    def test_a_signed_boot_image_is_made_by_an_aurora_secboot_that_selects_apparmor(self):
+        fixed = re.search(r'aurora-secboot \(<< ([^)]+)\)', self.kernel_control)[1]
+        shipped = json.loads((ROOT / 'packages/aurora-platform/recipe.json').read_text())['version']
+        subprocess.run(['dpkg', '--compare-versions', shipped, 'ge', fixed], check=True)
+        secboot = {'Package': 'aurora-secboot', 'Architecture': 'arm64', 'Description': 'aurora-secboot',
+                   'Maintainer': 'Aurora Silicon <noreply@aurorasilicon.org>'}
+        status = build_installed_status(False) + '\n' + format_stanza(
+            {**secboot, 'Status': 'install ok installed', 'Version': '0.1.13-20'})
+        for offered in ('0.1.13-20', fixed):
+            with self.subTest(offered=offered):
+                packages = build_candidate_packages(self.kernel_version, self.kernel_control, self.aura_version,
+                                                    self.uboot_version) + '\n' + format_stanza(
+                    {**secboot, 'Version': offered, 'Filename': 'pool/main/aurora-secboot.deb', 'Size': '1024',
+                     'SHA256': '0' * 64})
+                upgraded, _, removed, out = run_apt_sim(status, packages, 'upgrade', '--with-new-pkgs')
+                self.assertEqual(removed, [], out)
+                self.assertEqual(f'linux-image-{self.release}' in upgraded, offered == fixed, out)
+                if offered == fixed:
+                    self.assertLess(out.index('\nInst aurora-secboot '), out.index(f'\nInst linux-image-{self.release} '), out)
 
 
 if __name__ == '__main__':
