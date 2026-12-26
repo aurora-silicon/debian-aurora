@@ -20,3 +20,6 @@ ExecStart=/usr/lib/aurora/aurora-wifi-regdom
 # warnings so the limit keeps them.
 SyslogLevel=warning
 LogLevelMax=notice
+
+[Install]
+WantedBy=multi-user.target

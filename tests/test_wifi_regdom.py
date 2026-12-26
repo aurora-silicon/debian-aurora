@@ -3,7 +3,9 @@ import importlib.machinery
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
 
@@ -314,6 +316,28 @@ class WifiRegdomTests(unittest.TestCase):
         self.assertIsNone(self.mod.timezone_to_country(lt, self.zi))
         (self.zi / 'zone.tab').unlink()
         self.assertIsNone(self.mod.timezone_to_country(lt, self.zi))
+
+    @unittest.skipUnless(shutil.which('systemctl'), 'needs systemctl')
+    def test_image_presets_enable_boot_and_retry(self):
+        # The image runs preset-all. A preset alone cannot enable a static unit.
+        systemd = self.root / 'usr/lib/systemd'
+        units = systemd / 'system'
+        presets = systemd / 'system-preset'
+        units.mkdir(parents=True)
+        presets.mkdir()
+        (self.root / 'etc/systemd/system').mkdir(parents=True)
+        shutil.copy(PLATFORM / '90-aurora-firstboot.preset', presets)
+        (presets / '99-test.preset').write_text('disable *\n')
+        for suffix in ('service', 'timer'):
+            shutil.copy(PLATFORM / ('aurora-wifi-regdom.' + suffix), units)
+        subprocess.run(['systemctl', '--root', str(self.root), '--quiet',
+                        'preset-all', '--preset-mode=full'], check=True)
+        for suffix, target in [('service', 'multi-user'), ('timer', 'timers')]:
+            with self.subTest(suffix=suffix):
+                name = 'aurora-wifi-regdom.' + suffix
+                link = self.root / 'etc/systemd/system' / (target + '.target.wants') / name
+                self.assertTrue(link.is_symlink(), link)
+                self.assertEqual(Path(os.readlink(link)).name, name)
 
     def test_packaging(self):
         recipe = (PLATFORM / 'rules').read_text()
