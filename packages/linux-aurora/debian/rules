@@ -50,10 +50,11 @@ override_dh_auto_configure:
 	  python3 tools/aurora-bindgen/build.py --output-dir debian/private-bindgen
 	mkdir -p $(O)
 	cp debian/config $(O)/.config
-	scripts/kconfig/merge_config.sh -m -O $(O) $(O)/.config arch/arm64/configs/asahi.config
+	scripts/kconfig/merge_config.sh -m -O $(O) $(O)/.config arch/arm64/configs/asahi.config debian/hotplug.config
 	scripts/config --file $(O)/.config --set-str LOCALVERSION -$(ABINUM)-aurora --disable LOCALVERSION_AUTO
 	$(KMAKE) olddefconfig
 	python3 debian/validate-config.py arch/arm64/configs/asahi.config $(O)/.config
+	python3 debian/check-hotplug-config.py debian/hotplug.config $(O)/.config
 	# The monitor-free aura moves the kernel into the CTXR window.
 	grep -qx 'CONFIG_ARM64_CTXR_EXECMEM=y' $(O)/.config
 	grep -qx 'CONFIG_RUST=y' $(O)/.config
