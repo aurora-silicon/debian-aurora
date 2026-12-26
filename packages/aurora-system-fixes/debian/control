@@ -13,6 +13,7 @@ Multi-Arch: foreign
 Depends: systemd, udev, bluez (>= 5.87), ethtool, iw, procps,
  systemd-zram-generator | zram-tools,
  aurora-panel-nits, aurora-nvram, aurora-btsync, aurora-control, ${misc:Depends}
+Recommends: systemd-oomd
 Description: Aurora system drop-ins awaiting named upstream fixes
  systemd, udev and GSettings defaults for Apple Silicon Macs, each
  waiting for a named upstream fix or recording a platform decision:
@@ -22,6 +23,7 @@ Description: Aurora system drop-ins awaiting named upstream fixes
   - trackpad clicks played by the host where the trackpad has an actuator;
   - the Mission Control key opening the GNOME overview;
   - compressed swap in RAM, sized as on Fedora;
+  - systemd-oomd ending an application, not the desktop, when memory runs out;
   - a reboot or kexec watchdog within the Apple watchdog's range;
   - PCIe ASPM substates and no realtime utilization floor;
   - ordering fixes for DrKonqi's user units, the NetworkManager dispatcher

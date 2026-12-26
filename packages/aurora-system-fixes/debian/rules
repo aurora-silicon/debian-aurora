@@ -58,6 +58,11 @@ override_dh_auto_install:
 	install -Dm644 60-aurora-gpu-switcheroo.hwdb $(UDEV)/hwdb.d/60-aurora-gpu-switcheroo.hwdb
 	install -Dm644 90-aurora-reboot-watchdog.conf $(SYSTEMD)/system.conf.d/90-aurora-reboot-watchdog.conf
 	install -Dm644 zram-generator.conf $(SYSTEMD)/zram-generator.conf
+	install -Dm644 50-aurora-oomd.conf $(SYSTEMD)/user/app.slice.d/50-aurora-oomd.conf
+	install -Dm644 50-aurora-session-protect.conf $(SYSTEMD)/user/session.slice.d/50-aurora-session-protect.conf
+	install -Dm644 50-aurora-user-slice-protect.conf $(SYSTEMD)/system/user.slice.d/50-aurora-session-protect.conf
+	install -Dm644 50-aurora-user-slice-protect.conf $(SYSTEMD)/system/user-.slice.d/50-aurora-session-protect.conf
+	install -Dm644 50-aurora-session-protect-user-service.conf $(SYSTEMD)/system/user@.service.d/50-aurora-session-protect.conf
 	install -Dm644 90-aurora-mount-ratelimit.conf $(SYSTEMD)/system.conf.d/90-aurora-mount-ratelimit.conf
 	install -Dm644 90-aurora-shutdown-timeouts.conf $(SYSTEMD)/system.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 90-aurora-user-shutdown-timeouts.conf $(SYSTEMD)/user.conf.d/90-aurora-shutdown-timeouts.conf
