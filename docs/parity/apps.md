@@ -181,6 +181,8 @@ alarm-aurora; Debian testing has bluez 5.88). Every file:
 | File | Installed as | Decision |
 | --- | --- | --- |
 | 50-after-swapfile.conf | /usr/lib/systemd/system/var-swap-swapfile2.swap.d/ | kept |
+| 50-aurora-oomd.conf | /usr/lib/systemd/user/app.slice.d/ | added (1.39): systemd-oomd ends applications; keeps the 50% limit of the stock rule for `user@.service` |
+| 50-aurora-session-protect.conf, -user-slice-protect.conf, -session-protect-user-service.conf | 50-aurora-session-protect.conf for `session.slice` (user), `user.slice`, `user-.slice` and `user@.service` | added (1.39): alarm-aurora's memory protection; also turns the stock rule for `user@.service` off, which covers the compositor too, and starts systemd-oomd in its place |
 | 61-aurora-dmi-id.rules | /usr/lib/udev/rules.d/ | kept (`/usr/bin/sed` exists with merged /usr) |
 | 60-aurora-dmi-vendor.hwdb | /usr/lib/udev/hwdb.d/ | kept (udev's trigger updates hwdb) |
 | 62-aurora-gpu-render-only.rules | /usr/lib/udev/rules.d/ | kept |
