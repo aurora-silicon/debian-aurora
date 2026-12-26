@@ -8,6 +8,9 @@ override_dh_auto_build override_dh_auto_test:
 
 override_dh_auto_install:
 	$(call INSTALL,aurora-firstboot) install-common install-dracut
+	install -Dm755 debian/aurora-wifi-regdom debian/aurora-firstboot/usr/lib/aurora/aurora-wifi-regdom
+	install -Dm644 debian/65-aurora-wifi-regdom.rules debian/aurora-firstboot/usr/lib/udev/rules.d/65-aurora-wifi-regdom.rules
+	install -Dm644 -t debian/aurora-firstboot/usr/lib/systemd/system debian/aurora-wifi-regdom.service debian/aurora-wifi-regdom.timer
 	# From aurora-platform#163; drop this once the pinned commit contains it.
 	install -Dm644 debian/aurora-plasmalogin-notch.conf debian/aurora-firstboot/usr/lib/systemd/system/plasmalogin.service.d/aurora-notch.conf
 	$(call INSTALL,aurora-power-budget) install-power
@@ -26,6 +29,6 @@ override_dh_auto_install:
 # Units are enabled exactly where alarm-aurora's presets enable them; a
 # package installation or upgrade neither stops nor starts any of them.
 override_dh_installsystemd:
-	dh_installsystemd -paurora-firstboot --no-start --no-stop-on-upgrade aurora-firstboot.service aurora-initrd-keymap.path
+	dh_installsystemd -paurora-firstboot --no-start --no-stop-on-upgrade aurora-firstboot.service aurora-initrd-keymap.path aurora-wifi-regdom.service aurora-wifi-regdom.timer
 	dh_installsystemd -paurora-power-budget --no-start --no-stop-on-upgrade aurora-power-budget.service aurora-power-modes.service
 	dh_installsystemd -paurora-secboot --no-start --no-stop-on-upgrade aurora-secboot-adopt.service
