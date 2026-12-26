@@ -160,8 +160,13 @@ packages=(aurora-archive-keyring linux-image-aurora aurora-userpages aurora-boot
   aurora-fido aurora-sep-sk tiny-dfr pipewire-pulse pipewire-alsa openssh-server openssh-client)
 # alarm-aurora's linux-firmware includes the Realtek, MediaTek and Atheros
 # firmware that USB network adapters (r8152, mt76, ath9k_htc) load; Debian's
-# firmware-linux leaves them out.
-packages+=(firmware-realtek firmware-mediatek firmware-atheros firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics)
+# firmware-linux leaves them out. Include split peripheral firmware packages
+# and base hotplug userspace (Thunderbolt, WWAN mode switching, foreign disk
+# filesystem tools, and USB smart card readers).
+packages+=(firmware-realtek firmware-mediatek firmware-atheros firmware-iwlwifi firmware-brcm80211
+  firmware-bnx2 firmware-bnx2x firmware-qlogic firmware-libertas firmware-siano
+  firmware-amd-graphics firmware-intel-graphics firmware-nvidia-graphics
+  bolt usb-modeswitch modemmanager dosfstools exfatprogs ntfs-3g f2fs-tools xfsprogs udftools pcscd libccid)
 recommends=--no-install-recommends
 # The applications are those of Debian's own desktop tasks (task-gnome-desktop,
 # task-kde-desktop), named here because the tasks would also bring firefox-esr
