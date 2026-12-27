@@ -10,6 +10,7 @@ override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	bash -n aurora-wake-for-network
 	sh -n 90-aurora-vaapi
+	sh -n 50-aurora-mem-8gb
 	sh -n debian/aurora-system-fixes.preinst
 	sh -n debian/aurora-system-fixes.postinst
 	sh -n debian/aurora-system-fixes.postrm
@@ -22,6 +23,11 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-32768kB/enabled - - - - madvise' 99-aurora-mthp-2m.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled - - - - always' 99-aurora-mthp-2m.conf
 	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none - - - - 256' 99-aurora-mthp-2m.conf
+	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/hugepages-2048kB/enabled - - - - madvise' mthp-8gb.conf
+	grep -qx 'w- /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none - - - - 0' mthp-8gb.conf
+	grep -qx 'ConditionMemory=<=9G' aurora-mem-8gb.service
+	grep -qx 'RuntimeMaxUse=32M' journald-8gb.conf
+	grep -qx 'ConditionMemory=|>9G' aurora-indexer-8gb.conf
 	grep -qx 'DefaultTimeoutStopSec=15s' 90-aurora-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutAbortSec=10s' 90-aurora-shutdown-timeouts.conf
 	! grep -q '^DefaultDeviceTimeoutSec=' 90-aurora-shutdown-timeouts.conf
@@ -75,6 +81,16 @@ override_dh_auto_install:
 	install -Dm644 gnome-initial-setup-copy-worker.conf $(SYSTEMD)/user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf
 	install -Dm644 nm-dispatcher-persist.conf $(SYSTEMD)/system/NetworkManager-dispatcher.service.d/50-aurora-persist.conf
 	install -Dm644 99-aurora-mthp-2m.conf $(PKG)/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf
+	install -Dm644 mthp-8gb.conf $(PKG)/usr/lib/aurora/mthp-8gb.conf
+	install -Dm644 journald-8gb.conf $(PKG)/usr/lib/aurora/journald-8gb.conf
+	install -Dm644 aurora-mem-8gb.service $(SYSTEMD)/system/aurora-mem-8gb.service
+	install -Dm644 aurora-mem-8gb.conf $(SYSTEMD)/system/systemd-tmpfiles-setup.service.d/50-aurora-mem-8gb.conf
+	install -Dm644 aurora-mem-8gb.conf $(SYSTEMD)/system/systemd-journald.service.d/50-aurora-mem-8gb.conf
+	install -Dm755 50-aurora-mem-8gb $(SYSTEMD)/system-environment-generators/50-aurora-mem-8gb
+	install -Dm755 50-aurora-mem-8gb $(SYSTEMD)/user-environment-generators/50-aurora-mem-8gb
+	set -e; for unit in kde-baloo.service localsearch-3.service tracker-miner-fs-3.service; do \
+	  install -Dm644 aurora-indexer-8gb.conf $(SYSTEMD)/user/$$unit.d/50-aurora-mem-8gb.conf; \
+	done
 	install -Dm644 binfmt-eager-mount.conf $(SYSTEMD)/system/systemd-binfmt.service.d/50-aurora-eager-mount.conf
 	install -Dm644 rsyslog-ordering.conf $(SYSTEMD)/system/rsyslog.service.d/50-aurora-ordering.conf
 	install -Dm644 fwupd-refresh-time-sync.conf $(SYSTEMD)/system/fwupd-refresh.service.d/50-aurora-time-sync.conf
