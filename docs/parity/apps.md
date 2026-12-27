@@ -10,7 +10,7 @@ Debian testing (forky) at snapshot `20261221T143900Z`.
 | docker | docker.io | rebuild | 28.5.2+dfsg4-5+aurora1 | built (emulated, nocheck) |
 | firefox | firefox | rebuild of unstable's 162.0-1 | 162.0-1+aurora1 | built (native arm64) |
 | gtk2 | gtk+2.0 | debian | 2.24.33-10 | debian |
-| aurora-system-fixes | aurora-system-fixes | native | 1.37 | built (cross) |
+| aurora-system-fixes | aurora-system-fixes | native | 1.39 | built (cross) |
 | aurora-keep-config | | n/a | | n/a |
 | aurora-omarchy-polkit | | n/a | | n/a |
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
@@ -170,6 +170,11 @@ to save emulation time; the native CI build runs the test suites.
   gtk-update-icon-cache). No recipe.
 
 ### aurora-system-fixes (native, 1.20)
+
+In 1.39, the Plasma user unit defers Calendar Reminders for empty profiles.
+The path unit watches for Akonadi creating its configuration. The desktop
+entry still controls whether reminders are enabled. The arm64 package
+built with `scripts/build-package --cross aurora-system-fixes`.
 
 Based on alarm-aurora's 1-15 (a native version has no revision), plus
 Debian-specific platform drop-ins (`60-aurora-gpu-switcheroo.hwdb` in 1.16,
