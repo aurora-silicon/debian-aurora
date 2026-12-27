@@ -1,11 +1,11 @@
 {
   "source": "aurora-wifi-firmware",
-  "version": "0.3-11",
+  "version": "0.3-12",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-wifi-firmware"
   },
-  "changes": "Leave update-aura's temporary ESP mount to its owner so the first boot can finish the Stage 2 commit.",
+  "changes": "Compare Wi-Fi and Bluetooth files for this board only. Allow three starts before reverting for a missing Wi-Fi connection.",
   "alarm": [
     "aurora-wifi-firmware"
   ],
