@@ -13,6 +13,13 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	sh -n debian/aurora-gnome-topbar.postrm
 	grep -qx 'ExecStart=/usr/libexec/aurora-gnome-topbar-enable' aurora-gnome-topbar-enable.service
 	grep -qx 'ExecStartPre=-/usr/libexec/aurora-gdm-monitors-sync' 60-aurora-gdm-monitors-sync-gdm.conf
+	grep -qx 'Wants=aurora-gdm-monitors-sync-logout@%i.service' 60-aurora-gdm-monitors-sync-user.conf
+	grep -qx 'ExecStartPre=+-/usr/libexec/aurora-gdm-monitors-sync --uid %i' 60-aurora-gdm-monitors-sync-user.conf
+	! grep -q '^ExecStopPost=' 60-aurora-gdm-monitors-sync-user.conf
+	grep -qx 'BindsTo=user@%i.service' aurora-gdm-monitors-sync-logout@.service
+	grep -qx 'After=user@%i.service' aurora-gdm-monitors-sync-logout@.service
+	grep -qx 'ExecStop=-/usr/libexec/aurora-gdm-monitors-sync --from-uid %i' aurora-gdm-monitors-sync-logout@.service
+	! grep -q '^User=' aurora-gdm-monitors-sync-logout@.service
 endif
 
 override_dh_auto_install:
@@ -32,6 +39,10 @@ override_dh_auto_install:
 	install -Dm755 aurora-gdm-monitors-sync $(PKG)/usr/libexec/aurora-gdm-monitors-sync
 	install -Dm644 60-aurora-gdm-monitors-sync-gdm.conf $(SYSTEMD)/system/gdm.service.d/60-aurora-gdm-monitors-sync.conf
 	install -Dm644 60-aurora-gdm-monitors-sync-user.conf $(SYSTEMD)/system/user@.service.d/60-aurora-gdm-monitors-sync.conf
+	install -Dm644 aurora-gdm-monitors-sync-logout@.service $(SYSTEMD)/system/aurora-gdm-monitors-sync-logout@.service
+
+# Template unit pulled in via user@.service.d; nothing to enable, start or restart.
+override_dh_installsystemd:
 
 # Enabled statically under graphical-session-pre.target.wants; no deb-systemd-helper
 # user autoscripts needed.
