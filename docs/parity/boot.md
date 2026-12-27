@@ -8,21 +8,22 @@
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-14 |
 | aurora-boot | aurora-boot | native | 20261018.1 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
-| aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot, aurora-attestation-client, aurora-attestation-verifier | aurora-platform → the same six | upstream (`aurora-firstboot` pin) | 0.1.13-26 |
+| aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot, aurora-attestation-client, aurora-attestation-verifier | aurora-platform → the same six | upstream (`aurora-firstboot` pin) | 0.1.13-27 |
 | aurora-keyring | aurora-archive-keyring | native | 2026.12.1 |
 | aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs 16766a1f plus aurora-installer 6b6126d4 as a component) | 0.1.0-4 |
 
-## aurora-platform 0.1.13-26
+## aurora-platform 0.1.13-27
 
-The first-boot pin at `23f6d4fe2ab0` adds aurora-platform#161 and #160.
-After a power cut, setup now skips a completed disk conversion and resumes
-one that still has work left. Long SEP capability and token listings also
-work with shell pipeline error checks enabled.
+The first-boot pin at `a4a7b2d39fff` adds aurora-platform#227, the
+backport of #226. When disk encryption resumes after a power cut, the
+converter uses the C locale for the one cryptsetup command whose error
+text it checks. This lets it recognize a repair request even on systems
+with translated messages. Other errors still stop setup.
 
-On Debian testing amd64, `dpkg-buildpackage -A` built all six packages.
-Seven mocked recovery and SEP tests passed on the extracted
-`aurora-firstboot` scripts. The ARM64 cross-build and first boot on
-hardware remain untested.
+On Debian testing, `dpkg-buildpackage -A` built all six packages on
+amd64 and emulated arm64. Eight mocked recovery and SEP tests passed on the
+extracted scripts. Three of them failed on revision 26 with simulated
+translated diagnostics. A physical first boot remains untested.
 
 ## Deviations from alarm-aurora, and why
 
@@ -32,7 +33,7 @@ hardware remain untested.
 - **GRUB.** `grub-efi-arm64-bin` and `grub2-common` only: the full `grub-efi-arm64` package reinstalls GRUB on every update, which would replace aurora-platform's hardened core image. The console drop-in recognises Debian's default 5 s menu (no `GRUB_TIMEOUT_STYLE`).
 - **Presets.** `80-aurora-image.preset` with Debian's ssh unit names, plus `99-aurora-default.preset` (`disable *`): Debian ships no catch-all, and the first boot's enable-only preset pass would otherwise enable every installed unit.
 - **No per-machine keyring.** alarm-aurora's `aurora-alarm-keyring.service` initialises pacman's local master key; apt has no equivalent. `aurora-archive-keyring` ships Aurora's public key and the apt pin (priority 995 for origin "Aurora Silicon").
-- **First boot.** The pinned aurora-platform (`23f6d4fe2ab0`, which adds aurora-platform#161 and #160 to `94ff350e9f63`) includes Debian image finalization, the initrd keymap check, per-install filesystem IDs, and `aurora-gpu-ready.service` to load the Apple GPU driver and wait for its DRM render node before the display manager starts. Revision 14 retires the old KDE image override so Plymouth can quit before Plasma Login. Revision 15 assigns the Root UUID with `btrfstune -M` on first boot and can resume an interrupted UUID change from an earlier initrd. Revision 16 rebuilds the initrd for the install IDs after the greeter starts, as a queued `aurora-initrd-ids.service`, instead of before it. Revision 17 adds `mktemp` and `rmdir` to the initrd, so an encryption interrupted by a power cut can resume. The packaged upgrade script retired the stock override in an isolated root. A physical Debian boot remains unverified.
+- **First boot.** The pinned aurora-platform (`a4a7b2d39fff`, which adds aurora-platform#161, #160 and #227 to `94ff350e9f63`) includes Debian image finalization, the initrd keymap check, per-install filesystem IDs, and `aurora-gpu-ready.service` to load the Apple GPU driver and wait for its DRM render node before the display manager starts. Revision 14 retires the old KDE image override so Plymouth can quit before Plasma Login. Revision 15 assigns the Root UUID with `btrfstune -M` on first boot and can resume an interrupted UUID change from an earlier initrd. Revision 16 rebuilds the initrd for the install IDs after the greeter starts, as a queued `aurora-initrd-ids.service`, instead of before it. Revision 17 adds `mktemp` and `rmdir` to the initrd, so an encryption interrupted by a power cut can resume. The packaged upgrade script retired the stock override in an isolated root. A physical Debian boot remains unverified.
 - **aurora-secboot.** Debian's kernel packages run `/etc/kernel` hooks rather than kernel-install plugins, so the package adds a postinst.d/postrm.d hook calling the same `aurora-secboot hook`. A later initrd rebuild through `update-initramfs` alone does not rebuild the UKI; that needs a dracut hook and is open.
 - **aura / kernel version constraints.** alarm-aurora's `Conflicts: aurora-fido<0.2.0-2` is dropped: no older Debian aurora-fido exists. `aurora-audio` and `avd-fw` are unversioned until their Debian versions settle.
 
