@@ -1,0 +1,32 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/buildflags.mk
+
+export CPPFLAGS CFLAGS LDFLAGS
+dest = $(CURDIR)/debian/aurora-memory-pager
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	$(MAKE) -C memory/pager CC=$(DEB_HOST_GNU_TYPE)-gcc
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) -C memory/pager check CC=$(DEB_BUILD_GNU_TYPE)-gcc BUILDDIR=$(CURDIR)/debian/pager-tests
+endif
+
+override_dh_auto_clean:
+	$(MAKE) -C memory/pager clean
+	rm -rf debian/pager-tests
+
+override_dh_auto_install:
+	$(MAKE) install-memory-pager DESTDIR=$(dest) PREFIX=/usr CC=$(DEB_HOST_GNU_TYPE)-gcc
+	grep -Fxq 'encrypt_unencrypted = require' $(dest)/etc/aurora/pager.conf
+	grep -Fxq 'zram-size = 0' $(dest)/usr/lib/systemd/zram-generator.conf.d/90-aurora-pagerd.conf
+	grep -Fxq 'enable aurora-pagerd.service' $(dest)/usr/lib/systemd/system-preset/90-aurora-pagerd.preset
+	grep -Fq 'modprobe@apple_wkdm.service' $(dest)/usr/lib/systemd/system/aurora-pagerd.service.d/20-modules.conf
+
+# Starting the service in postinst would stop the running zram swap unit.
+override_dh_installsystemd:
+	dh_installsystemd --no-start --no-stop-on-upgrade aurora-pagerd.service

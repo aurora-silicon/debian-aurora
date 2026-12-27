@@ -1,0 +1,16 @@
+Source: aurora-memory-pager
+Section: admin
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/aurora-platform
+Rules-Requires-Root: no
+
+Package: aurora-memory-pager
+Architecture: arm64
+Depends: btrfs-progs, cryptsetup-bin, kmod, systemd, ${shlibs:Depends}, ${misc:Depends}
+Description: compressed memory and on-demand encrypted swap for Aurora
+ Selects zswap and manages encrypted swapfiles under memory pressure.
+ Installing this package suppresses generated zram0 swap on the next
+ boot. Remove it and reboot to restore the previous generator policy.
