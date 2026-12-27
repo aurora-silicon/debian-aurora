@@ -21,6 +21,13 @@ class MemoryPagerTests(unittest.TestCase):
             self.assertIn(dependency, control)
         self.assertNotIn(key, (ROOT / 'packages/aurora-boot/debian/control').read_text())
 
+    def test_cross_build_runs_tests_with_native_flags(self):
+        rules = (PACKAGE / 'debian/rules').read_text()
+        check = rules.split('override_dh_auto_test:', 1)[1].split('endif', 1)[0]
+        self.assertIn('CC=$(DEB_BUILD_GNU_TYPE)-gcc', check)
+        for flag in ('CPPFLAGS', 'CFLAGS', 'LDFLAGS'):
+            self.assertIn(f'{flag}="$({flag}_FOR_BUILD)"', check)
+
     def test_enable_only_on_boot(self):
         rules = (PACKAGE / 'debian/rules').read_text()
         self.assertIn('install-memory-pager', rules)

@@ -13,7 +13,10 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
-	$(MAKE) -C memory/pager check CC=$(DEB_BUILD_GNU_TYPE)-gcc BUILDDIR=$(CURDIR)/debian/pager-tests
+	# Tests run on the build machine, which may not accept arm64 flags.
+	$(MAKE) -C memory/pager check BUILDDIR=$(CURDIR)/debian/pager-tests \
+		CC=$(DEB_BUILD_GNU_TYPE)-gcc CPPFLAGS="$(CPPFLAGS_FOR_BUILD)" \
+		CFLAGS="$(CFLAGS_FOR_BUILD)" LDFLAGS="$(LDFLAGS_FOR_BUILD)"
 endif
 
 override_dh_auto_clean:
