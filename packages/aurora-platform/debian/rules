@@ -10,6 +10,10 @@ override_dh_auto_install:
 	$(call INSTALL,aurora-firstboot) install-common install-dracut
 	# From aurora-platform#163; drop this once the pinned commit contains it.
 	install -Dm644 debian/aurora-plasmalogin-notch.conf debian/aurora-firstboot/usr/lib/systemd/system/plasmalogin.service.d/aurora-notch.conf
+	# From aurora-platform#187; drop this once the pinned commit contains it.
+	install -Dm644 debian/zram-8gb.conf debian/aurora-firstboot/usr/lib/aurora/zram-8gb.conf
+	install -Dm644 debian/aurora-zram-8gb.service debian/aurora-firstboot/usr/lib/systemd/system/aurora-zram-8gb.service
+	install -Dm644 debian/50-aurora-zram-8gb.conf debian/aurora-firstboot/usr/lib/systemd/system/systemd-zram-setup@zram0.service.d/50-aurora-zram-8gb.conf
 	$(call INSTALL,aurora-power-budget) install-power
 	$(call INSTALL,aurora-gamemode) install-gamemode
 	$(call INSTALL,aurora-secboot) install-secboot
@@ -27,5 +31,6 @@ override_dh_auto_install:
 # package installation or upgrade neither stops nor starts any of them.
 override_dh_installsystemd:
 	dh_installsystemd -paurora-firstboot --no-start --no-stop-on-upgrade aurora-firstboot.service aurora-initrd-keymap.path
+	dh_installsystemd -paurora-firstboot --no-enable --no-start --no-stop-on-upgrade aurora-zram-8gb.service
 	dh_installsystemd -paurora-power-budget --no-start --no-stop-on-upgrade aurora-power-budget.service aurora-power-modes.service
 	dh_installsystemd -paurora-secboot --no-start --no-stop-on-upgrade aurora-secboot-adopt.service
