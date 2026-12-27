@@ -2,3 +2,4 @@
 0002-debian-admin-group.patch
 0003-store-the-keyboard-in-etc-default-keyboard.patch
 0004-suppress-plasma-welcome-update-page.patch
+0005-keyboard-activate-on-return.patch

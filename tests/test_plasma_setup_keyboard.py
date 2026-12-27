@@ -38,6 +38,16 @@ class KeyboardHelperTests(unittest.TestCase):
                 self.assertNotEqual(status, 0)
                 self.assertEqual(text, IMAGE)
 
+    def test_keyboard_rows_activate_on_return_and_keypad_enter(self):
+        name = '0005-keyboard-activate-on-return.patch'
+        self.assertIn(name, (PACKAGE / 'patches/series').read_text().splitlines())
+        patch = (PACKAGE / 'patches' / name).read_text()
+        self.assertIn('modules/keyboard/contents/ui/main.qml', patch)
+        self.assertIn('component LayoutDelegate: ItemDelegate', patch)
+        self.assertIn('event.key === Qt.Key_Return || event.key === Qt.Key_Enter', patch)
+        self.assertIn('if (!event.isAutoRepeat)', patch)
+        self.assertIn('delegate.click()', patch)
+
     def test_the_package_ships_and_calls_it(self):
         self.assertIn('usr/libexec', (PACKAGE / 'plasma-setup.install').read_text())
         patch = (PACKAGE / 'patches/0003-store-the-keyboard-in-etc-default-keyboard.patch').read_text()
