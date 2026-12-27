@@ -25,6 +25,17 @@ class KeyboardHelperTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(text, IMAGE.replace('"us"', '"de"').replace('VARIANT=""', 'VARIANT="nodeadkeys"'))
 
+    def test_indented_duplicates_cannot_override_the_choice(self):
+        comment = '  # XKBLAYOUT="fr"\n'
+        stale = '   XKBLAYOUT="us"\n\tXKBVARIANT=""\n \tXKBOPTIONS=""\n'
+        choice = ('de', 'nodeadkeys', 'compose:ralt')
+        status, text = self.run_helper(IMAGE + comment + stale, *choice)
+        self.assertEqual(status, 0)
+        expected = IMAGE.replace('"us"', '"de"').replace('VARIANT=""', 'VARIANT="nodeadkeys"')
+        expected = expected.replace('OPTIONS=""', 'OPTIONS="compose:ralt"') + comment
+        self.assertEqual(text, expected)
+        self.assertEqual(self.run_helper(text, *choice), (0, expected))
+
     def test_missing_settings_are_added(self):
         status, text = self.run_helper('XKBMODEL="pc105"\n', 'fr', '', 'compose:ralt')
         self.assertEqual(status, 0)
