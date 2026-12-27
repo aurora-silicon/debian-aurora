@@ -27,7 +27,7 @@ override_dh_auto_install:
 	install -Dm644 aurora-sep-load.conf $(PKG)/usr/lib/modprobe.d/aurora-sep-load.conf
 	install -Dm644 90-aurora-sep.conf $(PKG)/usr/lib/dracut/dracut.conf.d/90-aurora-sep.conf
 	install -Dm644 fprintd-aurora.conf $(UNITDIR)/fprintd.service.d/aurora-sep.conf
-	sed 's|@FPRINTD@|/usr/libexec/fprintd|g' fprintd-no-timeout.conf.in > $(UNITDIR)/fprintd.service.d/50-aurora-sep-no-timeout.conf
+	sed 's|@FPRINTD@|/usr/libexec/fprintd|' fprintd-no-timeout.conf.in > $(UNITDIR)/fprintd.service.d/50-aurora-sep-no-timeout.conf
 	# Early safe default; later distribution or administrator power-key policy wins.
 	install -Dm644 logind-aurora-sep.conf $(PKG)/usr/lib/systemd/logind.conf.d/05-aurora-sep.conf
 	# The suspend policy applies even when SEP initialization is skipped.

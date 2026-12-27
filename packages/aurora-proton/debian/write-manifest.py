@@ -36,10 +36,6 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
             'source': 'win32u.so',
             'sha256': digest(destination / 'win32u.so'),
         },
-        'files/bin-arm64/wineserver': {
-            'source': 'wineserver',
-            'sha256': digest(destination / 'wineserver'),
-        },
         'files/lib/wine/aarch64-unix/libarm64ecfex.so': {
             'source': 'fex/aarch64-unix/libarm64ecfex.so',
             'sha256': digest(destination / 'fex/aarch64-unix/libarm64ecfex.so'),
@@ -96,7 +92,6 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
             'commit': spec['ge_commit'],
             'order': [f'patches/dxvk/{name}' for name in spec['ge_dxvk_patches']],
         },
-        'vkd3d_proton_repository': 'https://github.com/aurora-silicon/vkd3d-proton',
         'vkd3d_proton_commit': spec['vkd3d_commit'],
         'vkd3d_patches': {
             'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
@@ -116,11 +111,7 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'ntdll_patches': {
             'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
             'commit': spec['steam_native_commit'],
-            'commit_overrides': {
-                'proton/wine-arm64-yield-spin-backoff.patch': spec['yield_backoff_commit'],
-                'proton/wine-win32u-message-poll-yield.patch': spec['yield_backoff_commit'],
-                'proton/wine-share-unaligned-image-sections.patch': spec['yield_backoff_commit'],
-            },
+            'commit_overrides': {'proton/wine-arm64-yield-spin-backoff.patch': spec['yield_backoff_commit']},
             'order': ['proton/' + name for name in spec['ntdll_patches']],
         },
         'ntdll_sha256': ntdll_sha,

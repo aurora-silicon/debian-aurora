@@ -312,45 +312,6 @@ jobs:
       reuse-built: ${{ inputs.channel != 'edge' && !inputs.rebuild-all }}
       package-plan: ${{ toJSON(needs.plan.outputs) }}
 
-  # Trusted kernel builds run on Ubicloud, whose cache GitHub's runners cannot
-  # read. Save their ccache in GitHub's too, for the GitHub-hosted builds of a
-  # branch. This job runs no package code, and no other job waits for it.
-  kernel-ccache:
-    needs: [plan, level0, level1, level2, level3, level4]
-    if: >-
-      ${{ !cancelled() && github.repository == 'aurora-silicon/debian-aurora' && github.ref == 'refs/heads/main' &&
-          contains(format('{0}{1}{2}{3}{4}', needs.plan.outputs.level0, needs.plan.outputs.level1,
-                          needs.plan.outputs.level2, needs.plan.outputs.level3, needs.plan.outputs.level4),
-                   '"name":"linux-aurora"') }}
-    # The architecture is part of the key.
-    runs-on: ubuntu-24.04-arm
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      # A pattern may match nothing: the build uploads a copy only when needed.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: kernel-ccache
-          merge-multiple: true
-          path: ${{ runner.temp }}
-      - name: Unpack the kernel ccache
-        id: unpack
-        run: |
-          if [[ -f $RUNNER_TEMP/kernel-ccache.tar ]]; then
-            tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/kernel-ccache.tar"
-            rm "$RUNNER_TEMP/kernel-ccache.tar"
-            echo 'found=true' >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        if: steps.unpack.outputs.found == 'true'
-        with:
-          path: ${{ runner.temp }}/aurora-kernel-ccache
-          key: deb-kernel-ccache-v1-${{ runner.arch }}-${{ hashFiles('images/base.json') }}-${{ github.run_id }}
-
   # The signing key is only in the testing-signing environment, and it signs
   # in a container without network.
   sign:

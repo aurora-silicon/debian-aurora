@@ -1,24 +1,38 @@
-"""Verify the Debian kernel config keeps agreed hot-pluggable peripheral drivers."""
+"""Verify the hotplug peripheral config gate and Debian firmware/userspace lists."""
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-DEBIAN = ROOT / "packages/linux-aurora/debian"
+SCRIPTS = ROOT / "scripts"
 
 
-class HotplugKernelConfigTests(unittest.TestCase):
-    def test_hotplug_peripheral_gate_is_wired_and_passes(self):
-        rules = (DEBIAN / "rules").read_text()
-        self.assertIn("debian/hotplug.config", rules)
-        self.assertIn("python3 debian/check-hotplug-config.py debian/hotplug.config $(O)/.config", rules)
-        result = subprocess.run(
-            [sys.executable, str(DEBIAN / "check-hotplug-config.py"),
-             str(DEBIAN / "hotplug.config"), str(DEBIAN / "config")],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
+class HotplugPeripheralTests(unittest.TestCase):
+    def test_gate_enforces_required_modules_and_keeps_xe_off(self):
+        manifest = SCRIPTS / "hotplug.config"
+        gate = SCRIPTS / "check-hotplug-config.py"
+        self.assertTrue(manifest.is_file())
+        self.assertTrue(gate.is_file())
+        with tempfile.TemporaryDirectory() as td:
+            bad_cfg = Path(td) / ".config"
+            bad_cfg.write_text("# Linux/arm64 7.4.0 Kernel Configuration\n# CONFIG_MT7925U is not set\nCONFIG_DRM_XE=m\n")
+            res = subprocess.run([sys.executable, str(gate), str(manifest), str(bad_cfg)],
+                                 capture_output=True, text=True)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("CONFIG_MT7925U", res.stderr)
+            self.assertIn("CONFIG_DRM_XE", res.stderr)
+
+    def test_debian_images_include_hotplug_firmware_and_userspace(self):
+        build_image = (ROOT / "scripts/build-image").read_text()
+        for pkg in ("firmware-iwlwifi", "firmware-brcm80211", "firmware-bnx2",
+                    "firmware-bnx2x", "firmware-qlogic", "firmware-libertas",
+                    "firmware-siano", "bolt", "usb-modeswitch", "modemmanager",
+                    "dosfstools", "exfatprogs", "ntfs-3g", "f2fs-tools",
+                    "xfsprogs", "udftools", "pcscd", "libccid"):
+            with self.subTest(pkg=pkg):
+                self.assertIn(pkg, build_image)
 
 
 if __name__ == "__main__":

@@ -62,7 +62,6 @@ class DebianTrackerConfigTests(unittest.TestCase):
             'sources.json',
             'packages/linux-aurora/recipe.json',
             'packages/linux-aurora/debian/control',
-            'packages/linux-aurora/debian/rules',
             'packages/aura/recipe.json',
             'packages/aura/debian/build-qualification.json',
             'packages/mesa/recipe.json',
@@ -78,7 +77,7 @@ class DebianTrackerConfigTests(unittest.TestCase):
             self.assertTrue(any(re.fullmatch(pattern, path) for pattern in allowed),
                             f'{path} not allowed by PATCH_PATHS')
         for forbidden in ('.github/workflows/packages.yml', 'scripts/track-sources.py',
-                          'packages/linux-aurora/debian/config', 'packages/upower/recipe.json'):
+                          'packages/linux-aurora/debian/rules', 'packages/upower/recipe.json'):
             self.assertFalse(any(re.fullmatch(pattern, forbidden) for pattern in allowed),
                              f'{forbidden} must not be allowed by PATCH_PATHS')
 
@@ -110,41 +109,71 @@ class DebianRecipeAdapterTests(unittest.TestCase):
     def recipe_version(self, name):
         return json.loads((self.root / 'packages' / name / 'recipe.json').read_text())['version']
 
-    def test_kernel_same_version_gets_a_new_name_so_the_old_one_stays(self):
-        old_ver = self.recipe_version('linux-aurora')
-        upstream, old_rev = module.split_deb_version(old_ver)
-        new_rev = str(int(old_rev) + 1)
-        rules_before = (self.root / 'packages/linux-aurora/debian/rules').read_text()
-        abi_match = re.search(r'(?m)^ABINUM := (\d+)$', rules_before)
-        self.assertIsNotNone(abi_match)
-        abi = int(abi_match.group(1)) + 1
-        item = self.prepare_item('kernel-aurora', version=upstream, upstream_version=upstream)
-        notes = module.update_recipe(self.root, item, TODAY)
-        self.assertEqual(notes, [])
-        self.assertEqual(self.recipe_version('linux-aurora'), f'{upstream}-{new_rev}')
-        rules = (self.root / 'packages/linux-aurora/debian/rules').read_text()
-        self.assertRegex(rules, rf'(?m)^ABINUM := {abi}$')
-        control = (self.root / 'packages/linux-aurora/debian/control').read_text()
-        self.assertIn(f'Package: linux-image-{upstream}-{abi}-aurora', control)
-        self.assertIn(f'Package: linux-headers-{upstream}-{abi}-aurora', control)
-        self.assertIn(f'Depends: linux-image-{upstream}-{abi}-aurora (= ${{binary:Version}})', control)
+    def kernel_payload(self, release):
+        return {'payload_release': release, 'payload_url': f'https://example.org/kernel-dist-{release}.tar.xz',
+                'payload_sha256': 'e' * 64}
 
-    def test_kernel_upstream_bump_resets_abi_and_adds_config_review_note(self):
-        # One minor release past the pinned recipe, so the test keeps working as
-        # the pin moves and after `plan` stages an upstream kernel bump.
-        upstream, _ = module.split_deb_version(self.recipe_version('linux-aurora'))
-        major, minor = (int(part) for part in re.match(r'^(\d+)\.(\d+)', upstream).groups())
-        next_raw = f'{major}.{minor + 1}.0-rc1'
-        next_deb = f'{major}.{minor + 1}.0~rc1'
-        item = self.prepare_item('kernel-aurora', version=next_raw, upstream_version=next_raw)
-        notes = module.update_recipe(self.root, item, TODAY)
-        self.assertTrue(any('debian/config' in note for note in notes))
-        self.assertEqual(self.recipe_version('linux-aurora'), f'{next_deb}-1')
-        rules = (self.root / 'packages/linux-aurora/debian/rules').read_text()
-        self.assertRegex(rules, r'(?m)^ABINUM := 1$')
-        control = (self.root / 'packages/linux-aurora/debian/control').read_text()
-        self.assertIn(f'Package: linux-image-{next_deb}-1-aurora', control)
-        self.assertIn(f'Description: Linux {next_deb} for Apple Silicon Macs', control)
+    def test_kernel_version_and_pin_follow_the_shared_build(self):
+        # Always newer than the current pin, whichever kernel that is.
+        major, minor = self.pins['kernel-aurora']['version'].split('.')[:2]
+        following = f'{major}.{int(minor) + 1}.0'
+        for release, version in ((f'{following}-aurora12', f'{following}-aurora12-1'),
+                                 (f'{following}-rc1-aurora1', f'{following}~rc1-aurora1-1')):
+            with self.subTest(release=release):
+                self.setUp()
+                payload = self.kernel_payload(release)
+                item = self.prepare_item('kernel-aurora', version=following, upstream_version=following,
+                                         payload=payload)
+                self.assertEqual(module.update_recipe(self.root, item, TODAY), [])
+                self.assertEqual(self.recipe_version('linux-aurora'), version)
+                pin = tl.load_pins(self.root)['kernel-aurora']
+                self.assertEqual({key: pin[key] for key in payload}, payload)
+                control = (self.root / 'packages/linux-aurora/debian/control').read_text()
+                for kind in ('image', 'headers'):
+                    self.assertIn(f'\nPackage: linux-{kind}-{release}\n', control)
+                    self.assertIn(f'\nDepends: linux-{kind}-{release} (= ${{binary:Version}})', control)
+                self.assertEqual(set(re.findall(r'\d+\.\d+\.\d+\S*-aurora\d+', control)), {release})
+
+    def test_tracker_takes_the_newest_published_kernel_not_the_branch_tip(self):
+        tags = {'7.3.0-aurora9': 'a', '7.3.0-aurora10': 'b', '7.4.0-rc2-aurora1': 'd', '7.3.9': 'e'}
+
+        def api(route, paginate=False):
+            if paginate:
+                return [[{'ref': f'refs/tags/dist-{name}', 'object': {'sha': sha * 40}} for name, sha in tags.items()]]
+            if '/releases/tags/' in route:
+                name = f"kernel-dist-{route.rsplit('dist-', 1)[1]}.tar.xz"
+                return {'assets': [{'name': name, 'digest': 'sha256:' + 'e' * 64, 'browser_download_url': name}]}
+            return {'sha': route.rsplit('/', 1)[1], 'commit': {'committer': {'date': 'now'}, 'message': 'subject'}}
+
+        self.assertEqual(tl.published_kernel('x/linux', api=api)['payload']['payload_release'], '7.4.0-rc2-aurora1')
+        tags['7.4.0-aurora1'] = 'f'
+        self.assertEqual(tl.published_kernel('x/linux', api=api)['sha'], 'f' * 40)
+        del tags['7.4.0-aurora1'], tags['7.4.0-rc2-aurora1']
+        self.assertEqual(tl.published_kernel('x/linux', api=api)['sha'], 'b' * 40)
+        self.assertIsNone(tl.published_kernel('x/linux', api=lambda route, paginate: []))
+
+    def test_an_unavailable_diff_is_compared_on_the_tag_of_the_published_kernel(self):
+        # The tag stays on its commit while main moves on.
+        def run(*args):
+            calls.append(args)
+            if args[1] != 'graphql':
+                raise RuntimeError('this diff is temporarily unavailable due to heavy server load')
+            ref = {'target': {'oid': 'b' * 40}, 'compare': {'status': 'BEHIND', 'aheadBy': 0, 'behindBy': 1}}
+            return subprocess.CompletedProcess(args, 0, json.dumps({'data': {'repository': {'ref': ref}}}), '')
+
+        calls, seen = [], []
+        tip = {'sha': 'b' * 40, 'date': 'now', 'subject': 's', 'ref': 'refs/tags/dist-7.9.0-aurora1', 'payload': {}}
+
+        def compare(slug, base, head, branch):
+            seen.append(branch)
+            return tl.lib.compare(slug, base, head, branch, run=run)
+        tracking = {'sources': {'kernel-aurora': {'repository': 'x/linux', 'branch': 'main', 'merge': 'review',
+                                                  'published': True}}}
+        pins = {'kernel-aurora': {'repository': 'https://github.com/x/linux', 'commit': 'a' * 40}}
+        items = tl.plan(self.root, tracking, pins, compare=compare, published=lambda slug, branch: tip)
+        self.assertEqual([item['status'] for item in items], ['update'])
+        self.assertEqual(seen, [tip['ref']])
+        self.assertIn(f"ref={tip['ref']}", calls[1])
 
     def test_mesa_syncs_guest_and_flatpak_and_preserves_extra_sources(self):
         ver = self.pins['mesa-aurora']['version']

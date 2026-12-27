@@ -2,65 +2,67 @@ Source: linux-aurora
 Section: kernel
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13), bc, bison, flex, cpio, kmod,
- xz-utils, zstd, rsync,
- patch, perl:native, python3:native, openssl, libssl-dev:native, libelf-dev:native,
- dwarves, pkgconf:native, clang-23:native, lld-23:native, llvm-23:native, libclang-23-dev:native,
- rustup:native, ca-certificates, libc6-dev, file <!cross>
+Build-Depends: debhelper-compat (= 13), libelf1t64 <!cross>, libssl3t64 <!cross>
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/linux
 Rules-Requires-Root: no
 
-Package: linux-image-7.3.0-12-aurora
+Package: linux-image-7.4.0-aurora22
 Architecture: arm64
 # Configured before this kernel is unpacked: that update-aura keeps a kernel
 # without an initrd from being the default. With a plain Depends, another
 # package's update-grub makes this one the default before dracut has run.
 Pre-Depends: update-aura (>= 20261023-18)
-Depends: kmod, dracut, aura (>= 1.0.0~b12), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
+# The second choice is for a Mac that still has a kernel the new U-Boot, and with
+# it the new aura, cannot be installed beside: it gets this kernel first, and
+# both of them once the old kernel is gone.
+Depends: kmod, dracut, aura (>= 1.0.0~b23.1) | linux-image-7.3.0-10-aurora (<< 7.3.0-17), aurora-audio (>= 4.1.aurora2-5), avd-fw, aurora-stage2-trial, aurora-userpages,
  ${misc:Depends}
-Recommends: firmware-linux-free
-# drm/aurora drives M3 and newer GPUs by default. Older Mesa does not support
-# it, so updating only the kernel would leave the desktop without the GPU.
-# From this kernel on, the driver offers HDR only where the panel has it. An
-# older KWin with a saved HDR setting then loses its brightness keys.
+# drm/aurora drives M3 and newer GPUs; older Mesa does not find them under it.
+# An older aurora-secboot signs this kernel's boot image without selecting
+# AppArmor, and the kernel then starts SELinux without a policy.
+# HDR is offered only on built-in panels where it was seen to work. An older
+# KWin keeps a saved "HDR on" there, and the panel stays at full brightness.
 Breaks: libgl1-mesa-dri (<< 27.0.0~devel.202612200109), mesa-vulkan-drivers (<< 27.0.0~devel.202612200109),
- kwin-common (<< 4:6.7.4-3+aurora7)
+ aurora-secboot (<< 0.1.13-23),
+ kwin-wayland (<< 4:6.7.4-3+aurora7)
+Recommends: apparmor, firmware-linux-free
 Provides: linux-image, wireguard-modules (= 1.0.0), aurora-ctxr-execmem
-Description: Linux 7.3.0 for Apple Silicon Macs (Aurora)
+Description: Linux 7.4.0-aurora22 for Apple Silicon Macs
  Aurora Silicon's shared kernel for Apple Silicon Macs: the image, modules and
  the Apple device trees (in /usr/lib/modules/<release>/dtb, with their DT ABI
  generation), which update-m1n1 composes into Stage 2.
  .
+ The kernel is compiled once for every distribution, so uname -r is the same
+ on each of them.
+ .
  It pairs with the pinned aura: an aura without the monitor needs this
  kernel's CTXR execution window (aurora-ctxr-execmem).
 
-Package: linux-headers-7.3.0-12-aurora
+Package: linux-headers-7.4.0-aurora22
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: pahole, ${shlibs:Depends}, ${misc:Depends}
-# Installed by default with `apt install linux-headers-aurora` without holding
-# back the update when clang is not wanted.
-Recommends: clang-23, lld-23, llvm-23
-Description: Header files for Linux 7.3.0-12-aurora
+# The kernel is built with clang, and DKMS calls the unversioned clang for it.
+# gcc rejects flags of this configuration. clang 21, 22 and 23 all work.
+Depends: make, pahole, clang, lld, llvm, ${shlibs:Depends}, ${misc:Depends}
+Description: Header files for Linux 7.4.0-aurora22
  Headers, configuration and build scripts for building out-of-tree modules
- against the Aurora kernel 7.3.0-12-aurora.
+ against the Aurora kernel 7.4.0-aurora22.
 
 Package: linux-image-aurora
 Architecture: arm64
-Depends: linux-image-7.3.0-12-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-image-7.4.0-aurora22 (= ${binary:Version}), ${misc:Depends}
 Description: Aurora kernel for Apple Silicon Macs (latest)
- This metapackage depends on the current Aurora kernel image at the matching
- revision. Every kernel is a package of its own, so "apt upgrade" installs the
- new one and keeps the one before.
+ This metapackage depends on the newest Aurora kernel, so an upgrade installs
+ it beside the running one. It also makes AppArmor the active security module,
+ unless /etc/default/grub already chooses one.
 
 Package: linux-headers-aurora
 Architecture: arm64
 Build-Profiles: <!cross>
-Depends: linux-headers-7.3.0-12-aurora (= ${binary:Version}), ${misc:Depends}
+Depends: linux-headers-7.4.0-aurora22 (= ${binary:Version}), ${misc:Depends}
 Description: Header files for the latest Aurora kernel
- This metapackage depends on the headers of the current Aurora kernel at the
- matching revision.
+ This metapackage depends on the headers of the newest Aurora kernel.
 
 Package: aurora-userpages
 Architecture: arm64
