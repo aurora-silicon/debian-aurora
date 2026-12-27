@@ -15,3 +15,8 @@ Type=oneshot
 RemainAfterExit=yes
 # systemd-zram-setup@.service reads the configuration again when it starts.
 ExecStart=/usr/bin/install -Dm644 /usr/lib/aurora/zram-8gb.conf /run/systemd/zram-generator.conf
+# Keep these defaults in /run so the same memory and owner-config checks
+# apply. Re-read only these keys, honoring later sysctl.d overrides even
+# when systemd-sysctl ran before zram setup.
+ExecStart=/usr/bin/install -Dm644 /usr/lib/aurora/zram-8gb-sysctl.conf /run/sysctl.d/60-aurora-zram-8gb.conf
+ExecStart=/usr/lib/systemd/systemd-sysctl --prefix=/vm/page-cluster --prefix=/vm/swappiness --prefix=/vm/watermark_boost_factor

@@ -12,6 +12,7 @@ override_dh_auto_install:
 	install -Dm644 debian/aurora-plasmalogin-notch.conf debian/aurora-firstboot/usr/lib/systemd/system/plasmalogin.service.d/aurora-notch.conf
 	# From aurora-platform#187; drop this once the pinned commit contains it.
 	install -Dm644 debian/zram-8gb.conf debian/aurora-firstboot/usr/lib/aurora/zram-8gb.conf
+	install -Dm644 debian/zram-8gb-sysctl.conf debian/aurora-firstboot/usr/lib/aurora/zram-8gb-sysctl.conf
 	install -Dm644 debian/aurora-zram-8gb.service debian/aurora-firstboot/usr/lib/systemd/system/aurora-zram-8gb.service
 	install -Dm644 debian/50-aurora-zram-8gb.conf debian/aurora-firstboot/usr/lib/systemd/system/systemd-zram-setup@zram0.service.d/50-aurora-zram-8gb.conf
 	$(call INSTALL,aurora-power-budget) install-power
