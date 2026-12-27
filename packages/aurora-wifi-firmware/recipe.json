@@ -1,11 +1,11 @@
 {
   "source": "aurora-wifi-firmware",
-  "version": "0.3-12",
+  "version": "0.3-13",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-wifi-firmware"
   },
-  "changes": "Compare Wi-Fi and Bluetooth files for this board only. Allow three starts before reverting for a missing Wi-Fi connection.",
+  "changes": "Check the full space needed on the EFI system partition before reporting that a Wi-Fi firmware update will fit.",
   "alarm": [
     "aurora-wifi-firmware"
   ],

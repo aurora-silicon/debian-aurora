@@ -20,7 +20,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | both arm64 packages built and checked |
 | libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora2 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
-| aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-12 | built on amd64 |
+| aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-13 | built on amd64 |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
 
 ## Touch ID PAM policy
@@ -274,7 +274,7 @@ quirk.
 
 - Keep the NetworkManager settings. Drop the J700 palm override from older source pins.
 
-### aurora-wifi-firmware (upstream, 0.3-12, all)
+### aurora-wifi-firmware (upstream, 0.3-13, all)
 
 The helper ignores the temporary ESP mount at `/run/.system-efi` so
 update-aura can unmount it when the Stage 2 commit finishes.
@@ -289,10 +289,13 @@ paired with `speakerguardd-v2` 1.0.0~alpha.2-20. All three source packages
 passed `recipe.py prepare`. Both staged boot units omit the unconditional
 network wait.
 
-The helper now compares only the Wi-Fi and Bluetooth files used by this
-board. It allows up to three boots for Wi-Fi to connect after a refresh.
+The helper compares only this board's Wi-Fi and Bluetooth files and allows
+up to three boots for Wi-Fi to connect after a refresh. A dry run now
+checks the full space needed on the EFI system partition before reporting
+success.
+
 The architecture-independent package built with `dpkg-buildpackage -A` on
-amd64 Debian testing and all 163 helper tests passed. An arm64 build and a
+amd64 Debian testing and all 164 helper tests passed. An arm64 build and a
 cold boot remain to be checked.
 
 ### aurora-m5-platform-config (native, 1, all)
