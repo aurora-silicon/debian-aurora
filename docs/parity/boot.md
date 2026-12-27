@@ -10,7 +10,7 @@
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-16 |
 | aurora-keyring | aurora-archive-keyring | native | 2026.12.1 |
-| aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs 16766a1f plus aurora-installer 6b6126d4 as a component) | 0.1.0-4 |
+| aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs 16766a1f plus aurora-installer c3c05e2c as a component) | 0.1.0-5 |
 
 ## Deviations from alarm-aurora, and why
 
@@ -67,3 +67,11 @@ fell back, keep the working boot image and check the journal before proceeding.
 
 - The archive key is the production Aurora Debian Archive Signing Key (`EC1D8379B48ADD58D5C8A74E52BF31CC0019FCFE`, see `packages/aurora-archive-keyring/keys/README.md`).
 - Hardware: nothing here has booted a Mac. The kernel and boot chain were built from source only.
+
+## aurora-stub-tools 0.1.0-5
+
+The source package built on x86-64.
+Staging with host-built Rust binaries preserved both Recovery scripts
+and the updated Python helper byte for byte. All seven job persistence
+tests passed on the staged helper. The arm64 package and a live upgrade
+remain untested.
