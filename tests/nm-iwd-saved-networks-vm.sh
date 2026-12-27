@@ -1,7 +1,7 @@
 #!/bin/bash
 # Wi-Fi networks saved under wpa_supplicant still join after a change to iwd.
 #
-#   tests/nm-iwd-saved-networks-vm.sh
+#   NM_IWD_DISPOSABLE_VM=yes tests/nm-iwd-saved-networks-vm.sh
 #
 # Not part of scripts/test: run it as root in a throwaway Debian testing VM that
 # has hostapd, iw, iwd, wpasupplicant and the network-manager to test installed.
@@ -15,13 +15,26 @@ compgen -G '/sys/class/ieee80211/*' >/dev/null && { echo 'This machine already h
 state=/var/lib/iwd
 saved=/etc/NetworkManager/system-connections
 conf=/etc/NetworkManager/conf.d/zz-saved-networks-test.conf
+if [[ ${NM_IWD_DISPOSABLE_VM:-} != yes || -e $conf || -L $conf ]]; then
+  echo 'Use a clean disposable VM with NM_IWD_DISPOSABLE_VM=yes.' >&2
+  exit 2
+fi
+for dir in "$state" "$saved"; do
+  if [[ -d $dir && -n $(find "$dir" -mindepth 1 -print -quit) ]]; then
+    echo "Expected an empty $dir." >&2
+    exit 2
+  fi
+done
+sae="=$(printf %s test.wpa3 | od -An -tx1 | tr -d ' \n').psk"
 work=$(mktemp -d)
+# shellcheck disable=SC2317  # Called by the EXIT trap.
 cleanup() {
   systemctl stop NetworkManager iwd wpa_supplicant 2>/dev/null || true
   [[ ! -e $work/hostapd.pid ]] || kill "$(cat "$work/hostapd.pid")" 2>/dev/null || true
   ip netns del test-ap 2>/dev/null || true
   modprobe -r mac80211_hwsim || true
-  rm -rf "$work" "$conf" "$saved"/test-*.nmconnection "$state"/*
+  rm -rf "$work"
+  rm -f "$conf" "$saved"/test-*.nmconnection "$state"/test\ *.psk "$state/$sae"
 }
 trap cleanup EXIT
 
@@ -36,7 +49,6 @@ wait_active() {                 # up to 40 seconds: iwd joins after its next sca
 }
 
 systemctl stop NetworkManager iwd wpa_supplicant
-rm -rf "$state"/*
 modprobe mac80211_hwsim radios=2
 udevadm settle
 mapfile -t phys < <(ls /sys/class/ieee80211)
@@ -91,14 +103,15 @@ backend iwd
 systemctl start iwd NetworkManager
 wait_active
 is 'joins with iwd, by itself' "$(active)" test-cafe
-nmcli connection up test-cafe >"$work/up" 2>&1 || true
+if ! nmcli connection up test-cafe >"$work/up" 2>&1; then
+  cat "$work/up"
+  failed=1
+fi
 is 'joins with iwd, on request' "$(active)" test-cafe
-[[ -n $(active) ]] || cat "$work/up"
 
 is 'saved networks loaded' "$(nmcli -g NAME connection show | grep -c '^test-')" 8
 key() { sed -n 's/^\(Passphrase\|PreSharedKey\)=//p' "$state/$1" 2>/dev/null || true; }
 count() { find "$state" -name "$1" | wc -l; }
-sae="=$(printf %s test.wpa3 | od -An -tx1 | tr -d ' \n').psk"
 is 'of two for one network, the last used' "$(key 'test two.psk')" made-up-new-key
 is 'time of the last connection' "$(stat -c %Y "$state/test two.psk" 2>&1)" 1750000000
 is 'readable for root only' "$(stat -c %a "$state/test two.psk" 2>&1)" 600
@@ -108,4 +121,14 @@ is 'saved but never used' "$(key 'test never.psk')" made-up-never-key
 is 'never worked: not handed over' "$(count 'test failed*')" 0
 is "one user's own: not handed over" "$(count 'test private*')" 0
 is "iwd's own profile stays" "$(key 'test kept.psk')" made-up-iwd-key
+
+# Once iwd owns a profile, a later startup must leave its changes alone.
+systemctl stop NetworkManager iwd
+printf '[Security]\nPassphrase=made-up-replacement\n' >"$state/test two.psk"
+systemctl start iwd NetworkManager
+wait_active
+is 'rejoins after both services restart' "$(active)" test-cafe
+is 'iwd change survives restart' "$(key 'test two.psk')" made-up-replacement
+is 'failed network still absent' "$(count 'test failed*')" 0
+is 'private network still absent' "$(count 'test private*')" 0
 exit "$failed"
