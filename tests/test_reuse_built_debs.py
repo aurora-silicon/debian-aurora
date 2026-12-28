@@ -96,8 +96,9 @@ class ReuseBuiltTests(unittest.TestCase):
             self.assertFalse(module.same_inputs(COMMIT, names, self.metadata))
 
     def test_unpublished_packages_also_need_the_current_tooling_and_configuration(self):
-        for name, config in (('demo', ()), ('linux-aurora', module.served.RECIPE_BUILD_PATHS['linux-aurora'])):
-            with self.subTest(name=name), \
+        for name, config in (('demo', ()), ('demo', ('extra.conf',))):
+            with self.subTest(name=name, config=config), \
+                 patch.object(module.served, 'RECIPE_BUILD_PATHS', {name: config}), \
                  patch.object(module.served, 'build_inputs_unchanged', return_value=False) as unchanged:
                 self.assertFalse(module.same_inputs(COMMIT, [name], self.metadata))
                 self.assertEqual(set(unchanged.call_args.args[1]),

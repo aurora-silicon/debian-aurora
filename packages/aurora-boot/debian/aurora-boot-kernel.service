@@ -1,0 +1,10 @@
+[Unit]
+Description=Record the running Aurora kernel for old-kernel cleanup
+Documentation=https://github.com/aurora-silicon/debian-aurora/issues/407
+ConditionPathExists=/etc/aurora/image-layout
+RequiresMountsFor=/var/lib
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/aurora-old-kernels --record

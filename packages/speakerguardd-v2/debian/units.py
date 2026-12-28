@@ -16,7 +16,7 @@ from pathlib import Path
 UNITS = ['speakerguardd.service', 'speakerguardd-provision.service', 'speakerguardd-mic.service',
          'speakerguardd-selfcheck.service', 'speakerguardd-switchtest.service', 'speakerguardd-seat.service',
          'speakerguardd-seat.path', 'speakerguardd-session.service', 'speakerguardd-graph.service',
-         'speakerguardd-sleep.service']
+         'speakerguardd-ready.service', 'speakerguardd-sleep.service']
 
 
 def main():
@@ -66,6 +66,9 @@ def main():
          f'ExecStart={lx}/speakerguardd-provision sleep --unit speakerguardd-v2.service',
          f'ExecStop={lx}/speakerguardd-provision wake --unit speakerguardd-v2.service')
     must('speakerguardd-v2-session.service', f'ExecCondition={lx}/speakerguardd-provision is-seat')
+    # The first desktop waits briefly while first-boot setup runs (speakerguardd#498).
+    must('speakerguardd-v2-ready.service', f'ExecStart={lx}/speakerguardd-provision wait-ready --timeout 30',
+         'WantedBy=graphical-session-pre.target')
     # The standalone microphone unit (speakerguardd#362) has no speaker gate so
     # built-in microphones and lid-close handling work on Macs whose speakers are held.
     mic_text = (out / 'speakerguardd-v2-mic.service').read_text()

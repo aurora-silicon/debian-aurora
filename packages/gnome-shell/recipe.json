@@ -1,0 +1,10 @@
+{
+  "source": "gnome-shell",
+  "version": "51.0-4+b1+aurora1",
+  "kind": "rebuild",
+  "debian": {"source": "gnome-shell", "version": "51.0-4"},
+  "cross": false,
+  "changes": "Prevent the GNOME lock screen from looping reauthentication channels into \"Authentication error\" after fingerprint or idle lock events by carrying upstream GNOME Shell MR !4502 (09b84cfd4d64 and 6733d29bc685, gnome-shell#9485, debian-aurora#446), matching alarm-aurora#553.\nSkip upstream's headless shell test suite at build time; the unit tests still run.",
+  "alarm": ["gnome-shell-aurora"],
+  "notes": "Rebuilds Debian testing's gnome-shell 51.0-4 with alarm-aurora's two MR !4502 patches on js/gdm/userVerifier.js (verified zero-fuzz against Debian's 51.0-4+b1 userVerifier.js). Version is prefixed with +b1 so it sorts above Debian's 51.0-4+b1 binNMU. Built natively (cross: false) because gnome-shell's build-depends include dh-sequence-gir and gjs."
+}
