@@ -119,6 +119,7 @@ override_dh_auto_install:
 	# Without a guest ldconfig, Steam's pressure-vessel can use the arm64
 	# host's tool, which marks x86-64 libraries as arm64 in the cache.
 	install -Dm755 /usr/sbin/ldconfig $(LDCONFIG)
+	install -Dm755 debian/aurora-fex-icd debian/mesa-aurora-fex-guest/usr/libexec/fex-emu/aurora-fex-icd
 	install -Dm644 /usr/share/doc/libc-bin/copyright \
 		debian/mesa-aurora-fex-guest/usr/share/doc/mesa-aurora-fex-guest/ldconfig.copyright
 	test -x $(LDCONFIG)
@@ -129,7 +130,11 @@ override_dh_auto_install:
 	# soname follows the guest's release.
 	# Mesa renames libvulkan_asahi.so to libvulkan_aurora.so; accept either.
 	set -e; vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
-	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
+	if [ -e $$vk ]; then \
+		test -s $(LAYER)/usr/share/vulkan/icd.d/aurora_icd.x86_64.json; \
+	else \
+		vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
+	fi; \
 	for f in $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so $$vk $(LDCONFIG); do \
 		readelf -h $$f | grep -q 'Class:.*ELF64'; \
 		readelf -h $$f | grep -q 'Machine:.*X86-64'; \

@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -I
+"""Limit the guest's shared Vulkan manifest to i386 while Borealis is mounted."""
+import json
+from pathlib import Path
+import sys
+
+layer, guest, runtime = map(Path, sys.argv[1:])
+icds = Path('usr/share/vulkan/icd.d')
+stock = guest / icds / 'asahi_icd.json'
+target = runtime / icds / stock.name
+
+# Use the guest's own API version. A different image may have separate
+# manifests for each ABI, or no stock driver at all.
+target.unlink(missing_ok=True)
+if not (layer / icds / 'aurora_icd.x86_64.json').is_file():
+    sys.exit(0)
+if not (layer / 'usr/lib/x86_64-linux-gnu/libvulkan_aurora.so').is_file():
+    sys.exit(0)
+if not stock.is_file() or not stock.resolve().is_relative_to(guest.resolve()):
+    sys.exit(0)
+
+try:
+    data = json.loads(stock.read_bytes())
+    driver = data['ICD']
+    if (data['file_format_version'] != '1.0.1' or 'library_arch' in driver
+            or driver['library_path'] != 'libvulkan_asahi.so'):
+        sys.exit(0)
+except (KeyError, TypeError, ValueError):
+    # An unrelated or malformed manifest must not prevent the provider mount.
+    sys.exit(0)
+
+driver['library_arch'] = '32'
+target.parent.mkdir(parents=True, exist_ok=True)
+target.write_text(json.dumps(data) + '\n')

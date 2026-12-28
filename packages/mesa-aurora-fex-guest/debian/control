@@ -60,6 +60,7 @@ Depends:
  libgl1-mesa-dri (= ${source:Version}),
  mesa-vulkan-drivers (= ${source:Version}),
  mount,
+ python3,
  util-linux,
  ${misc:Depends}
 Description: Aurora Mesa (x86_64) as the FEX guest graphics provider

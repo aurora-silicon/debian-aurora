@@ -136,6 +136,10 @@ The x86 Mesa that FEX's guests load, from the same Mesa commit as the host
 - The layer includes the amd64 builder's static `/usr/sbin/ldconfig` as
   `usr/bin/ldconfig`. Steam needs the guest tool to cache x86 libraries
   when the base image omits it. The guest still needs a base image.
+- When the guest uses one Vulkan manifest for both ABIs, the service
+  shadows it with a 32-bit copy under `/run/aurora-fex-icd` for the life of
+  the overlay. This leaves Borealis as the x86-64 driver and preserves the
+  guest's i386 driver and API version. The base image stays unchanged.
 - alarm-aurora's checks: the drivers are ELF64 x86-64, nothing NEEDs libLLVM,
   libSPIRV-Tools, libsensors or libunwind, and Borealis names the commit.
   dh_strip, dh_makeshlibs and dh_shlibdeps do not run for an Architecture:
