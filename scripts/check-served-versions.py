@@ -3,25 +3,27 @@
 
     check-served-versions.py --base REV --keyring FILE --releases FILE [--floor URL|FILE]
 
-Pull requests build no packages, so a recipe changed without a new version
-passes the other checks. After the merge its packages are built again, and
-check-repository.py refuses the whole feed ("Different .deb at the same
-version") until the version goes up. This asks before the merge, for each
-recipe that differs between REV and HEAD: does Testing serve its version,
-built from another packages/<recipe> or sources.json pin?
+Pull request checks do not build the changed recipes, so other checks can miss
+a recipe changed without a new version. If a rebuild changes a .deb at an equal
+Debian version, check-repository.py refuses the whole feed ("Different .deb at
+the same version"). This asks before the merge, for each recipe that differs
+between REV and HEAD: does Testing serve its version, or one that dpkg treats
+as equal, built from another packages/<recipe> or sources.json pin?
 
 A version that Testing does not serve yet passes, even if main has it already.
 So does a recipe put back to what Testing serves, because its served .debs are
 kept (reuse-served-debs.py, which also describes --releases).
 
 When it cannot read the feed, this warns and exits 0: the deployment still
-refuses the change, and an outage of the site must not stop every pull request.
+refuses a different .deb at an equal version, and an outage of the site must
+not stop every pull request.
 """
 import argparse
 import http.client
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import urllib.parse
 
@@ -40,15 +42,33 @@ reuse = load_reuse()
 
 
 def served_versions(floor, keyring, releases):
-    """The commit the served snapshot was built from, or None if unknown, and its {(source, version)}."""
+    """The served commit (or None if unknown) and the set of versions for each Debian source."""
     snapshot = reuse.check.served_snapshot(floor, keyring, CHANNEL)
     if snapshot is None:
         raise SystemExit(f'nothing is served at {floor}')
     _, signed_at, release, _ = snapshot
     records = reuse.served_package_records(
         release, lambda name: reuse.check.read_floor(urllib.parse.urljoin(floor, name), CHANNEL))
-    versions = {(source, version) for (_, _, version), (_, _, source) in records.items()}
+    versions = {}
+    for (_, _, version), (_, _, source) in records.items():
+        versions.setdefault(source, set()).add(version)
     return reuse.snapshot_commit(releases, CHANNEL, signed_at), versions
+
+
+def matching_version(version, served):
+    """Return the served spelling, even when Debian equates different strings such as 1 and 1-0."""
+    if version in served:
+        return version
+    for other in sorted(served):
+        try:
+            status = subprocess.run(['dpkg', '--compare-versions', version, 'eq', other]).returncode
+        except OSError as error:
+            raise SystemExit(f'cannot run dpkg: {error}') from error
+        if status == 0:
+            return other
+        if status != 1:
+            raise SystemExit(f'dpkg failed to compare {version} and {other} (exit {status})')
+    return None
 
 
 def main(argv=None):
@@ -73,11 +93,15 @@ def main(argv=None):
         if reuse.recipe_unchanged(args.base, name, pin):
             continue
         changed += 1
-        if (source, version) in versions and not (commit and reuse.recipe_unchanged(commit, name, pin)):
+        if not isinstance(version, str):
+            raise SystemExit(f'packages/{name}/recipe.json has no version string')
+        served = matching_version(version, versions.get(source, ()))
+        if served is not None and not (commit and reuse.recipe_unchanged(commit, name, pin)):
             taken += 1
+            note = '' if version == served else f' Debian treats {version} as the same version.'
             print(f'::error file=packages/{name}/recipe.json,title=New version needed::{name} changed, but Testing '
-                  f'already serves {version}. Raise the version in packages/{name}/recipe.json, or the deployment '
-                  'refuses the whole feed after the merge.')
+                  f'already serves {served}.{note} Raise the version in packages/{name}/recipe.json '
+                  'to avoid blocking deployment of the whole feed.')
     print(f'Changed recipes: {changed}. At a version that Testing already serves: {taken}.')
     return 1 if taken else 0
 

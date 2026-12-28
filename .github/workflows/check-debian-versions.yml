@@ -32,8 +32,8 @@ jobs:
       - name: Compare recipe versions with Debian testing (arm64)
         run: python3 scripts/check-debian-versions.py
 
-  # A package changed without a new version stops every update after the merge:
-  # the deployment refuses the whole feed.
+  # A package changed without a new version can stop every update after the merge:
+  # the deployment refuses the whole feed if a .deb differs at an equal version.
   check-served-versions:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04

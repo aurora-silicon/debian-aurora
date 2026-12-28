@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('check_served_versions', ROOT / 'scripts/check-served-versions.py')
 MOD = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(MOD)
+needs_dpkg = unittest.skipUnless(shutil.which('dpkg'), 'needs dpkg version comparison')
 
 RECIPES = {
     'libfprint': {'source': 'libfprint', 'version': '1:1.94.100-1+aurora1', 'upstream': {'pin': 'libfprint'}},
@@ -64,14 +65,14 @@ class ServedVersions(unittest.TestCase):
             subprocess.run(['git', '-C', str(self.tree), '-c', 'user.name=Test', '-c', 'user.email=test@example.org',
                             *command], check=True)
 
-    def feed(self, name, key='key'):
+    def feed(self, name, key='key', extra=''):
         dists = self.work / name / 'dists/aurora'
         index = dists / 'main/binary-arm64/Packages'
         index.parent.mkdir(parents=True)
         index.write_text('\n'.join(
             f'Package: {recipe["source"]}-bin\nSource: {recipe["source"]}\nArchitecture: arm64\n'
             f'Version: {recipe["version"]}\nFilename: pool/main/{recipe["source"]}.deb\nSHA256: {"0" * 64}\n'
-            for recipe in RECIPES.values()))
+            for recipe in RECIPES.values()) + extra)
         text = apt.release_text('testing', index.read_bytes())
         (dists / 'Release').write_text(apt.signer.stamp(text, apt.NOW, apt.signer.format_date(apt.NOW)))
         apt.signer.sign(dists, apt.KEYS[key])
@@ -86,6 +87,7 @@ class ServedVersions(unittest.TestCase):
                                '--floor', str(floor or self.floor), *options])
         return status, output.getvalue()
 
+    @needs_dpkg
     def test_a_change_at_the_served_version_is_refused(self):
         for name, recipe in RECIPES.items():
             with self.subTest(name):
@@ -99,13 +101,72 @@ class ServedVersions(unittest.TestCase):
                 self.commit()
                 self.assertEqual(self.check('--base', 'HEAD^^')[0], 0)
 
+    @needs_dpkg
+    def test_a_different_spelling_of_the_served_version_is_refused(self):
+        self.write('packages/libfprint/debian/rules', 'build: without LTO\n')
+        self.set_version('libfprint', '1:1.94.100-1+aurora01')
+        self.commit()
+        status, output = self.check()
+        self.assertEqual(status, 1, output)
+        self.assertEqual(output.count('::error'), 1)
+        self.assertIn('::error file=packages/libfprint/recipe.json,', output)
+        self.assertIn('Testing already serves 1:1.94.100-1+aurora1', output)
+        self.assertIn('1:1.94.100-1+aurora01', output)
+        self.assertIn('Changed recipes: 1. At a version that Testing already serves: 1.', output)
+
+    @needs_dpkg
+    def test_only_equal_versions_of_the_same_source_are_refused(self):
+        # The last version is equal to one served for rust-speakersafetyd, not libfprint.
+        for version in ('1:1.94.100-1+aurora2', '1:1.94.100-1+aurora0', '3.0.0-1+aurora01'):
+            with self.subTest(version):
+                self.set_version('libfprint', version)
+                self.commit()
+                self.assertEqual(self.check(),
+                                 (0, 'Changed recipes: 1. At a version that Testing already serves: 0.\n'))
+
+    @needs_dpkg
+    def test_all_versions_of_a_source_count(self):
+        floor = self.feed('several', extra=(
+            '\nPackage: speakersafetyd-tools\nSource: rust-speakersafetyd\nArchitecture: arm64\n'
+            'Version: 3.0.0-1+aurora2\nFilename: pool/main/speakersafetyd-tools.deb\n'
+            f'SHA256: {"1" * 64}\n'))
+        for revision in ('1', '2'):
+            with self.subTest(revision):
+                self.set_version('speakersafetyd', '3.0.0-1+aurora0' + revision)
+                self.commit()
+                status, output = self.check(floor=floor)
+                self.assertEqual(status, 1)
+                self.assertIn(f'speakersafetyd changed, but Testing already serves 3.0.0-1+aurora{revision}.', output)
+
+    def test_a_dpkg_failure_is_not_a_feed_warning(self):
+        self.set_version('libfprint', '1:1.94.100-1+aurora2')
+        self.commit()
+        with mock.patch.object(MOD, 'subprocess') as dpkg:
+            dpkg.run.return_value.returncode = 2
+            with self.assertRaisesRegex(SystemExit, 'dpkg.*exit 2'):
+                self.check()
+            dpkg.run.side_effect = FileNotFoundError('dpkg')
+            with self.assertRaisesRegex(SystemExit, 'cannot run dpkg'):
+                self.check()
+
+    def test_a_recipe_without_a_version_string_is_named(self):
+        for recipe in ({'source': 'libfprint'}, {'source': 'libfprint', 'version': 1}):
+            with self.subTest(recipe):
+                self.write('packages/libfprint/recipe.json', json.dumps(recipe))
+                self.commit()
+                with self.assertRaisesRegex(SystemExit, 'packages/libfprint/recipe.json has no version string'):
+                    self.check()
+
     def test_a_moved_pin_is_a_change(self):
         self.write('sources.json', json.dumps({'libfprint': {'commit': 'b' * 40}}))
         self.commit()
-        status, output = self.check()
+        with mock.patch.object(MOD, 'subprocess') as dpkg:
+            status, output = self.check()
+            dpkg.run.assert_not_called()
         self.assertEqual((status, output.count('::error')), (1, 1))
         self.assertIn('libfprint changed', output)
 
+    @needs_dpkg
     def test_what_main_already_has_is_not_this_change(self):
         self.write('packages/libfprint/debian/rules', 'build: on main\n')
         self.commit()
@@ -113,6 +174,7 @@ class ServedVersions(unittest.TestCase):
         self.commit()
         self.assertEqual(self.check(), (0, 'Changed recipes: 1. At a version that Testing already serves: 0.\n'))
 
+    @needs_dpkg
     def test_a_version_that_testing_does_not_serve_yet_passes(self):
         self.set_version('libfprint', '1:1.94.100-1+aurora2')
         self.commit()
