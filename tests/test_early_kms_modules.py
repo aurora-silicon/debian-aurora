@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / 'packages/aurora-boot/dracut/91aurora-early-kms'
-CONFIG = ROOT / 'packages/linux-aurora/debian/config'
+CONFIG = ROOT / 'packages/linux-aurora/debian/required-config'
 
 # Kernel module file -> the Kconfig symbol that builds it (aurora-silicon/linux).
 SYMBOLS = {
@@ -53,7 +53,7 @@ class EarlyKmsModulesTests(unittest.TestCase):
         self.assertEqual(sorted(gated()), sorted(SYMBOLS))
         self.assertLessEqual(set(gated()), set(instmods()))
 
-    def test_every_gated_module_is_built_as_a_module(self):
+    def test_the_kernel_package_requires_every_gated_module(self):
         # A built-in driver has no .ko in the initrd: drop it from the gate.
         config = CONFIG.read_text()
         for name, symbol in SYMBOLS.items():

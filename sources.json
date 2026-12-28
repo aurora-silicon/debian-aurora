@@ -1,28 +1,22 @@
 {
   "kernel-aurora": {
     "repository": "https://github.com/aurora-silicon/linux",
-    "commit": "ecd83d78d58a70bf88fe002b3defbcd6675d9f55",
-    "version": "7.3.0",
-    "source_url": "https://codeload.github.com/aurora-silicon/linux/tar.gz/ecd83d78d58a70bf88fe002b3defbcd6675d9f55",
-    "archive_root": "linux-ecd83d78d58a70bf88fe002b3defbcd6675d9f55",
-    "sha256": "410f563dafabc590f09942070bb5637940709626e5034b404d5b456bb82d0b9b",
-    "extra_sources": {
-      "apfs": {
-        "repository": "https://github.com/aurora-silicon/apfs",
-        "commit": "ceffd9e0f3ac4c07498fd773531749d392705839",
-        "source_url": "https://codeload.github.com/aurora-silicon/apfs/tar.gz/ceffd9e0f3ac4c07498fd773531749d392705839",
-        "archive_root": "apfs-ceffd9e0f3ac4c07498fd773531749d392705839",
-        "sha256": "138bf3b1863b1ee7ff0784f17e573d1835533027404510cd8df4a3a700170017"
-      }
-    }
+    "commit": "687a10678c403e57b4d6591b468db3b4397378e1",
+    "version": "7.4.0",
+    "source_url": "https://codeload.github.com/aurora-silicon/linux/tar.gz/687a10678c403e57b4d6591b468db3b4397378e1",
+    "archive_root": "linux-687a10678c403e57b4d6591b468db3b4397378e1",
+    "sha256": "1b322af1e1650472baddf0dc85e802b02e29ddfcbdb34bd703336da30d52f6b9",
+    "payload_release": "7.4.0-aurora24",
+    "payload_url": "https://github.com/aurora-silicon/linux/releases/download/dist-release-7.4.0-aurora24/kernel-dist-7.4.0-aurora24.tar.xz",
+    "payload_sha256": "0eb85931b94a0aeee562b79d7d7ed2391e21c6bb9f446fcb7f0ff89427395484"
   },
   "aura": {
     "repository": "https://github.com/aurora-silicon/aura",
-    "commit": "c4de841f0bb7688824ddddbe892be85ed1edf91e",
+    "commit": "f9939cd423201bb1011af23fb8be1e38338fd360",
     "version": "1.0.0b23.2",
-    "source_url": "https://codeload.github.com/aurora-silicon/aura/tar.gz/c4de841f0bb7688824ddddbe892be85ed1edf91e",
-    "archive_root": "aura-c4de841f0bb7688824ddddbe892be85ed1edf91e",
-    "sha256": "26a1a20118fabed0d92d9d873437eca982399c6fcd885be2faf43f16af542865",
+    "source_url": "https://codeload.github.com/aurora-silicon/aura/tar.gz/f9939cd423201bb1011af23fb8be1e38338fd360",
+    "archive_root": "aura-f9939cd423201bb1011af23fb8be1e38338fd360",
+    "sha256": "dc7604d4cdbf74ad718f83e579f80322169a254f61ab8c05c33c28df8645faeb",
     "extra_sources": {
       "aura-stage1": {
         "commit": "11f47bfdc777da4dbbc44524ffe83883099c4c5e",
@@ -169,11 +163,11 @@
   },
   "aurora-firstboot": {
     "repository": "https://github.com/aurora-silicon/aurora-platform",
-    "commit": "230e393eb5855a1ab0a426e3ebe236a9d977087c",
+    "commit": "94ff350e9f6370fc8ecc8263f1b17cd84c3f77af",
     "version": "0.1.13",
-    "source_url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/230e393eb5855a1ab0a426e3ebe236a9d977087c",
-    "archive_root": "aurora-platform-230e393eb5855a1ab0a426e3ebe236a9d977087c",
-    "sha256": "e82725c62ca452f06b539eddd2314acac1c580090cceb686887428c535c16b52"
+    "source_url": "https://codeload.github.com/aurora-silicon/aurora-platform/tar.gz/94ff350e9f6370fc8ecc8263f1b17cd84c3f77af",
+    "archive_root": "aurora-platform-94ff350e9f6370fc8ecc8263f1b17cd84c3f77af",
+    "sha256": "13a9bf807c215b35675a1444269b73904896a67f7dfde0a5daf87b2100badc53"
   },
   "aurora-cec": {
     "repository": "https://github.com/aurora-silicon/aurora-platform",

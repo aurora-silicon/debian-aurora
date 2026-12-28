@@ -4,7 +4,7 @@ Documentation=https://github.com/aurora-silicon/debian-aurora/issues/407
 ConditionPathExists=/etc/aurora/image-layout
 RequiresMountsFor=/boot
 # Not while a Stage 2 trial or an update decides about this start.
-After=multi-user.target
+After=multi-user.target aurora-boot-kernel.service
 
 [Service]
 Type=oneshot

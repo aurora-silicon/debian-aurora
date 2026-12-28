@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ] || [ "$1" = abort-install ]; then
+    dpkg-divert --package aurora-system-fixes --remove --rename \
+        --divert /usr/lib/systemd/zram-generator.conf.distrib /usr/lib/systemd/zram-generator.conf
+fi
+
+#DEBHELPER#
+
+exit 0

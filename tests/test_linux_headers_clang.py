@@ -95,25 +95,28 @@ def _prepare_fake_tree(root: Path, config_text: str) -> tuple[Path, Path, Path, 
 
 
 class LinuxHeadersClangTests(unittest.TestCase):
-    def test_headers_package_depends_on_matching_llvm_toolchain(self):
+    def test_headers_package_brings_clang_and_defaults_to_it(self):
         rules = (LINUX_DEBIAN / 'rules').read_text(encoding='utf-8')
         control = (LINUX_DEBIAN / 'control').read_text(encoding='utf-8')
-
-        m = re.search(r'\bLLVM=-(\d+)\b', rules)
-        self.assertIsNotNone(m, 'expected LLVM=-<major> in packages/linux-aurora/debian/rules')
-        major = m.group(1)
-
-        stanzas = control.strip().split('\n\n')
         headers_stanza = next(
-            s for s in stanzas
+            s for s in control.strip().split('\n\n')
             if re.search(r'^Package:\s+linux-headers-\d', s, re.M)
         )
-        toolchain_lines = '\n'.join(
-            line for line in headers_stanza.splitlines()
-            if line.startswith(('Depends:', 'Recommends:'))
-        )
-        for pkg in (f'clang-{major}', f'lld-{major}', f'llvm-{major}'):
-            self.assertRegex(toolchain_lines, rf'\b{re.escape(pkg)}\b')
+        depends = re.search(r'^Depends:(.*)$', headers_stanza, re.M)[1]
+        for pkg in ('clang', 'lld', 'llvm'):
+            self.assertRegex(depends, rf' {pkg},')
+
+        # The command from debian/rules, on a Makefile like the kernel's.
+        command = re.search(r"^\t(sed -i .*LLVM \?= 1.*) \S+$", rules, re.M)[1].replace('$$', '$')
+        with tempfile.TemporaryDirectory() as td:
+            makefile = Path(td) / 'Makefile'
+            makefile.write_text(SAMPLE_MAKEFILE, encoding='utf-8')
+            subprocess.run(f'{command} {makefile}', shell=True, check=True)
+            env = {k: v for k, v in os.environ.items() if k not in ('LLVM', 'MAKEFLAGS')}
+            for args, cc in (([], 'clang'), (['LLVM=1'], 'clang'), (['LLVM=-22'], 'clang-22'), (['LLVM='], 'gcc')):
+                out = subprocess.run(['make', '-s', '-C', td, 'print-tc', *args],
+                                     env=env, capture_output=True, text=True, check=True).stdout
+                self.assertIn(f' CC={cc} ', out)
 
     def test_install_headers_defaults_makefile_llvm_for_clang_kernel(self):
         with tempfile.TemporaryDirectory() as td:

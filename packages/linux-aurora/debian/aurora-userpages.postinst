@@ -4,6 +4,20 @@ set -e
 # Regenerate grub.cfg so the installed system boots with user4k=on. An image
 # build has no grub.cfg yet and runs update-grub itself.
 if [ "$1" = configure ] && [ -f /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+    # A locally retained GRUB selector may prefer an unpacked kernel
+    # before dracut has made its initrd. The kernel depends on us and
+    # refreshes GRUB itself after building the initrd.
+    for image in /boot/vmlinuz-*-aurora*; do
+        [ -f "$image" ] || continue
+        release=${image#/boot/vmlinuz-}
+        state=$(dpkg-query -W -f='${db:Status-Status}' "linux-image-$release" 2>/dev/null) || continue
+        case $state in
+            unpacked|half-configured|half-installed)
+                echo "aurora-userpages: deferring update-grub to linux-image-$release" >&2
+                exit 0
+                ;;
+        esac
+    done
     update-grub
 fi
 
