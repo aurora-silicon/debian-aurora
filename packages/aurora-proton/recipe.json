@@ -4,7 +4,7 @@
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 2fa464120df5 to match fex-emu.\nUnify aurora-steam-native Wine patches on 46c1b9a2f3a3 (#63, #84, #91).\nBump DXVK to aurora-silicon/dxvk fb4a2e5c86a5 (#12-#16) and vkd3d-proton to aurora-silicon/vkd3d-proton 57b8d0efce8d (#21-#30).",
+  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 2fa464120df5 to match fex-emu.\nUnify aurora-steam-native Wine patches on 3ca01a18dd02 (#63, #84, #91, #93, #96).\nBump DXVK to aurora-silicon/dxvk fb4a2e5c86a5 (#12-#16) and vkd3d-proton to aurora-silicon/vkd3d-proton 57b8d0efce8d (#21-#30).",
   "alarm": [
     "aurora-proton"
   ],

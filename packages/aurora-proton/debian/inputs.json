@@ -5,7 +5,7 @@
   "staging_commit": "6cc805ea57132eeaf44764e9213823c9b8d0d300",
   "fex_commit": "2fa464120df5022ef0fc7a7e8255714cbe31b116",
   "vkd3d_commit": "57b8d0efce8dc1933e4a470dbd307f13c8bca9b7",
-  "steam_native_commit": "46c1b9a2f3a37ae19d53c7c15f39f1222eccf335",
+  "steam_native_commit": "3ca01a18dd021ceb09b7d450fea3b72c5f8fb31c",
   "llvm_mingw_archive": "llvm-mingw-20261117-ucrt-ubuntu-22.04-aarch64.tar.xz",
   "ge_archive": "GE-Proton11-9-aarch64.tar.gz",
   "ge_archive_root": "GE-Proton11-9-aarch64",
@@ -234,9 +234,9 @@
       "sha256": "28d4ca2e7df41ae631569f0fcbe25bacc14e11d61b1601bd6f149a8f506912f5"
     },
     {
-      "filename": "aurora-steam-native-46c1b9a2f3a37ae19d53c7c15f39f1222eccf335.tar.gz",
-      "url": "https://codeload.github.com/aurora-silicon/aurora-steam-native/tar.gz/46c1b9a2f3a37ae19d53c7c15f39f1222eccf335",
-      "sha256": "e5f47048deba86084a33c0b05775386b0c9c97741b38dd700642474a396d935e"
+      "filename": "aurora-steam-native-3ca01a18dd021ceb09b7d450fea3b72c5f8fb31c.tar.gz",
+      "url": "https://codeload.github.com/aurora-silicon/aurora-steam-native/tar.gz/3ca01a18dd021ceb09b7d450fea3b72c5f8fb31c",
+      "sha256": "844f803f08794cafbd75abf3592620be2ee834b0d3d482edf088d5bb82cb9fad"
     },
     {
       "filename": "SPIRV-Headers-f88a2d766840fc825af1fc065977953ba1fa4a91.tar.gz",
