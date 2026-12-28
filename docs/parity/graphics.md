@@ -133,6 +133,9 @@ The x86 Mesa that FEX's guests load, from the same Mesa commit as the host
   headers and pkg-config files removed. alarm-aurora's layer uses
   `usr/lib64` and `usr/lib`; fex-emu's aurora-fex-rootfs was taught the
   Debian directory (below).
+- The layer includes the amd64 builder's static `/usr/sbin/ldconfig` as
+  `usr/bin/ldconfig`. Steam needs the guest tool to cache x86 libraries
+  when the base image omits it. The guest still needs a base image.
 - alarm-aurora's checks: the drivers are ELF64 x86-64, nothing NEEDs libLLVM,
   libSPIRV-Tools, libsensors or libunwind, and Borealis names the commit.
   dh_strip, dh_makeshlibs and dh_shlibdeps do not run for an Architecture:
