@@ -2,7 +2,7 @@ Source: aurora-neo-platform-config
 Section: admin
 Priority: optional
 Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13), python3:any <!nocheck>
 Standards-Version: 4.7.2
 Homepage: https://github.com/aurora-silicon/aurora-neo-platform-config
 Rules-Requires-Root: no
@@ -11,8 +11,11 @@ Package: aurora-neo-platform-config
 Architecture: all
 Multi-Arch: foreign
 Depends: ${misc:Depends}
-Description: MacBook Neo NetworkManager configuration (Aurora)
+Description: MacBook Neo Wi-Fi configuration and choice of driver (Aurora)
  Configuration for the MacBook Neo (J700), scoped to its hardware so that it
  does nothing on other Macs: a NetworkManager snippet that matches only the
  mt7932-fullmac Wi-Fi driver (no scan MAC randomisation, the permanent MAC
  address, and leaving AWDL interfaces unmanaged for their controller).
+ .
+ aurora-wifi-driver switches to the experimental mt7932-softmac driver from
+ the next restart on, and back. It stays off until somebody asks for it.

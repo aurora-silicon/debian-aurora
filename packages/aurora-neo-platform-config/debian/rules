@@ -15,3 +15,8 @@ override_dh_auto_install:
 	$(MAKE) install DESTDIR=$(CURDIR)/debian/aurora-neo-platform-config PREFIX=/usr
 	# The current upstream pin also installs an obsolete J700 palm override.
 	rm -f debian/aurora-neo-platform-config/usr/share/libinput/60-aurora-neo-j700.quirks
+
+# Only "aurora-wifi-driver softmac" enables the service. An update must not
+# stop or restart it either: the driver stays until the Mac restarts.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start --no-stop-on-upgrade
