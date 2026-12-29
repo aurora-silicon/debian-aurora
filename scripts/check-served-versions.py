@@ -61,7 +61,7 @@ def matching_version(version, served):
         return version
     for other in sorted(served):
         try:
-            status = subprocess.run(['dpkg', '--compare-versions', version, 'eq', other]).returncode
+            status = subprocess.run(['dpkg', '--compare-versions', '--', version, 'eq', other]).returncode
         except OSError as error:
             raise SystemExit(f'cannot run dpkg: {error}') from error
         if status == 0:
@@ -93,7 +93,7 @@ def main(argv=None):
         if reuse.recipe_unchanged(args.base, name, pin):
             continue
         changed += 1
-        if not isinstance(version, str):
+        if not isinstance(version, str) or not version.strip():
             raise SystemExit(f'packages/{name}/recipe.json has no version string')
         served = matching_version(version, versions.get(source, ()))
         if served is not None and not (commit and reuse.recipe_unchanged(commit, name, pin)):

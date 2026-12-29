@@ -138,6 +138,13 @@ class ServedVersions(unittest.TestCase):
                 self.assertEqual(status, 1)
                 self.assertIn(f'speakersafetyd changed, but Testing already serves 3.0.0-1+aurora{revision}.', output)
 
+    @needs_dpkg
+    def test_a_version_is_not_a_dpkg_option(self):
+        # Without '--', dpkg prints help and exits 0 instead of comparing the versions.
+        self.set_version('libfprint', '--force-help')
+        self.commit()
+        self.assertEqual(self.check(), (0, 'Changed recipes: 1. At a version that Testing already serves: 0.\n'))
+
     def test_a_dpkg_failure_is_not_a_feed_warning(self):
         self.set_version('libfprint', '1:1.94.100-1+aurora2')
         self.commit()
@@ -150,7 +157,8 @@ class ServedVersions(unittest.TestCase):
                 self.check()
 
     def test_a_recipe_without_a_version_string_is_named(self):
-        for recipe in ({'source': 'libfprint'}, {'source': 'libfprint', 'version': 1}):
+        for recipe in ({'source': 'libfprint'}, {'source': 'libfprint', 'version': 1},
+                       {'source': 'new-source', 'version': ''}, {'source': 'new-source', 'version': ' \t '}):
             with self.subTest(recipe):
                 self.write('packages/libfprint/recipe.json', json.dumps(recipe))
                 self.commit()
