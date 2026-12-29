@@ -1,0 +1,13 @@
+{
+  "source": "gamemode",
+  "version": "1.8.2-2+b2+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "gamemode",
+    "version": "1.8.2-2"
+  },
+  "changes": "Do not limit games to the cores that have an L3 cache when only some online cores have one (e.g. Apple M5 Pro/Max/Ultra): compare L3 sizes only when every online core has an L3, otherwise keep cores within 10% of the highest cpufreq and skip pinning when every online core qualifies (the same patch as alarm-aurora). Version sorts above Debian testing's 1.8.2-2+b2 binNMU.",
+  "alarm": [
+    "gamemode"
+  ]
+}
