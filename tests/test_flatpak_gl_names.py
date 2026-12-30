@@ -32,9 +32,10 @@ def load_validator():
 
 def vk_line(icd, *, masked=True):
     if icd == 'aurora_icd.aarch64.json' and masked:
-        return (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/aurora_icd.aarch64.json:'
-                f'{GL}/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
-    return f'VK_DRIVER_FILES={GL}/vulkan/icd.d/{icd}:{GL}/vulkan/icd.d/lvp_icd.aarch64.json'
+        icd = f'aurora_icd.aarch64.json:{GL}/vulkan/icd.d/asahi_icd.aarch64.json'
+    return (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/{icd}:{GL}/vulkan/icd.d/lvp_icd.aarch64.json:'
+            '/usr/lib64/GL/vulkan/icd.d/lvp_icd.aarch64.json:'
+            '/usr/lib64/GL/vulkan/icd.d/lvp_icd.x86_64.json')
 
 
 class BuildDependencies(unittest.TestCase):
@@ -229,13 +230,100 @@ class WrapperNames(unittest.TestCase):
         self.run_wrapper('enable')
         lines = self.overrides.read_text().splitlines()
         self.assertIn(f'LD_LIBRARY_PATH={gl}/aurora/lib/mesa:/app/lib', lines)
-        self.assertTrue(any(line.startswith(f'LIBGL_DRIVERS_PATH={gl}/aurora/lib/dri:{gl}/lib/dri')
-                            for line in lines))
+        self.assertIn(f'LIBGL_DRIVERS_PATH={gl}/aurora/lib/dri:{gl}/lib/dri:/usr/lib64/GL/lib/dri', lines)
+        self.assertIn(f'__EGL_VENDOR_LIBRARY_FILENAMES={gl}/glvnd/egl_vendor.d/50_mesa.json:'
+                      '/usr/lib64/GL/glvnd/egl_vendor.d/50_mesa.json', lines)
         self.overrides.write_text('[Environment]\nLD_LIBRARY_PATH=/custom\nLIBGL_DRIVERS_PATH=/custom/dri\n')
         self.run_wrapper('enable')
         lines = self.overrides.read_text().splitlines()
         for key, value in [('LD_LIBRARY_PATH', '/custom'), ('LIBGL_DRIVERS_PATH', '/custom/dri')]:
             self.assertEqual([line for line in lines if line.startswith(key + '=')], [key + '=' + value])
+
+    def test_upgrade_and_remove_pre_fedora_and_aarch64_only_overrides(self):
+        self.deploy('aurora_icd.aarch64.json')
+        vk = (f'VK_DRIVER_FILES={GL}/vulkan/icd.d/aurora_icd.aarch64.json:'
+              f'{GL}/vulkan/icd.d/asahi_icd.aarch64.json:{GL}/vulkan/icd.d/lvp_icd.aarch64.json')
+        egl = f'__EGL_VENDOR_LIBRARY_FILENAMES={GL}/glvnd/egl_vendor.d/50_mesa.json'
+        dri = f'LIBGL_DRIVERS_PATH={GL}/aurora/lib/dri:{GL}/lib/dri'
+        arm = ':/usr/lib64/GL/vulkan/icd.d/lvp_icd.aarch64.json'
+        x86 = ':/usr/lib64/GL/vulkan/icd.d/lvp_icd.x86_64.json'
+        mesa = ':/usr/lib64/GL/glvnd/egl_vendor.d/50_mesa.json'
+        current = [vk + arm + x86, egl + mesa, dri + ':/usr/lib64/GL/lib/dri']
+        admin = '[Environment]\nLD_LIBRARY_PATH=/admin/lib\n'
+        for previous in ([vk, egl, dri], [vk + arm, egl + mesa, dri], current):
+            with self.subTest(previous=previous):
+                original = admin + '\n'.join(previous) + '\n'
+                self.overrides.write_text(original)
+                self.run_wrapper('enable')
+                self.assertCountEqual(self.overrides.read_text().splitlines(), admin.splitlines() + current)
+                self.overrides.write_text(original)
+                self.run_wrapper('disable')
+                self.assertEqual(self.overrides.read_text(), admin)
+
+    def test_upgrade_leaves_custom_manifests_alone(self):
+        self.deploy('aurora_icd.aarch64.json')
+        custom = ('VK_DRIVER_FILES=/admin/icd.json', '__EGL_VENDOR_LIBRARY_FILENAMES=/admin/egl.json')
+        self.overrides.write_text('[Environment]\n' + '\n'.join(custom) + '\n')
+        self.run_wrapper('enable')
+        lines = self.overrides.read_text().splitlines()
+        for line in custom:
+            self.assertIn(line, lines)
+        self.assertIn(f'LIBGL_DRIVERS_PATH={GL}/aurora/lib/dri:{GL}/lib/dri:/usr/lib64/GL/lib/dri', lines)
+        self.assertIn(f'LD_LIBRARY_PATH={GL}/aurora/lib/mesa:/app/lib', lines)
+
+    def mount_driver(self, mount, provider, arch):
+        mount.mkdir(parents=True, exist_ok=True)
+        if provider == 'aurora':
+            (mount / provider).symlink_to(self.root / 'deploy/25.08/files')
+        files = {
+            'glvnd/egl_vendor.d/50_mesa.json': provider + '-egl.so',
+            f'vulkan/icd.d/lvp_icd.{arch}.json': provider + '-lvp.so',
+        }
+        if provider == 'default':
+            files[f'vulkan/icd.d/asahi_icd.{arch}.json'] = 'libvulkan_asahi.so'
+        for name, lib in files.items():
+            path = mount / provider / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({'ICD': {'library_path': lib}}))
+        dri = mount / provider / 'lib/dri'
+        dri.mkdir(parents=True)
+        (dri / 'swrast_dri.so').touch()
+        # Flatpak creates the first symlink for each name in merge-dirs.
+        for path in (mount / provider).glob('*/*/*'):
+            merged = mount / path.relative_to(mount / provider)
+            merged.parent.mkdir(parents=True, exist_ok=True)
+            if not merged.exists():
+                merged.symlink_to(path)
+
+    def test_merged_manifests_select_one_provider_per_runtime(self):
+        # One global override also applies to branches where only GL.default
+        # mounts. Only valid ICDs in the selected paths should be visible.
+        self.deploy('aurora_icd.aarch64.json')
+        self.run_wrapper('enable')
+        env = dict(line.split('=', 1) for line in self.overrides.read_text().splitlines() if '=' in line)
+        fedora = '/usr/lib64/GL'
+        for layout, gl, arch, providers, hardware in (
+            ('freedesktop/gnome/kde', GL, 'aarch64', ['aurora', 'default'], ['libvulkan_aurora.so']),
+            ('freedesktop/gnome/kde without Aurora', GL, 'aarch64', ['default'], ['libvulkan_asahi.so']),
+            ('Fedora f45', fedora, 'aarch64', ['default'], []),
+            ('Fedora x86_64', fedora, 'x86_64', ['default'], []),
+        ):
+            with self.subTest(layout=layout), tempfile.TemporaryDirectory(dir=self.root) as sandbox:
+                root = Path(sandbox)
+                mount = root / gl.lstrip('/')
+                for provider in providers:
+                    self.mount_driver(mount, provider, arch)
+
+                def libraries(key):
+                    manifests = (root / p.lstrip('/') for p in env[key].split(':'))
+                    data = (json.loads(p.read_text()) for p in manifests if p.is_file())
+                    return [d['ICD']['library_path'] for d in data if 'ICD' in d]
+
+                self.assertEqual(libraries('__EGL_VENDOR_LIBRARY_FILENAMES'), [providers[0] + '-egl.so'])
+                self.assertEqual(libraries('VK_DRIVER_FILES'), hardware + [providers[0] + '-lvp.so'])
+                dri = (root / p.lstrip('/') / 'swrast_dri.so' for p in env['LIBGL_DRIVERS_PATH'].split(':'))
+                self.assertEqual(next((p.resolve() for p in dri if p.exists()), None),
+                                 (mount / providers[0] / 'lib/dri/swrast_dri.so').resolve())
 
     def test_override_names_the_installed_icd(self):
         for icd in ('aurora_icd.aarch64.json', 'asahi_icd.aarch64.json'):
@@ -266,7 +354,7 @@ class WrapperNames(unittest.TestCase):
                 expected = vk_line('aurora_icd.aarch64.json')
                 self.assertEqual(self.vk(), [expected])
                 selected = [Path(p).name for p in expected.split('=', 1)[1].split(':')
-                            if not p.endswith('lvp_icd.aarch64.json')]
+                            if not Path(p).name.startswith('lvp_icd.')]
                 def load_branch(b):
                     d = self.root / f'deploy/{b}/files/vulkan/icd.d'
                     return {p.name: json.loads(p.read_text()) for p in d.glob('*.json')}

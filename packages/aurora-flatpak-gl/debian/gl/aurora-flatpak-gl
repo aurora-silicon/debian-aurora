@@ -11,6 +11,8 @@
 #
 # EGL and Vulkan use merged manifests. For DRI, try the extension first,
 # then the merged directory for branches without Aurora Mesa.
+# One override reaches every runtime. Loaders skip missing files but can load
+# multiple manifests, so never list both providers directly.
 set -u
 repo=${AURORA_FLATPAK_GL_REPO:-/usr/share/aurora-flatpak-gl/repo}
 remote=aurora-gl
@@ -36,6 +38,27 @@ env_egl="__EGL_VENDOR_LIBRARY_FILENAMES=$gl/glvnd/egl_vendor.d/50_mesa.json"
 env_ld="LD_LIBRARY_PATH=$gl/aurora/lib/mesa:/app/lib"
 old_dri="LIBGL_DRIVERS_PATH=$gl/lib/dri"
 env_dri="LIBGL_DRIVERS_PATH=$gl/aurora/lib/dri:$gl/lib/dri"
+
+# Recognize exact package values on both upgrade and removal, including
+# installations that still have the freedesktop-only overrides.
+managed=(-e "$env_vk_new" -e "$env_vk_new_unmasked" -e "$env_vk_old"
+         -e "$env_egl" -e "$old_dri" -e "$env_dri" -e "$env_ld")
+
+# Fedora Platform mounts its own GL.default under lib64. Its freedesktop
+# extension point takes 1.4, so our 25.08/26.08 builds cannot supply Borealis
+# there. Use the merged Mesa vendor, DRI drivers and native lavapipe ICDs.
+fedora_gl=/usr/lib64/GL
+env_egl+=":$fedora_gl/glvnd/egl_vendor.d/50_mesa.json"
+env_dri+=":$fedora_gl/lib/dri"
+managed+=(-e "$env_egl" -e "$env_dri")
+for arch in aarch64 x86_64; do
+  fedora_lvp="$fedora_gl/vulkan/icd.d/lvp_icd.$arch.json"
+  env_vk_new+=":$fedora_lvp"
+  env_vk_new_unmasked+=":$fedora_lvp"
+  env_vk_old+=":$fedora_lvp"
+  # Also recognize the earlier AArch64-only Fedora fallback.
+  managed+=(-e "$env_vk_new" -e "$env_vk_new_unmasked" -e "$env_vk_old")
+done
 
 repo_refs() {
   local d=$repo/refs/heads/runtime/$id/aarch64
@@ -133,7 +156,7 @@ enable() {
       key=${line%%=*}
       # Upgrade only known package values. Leave administrator choices alone.
       if [ -f "$overrides" ] && grep "^$key=" "$overrides" |
-         grep -qvxF -e "$env_vk_new" -e "$env_vk_new_unmasked" -e "$env_vk_old" -e "$old_dri"; then
+         grep -qvxF "${managed[@]}"; then
         continue
       fi
       flatpak override --system --env="$line" || rc=1
@@ -150,14 +173,17 @@ disable() {
   refs=$(installed_refs) || return 1
   remotes=$(remote_names) || return 1
   if [ -f "$overrides" ]; then
-    local line
-    for line in "$env_vk_new" "$env_vk_new_unmasked" "$env_vk_old" "$env_egl" "$env_dri" "$old_dri" "$env_ld"; do
-      grep -vxF "$line" "$overrides" > "$overrides.tmp" || true
+    local filter_rc=0
+    grep -vxF "${managed[@]}" "$overrides" > "$overrides.tmp" || filter_rc=$?
+    if [ "$filter_rc" -le 1 ]; then
       cat "$overrides.tmp" > "$overrides"
       rm -f "$overrides.tmp"
-    done
-    # Drop the file if nothing but empty groups is left in it.
-    grep -qvE '^(\[.*\]|[[:space:]]*)$' "$overrides" || rm -f "$overrides"
+      # Drop the file if nothing but empty groups is left in it.
+      grep -qvE '^(\[.*\]|[[:space:]]*)$' "$overrides" || rm -f "$overrides"
+    else
+      rm -f "$overrides.tmp"
+      rc=1
+    fi
   fi
   for ref in $refs; do
     # A ref that was never pinned has no pattern to remove; that is fine.
