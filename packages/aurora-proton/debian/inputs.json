@@ -21,6 +21,7 @@
     "wine-arm64-el0-qpc.patch",
     "ge-proton11-9/wine-arm64-futex-queue-fast-wake.patch",
     "wine-ntdll-unwind-seqlock-cache.patch",
+    "wine-arm64ec-ec-bitmap-bounds.patch",
     "wine-win32u-message-poll-yield.patch",
     "wine-share-unaligned-image-sections.patch",
     "wine-arm64-yield-spin-backoff.patch",

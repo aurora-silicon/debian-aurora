@@ -100,6 +100,7 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             'wine-arm64-el0-qpc.patch',
             'ge-proton11-9/wine-arm64-futex-queue-fast-wake.patch',
             'wine-ntdll-unwind-seqlock-cache.patch',
+            'wine-arm64ec-ec-bitmap-bounds.patch',
             'wine-win32u-message-poll-yield.patch',
             'wine-share-unaligned-image-sections.patch',
             'wine-arm64-yield-spin-backoff.patch',
@@ -164,6 +165,9 @@ class AuroraProtonRecipeTests(unittest.TestCase):
         rules = (PROTON_DIR / 'debian/rules').read_text()
         self.assertIn('hardening=-all optimize=-lto', rules)
         self.assertIn('override_dh_strip', rules)
+        self.assertIn('debian/wine-arm64ec-ec-bitmap-bounds.patch', rules)
+        self.assertIn('$(BUILD)/steam-native/proton/wine-arm64ec-ec-bitmap-bounds.patch', rules)
+        self.assertIn('usr/share/doc/aurora-proton/wine-arm64ec-ec-bitmap-bounds.patch', rules)
 
     def test_scripts_parse_cleanly(self):
         for path in sorted((PROTON_DIR / 'debian').glob('*.py')):
@@ -284,7 +288,13 @@ class AuroraProtonRecipeTests(unittest.TestCase):
             self.assertEqual(manifest['schema'], 2)
             self.assertEqual(len(manifest['replacements']), 16)
             self.assertEqual(manifest['ntdll_patches']['commit'], real_spec['steam_native_commit'])
-            self.assertNotIn('commit_overrides', manifest['ntdll_patches'])
+            self.assertEqual(manifest['ntdll_patches']['commit_overrides'], {
+                'proton/wine-arm64ec-ec-bitmap-bounds.patch': 'aurora-silicon/wine@5cfd231d7c0c96aac278d6b21872f3dbce64301c',
+            })
+            self.assertEqual(
+                manifest['build_inputs']['wine-arm64ec-ec-bitmap-bounds.patch'],
+                '6d1fbef923f372cf2a8231613d039635cf60139a73658fffb1a4305f9d3bc032',
+            )
             self.assertEqual(manifest['ntdll_patches']['order'],
                              ['proton/' + name for name in real_spec['ntdll_patches']])
             self.assertEqual(manifest['dxvk_repository'], 'https://github.com/aurora-silicon/dxvk')

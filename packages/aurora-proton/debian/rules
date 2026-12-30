@@ -36,6 +36,8 @@ override_dh_auto_configure:
 override_dh_auto_build:
 	mkdir -p "$(HOME)" "$(XDG_CACHE_HOME)"
 	rm -rf $(BUILD)/ntdll-build $(BUILD)/fex-wine-build $(BUILD)/vkd3d-build $(BUILD)/vkd3d-out
+	install -D -m644 debian/wine-arm64ec-ec-bitmap-bounds.patch \
+		$(BUILD)/steam-native/proton/wine-arm64ec-ec-bitmap-bounds.patch
 	PATH="$(CURDIR)/$(BUILD)/llvm-mingw/bin:$$PATH" \
 	AURORA_BUILD_JOBS=$(JOBS) bash debian/build-ntdll.sh $(BUILD)/ntdll-build \
 		$(INPUTS)/$(WINE_COMMIT).tar.gz $(INPUTS)/GE-Proton11-9.tar.gz \
@@ -162,6 +164,8 @@ override_dh_auto_install:
 	install -D -m644 debian/README.md debian/aurora-proton/usr/share/doc/aurora-proton/README.md
 	install -D -m644 debian/wine-sve-guard.patch debian/aurora-proton/usr/share/doc/aurora-proton/wine-sve-guard.patch
 	install -D -m644 debian/wine-pulse-cap-8ch.patch debian/aurora-proton/usr/share/doc/aurora-proton/wine-pulse-cap-8ch.patch
+	install -D -m644 debian/wine-arm64ec-ec-bitmap-bounds.patch \
+		debian/aurora-proton/usr/share/doc/aurora-proton/wine-arm64ec-ec-bitmap-bounds.patch
 	install -D -m644 $(BUILD)/steam-native/proton/wine-win32u-vulkan-vr-ext-null-guard.patch \
 		debian/aurora-proton/usr/share/doc/aurora-proton/wine-win32u-vulkan-vr-ext-null-guard.patch
 	install -D -m644 $(BUILD)/bundle/LICENSE debian/aurora-proton/usr/share/doc/aurora-proton/GE-Proton-LICENSE

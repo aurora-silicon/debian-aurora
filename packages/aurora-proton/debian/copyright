@@ -13,7 +13,7 @@ Files: *
 Copyright: 2026 Aurora Silicon
 License: MIT
 
-Files: debian/wine-sve-guard.patch debian/wine-pulse-cap-8ch.patch debian/e813ca5771658b00875924ab88d525322e50d39f.patch
+Files: debian/wine-sve-guard.patch debian/wine-pulse-cap-8ch.patch debian/wine-arm64ec-ec-bitmap-bounds.patch debian/e813ca5771658b00875924ab88d525322e50d39f.patch
 Copyright: 2010-2026 the Wine project authors
            2026 Ryan Murray <ryan@aurorasilicon.org>
            2026 Aurora Silicon
