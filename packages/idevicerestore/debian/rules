@@ -10,7 +10,9 @@ export RELEASE_VERSION = $(DEB_VERSION_UPSTREAM)
 	dh $@
 
 # Upstream has no tests. Check that the program starts and knows its version.
+.PHONY: override_dh_auto_test
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
-	src/idevicerestore --version | grep -F 'idevicerestore $(DEB_VERSION_UPSTREAM) '
+	version=$$(src/idevicerestore --version) && \
+		printf '%s\n' "$$version" | grep -F 'idevicerestore $(DEB_VERSION_UPSTREAM) '
 endif

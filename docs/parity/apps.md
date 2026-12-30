@@ -16,7 +16,7 @@ Debian testing (forky) at snapshot `20261228T023028Z`.
 | omarchy-ane-tools | omarchy-ane-tools | upstream | 0.5.14-2 | built (emulated, with its test) |
 | mil-hwx-compiler | mil-hwx-compiler | upstream | 0.3.1-1 | recipe; blocked on extra sources (built emulated from a simulated source package) |
 | omdrop-awdl | omdrop-awdl | upstream | 0.10.5-1 | recipe; blocked on extra sources (built from a simulated source package) |
-| (none) | idevicerestore | upstream (Debian's packaging) | 1.0.0+git20261127-1+aurora1 | built (cross; emulated, with its start check) |
+| (none) | idevicerestore | upstream (Debian's packaging) | 1.0.0+git20261127-1+aurora1 | built against 20261221T143900Z (cross and emulated) |
 
 "emulated" is `scripts/build-package` without `--cross` (arm64 build root under
 qemu-user). "nocheck" means the local build ran with `DEB_BUILD_OPTIONS=nocheck`
@@ -326,15 +326,16 @@ three pacman hooks.
   the description, the build dependencies (those that `configure.ac` asks for,
   with the OpenSSL build of libcurl, which libtatsu uses too), and the version,
   which `debian/rules` hands to upstream's `git-version-gen` instead of a patch.
-- Depends on `libirecovery-1.0-5 (>= 1.4.0)`. The snapshot's 1.3.1 is enough to
-  build, but its device table lacks 17 boards of the validation board, from the
-  MacBook Air M5 on. Installed systems get 1.4.0 from live testing.
+- Depends on `libirecovery-1.0-5 (>= 1.4.0)`. The snapshot carries `1.4.0-1`.
+  Its device table covers 17 more boards on the validation list than 1.3.1
+  did, including the M5 MacBook Airs.
 - Depends on usbmuxd: a Mac in restore mode is reached through it. usbmuxd
   hides a Mac that does not answer its first question yet; README.Debian says
   how to run it with `--no-preflight`.
-- Status: built (cross), and built emulated with its start check. Installed on
-  arm64 Debian testing, also as an upgrade of Debian's version. No Mac has been
-  restored with this package yet.
+- Status: built against `20261221T143900Z` (cross and emulated) before the
+  start check tested the exit status of `--version`. Fresh install and upgrade
+  from Debian's package tested on emulated arm64. No Mac has been restored
+  with this package yet.
 
 ## Build notes
 
