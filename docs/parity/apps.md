@@ -338,9 +338,18 @@ Build openimagedenoise before blender. The Debian testing source packages
 prepared successfully and the Open Image Denoise 2.5.1 runtime and headers
 cross-built for arm64 with ISPC 1.32 and oneTBB 2023.1. The CPU module
 retains debug symbols without the dwz pass, which cannot process the
-.debug_addr section from ISPC. The native Blender check is pending.
+.debug_addr section from ISPC. The installed Blender check and
+CPU renders passed on arm64.
 
 ```sh
 blender --background --factory-startup -noaudio --python-exit-code 1 \
   --python-expr 'import _cycles; assert _cycles.with_embree and _cycles.with_openimagedenoise'
 ```
+
+ISPC can select SVE instructions on the build host even for a NEON
+target. Keep the explicit Armv8-A CPU setting. Check the installed
+package on a machine without SVE by rendering a frame with Cycles on
+the CPU and Open Image Denoise enabled. The feature check above
+does not execute the filter. The arm64 packages passed three rounds
+each on Classroom and Monster Under the Bed, with 16 and 32 samples
+denoised and 32 and 192 samples unfiltered.
