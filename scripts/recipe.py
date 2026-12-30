@@ -521,7 +521,7 @@ def metadata(name, work, root=ROOT, cache=None):
     return out
 
 
-def prepare(name, work, root=ROOT, cache=None, components=()):
+def prepare(name, work, root=ROOT, cache=None, components=(), prebuilt=()):
     recipe = load(name, root)
     cache = cache or root / 'cache'
     sources = json.loads((root / 'sources.json').read_text())
@@ -532,10 +532,19 @@ def prepare(name, work, root=ROOT, cache=None, components=()):
     upstream = upstream_version(recipe['version'])
     tree = work / f'{recipe["source"]}-{upstream}'
     directory = recipe['directory']
+    if prebuilt and recipe['kind'] != 'native':
+        raise RecipeError(f'{name}: --prebuilt is only supported for native recipes')
     if recipe['kind'] == 'native':
         tree.mkdir()
         copy_tree(directory, tree, skip=('recipe.json',))
         (tree / 'recipe.json').unlink(missing_ok=True)
+        for key, prebuilt_dir in prebuilt:
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]*', key):
+                raise RecipeError(f'{name}: prebuilt {key} is not a valid directory name')
+            src_dir = Path(prebuilt_dir).resolve()
+            if not src_dir.is_dir():
+                raise RecipeError(f'{name}: prebuilt directory {src_dir} does not exist')
+            copy_tree(src_dir, tree / key)
         fmt = '3.0 (native)'
     elif recipe['kind'] == 'upstream':
         spec = recipe['upstream']
@@ -646,6 +655,8 @@ def main():
     command.add_argument('work', type=Path)
     command.add_argument('--component', action='append', default=[], metavar='NAME=ARCHIVE',
                          help='attach an additional 3.0 (quilt) component tarball (orig-NAME)')
+    command.add_argument('--prebuilt', action='append', default=[], metavar='NAME=DIR',
+                         help='copy a prebuilt directory into a 3.0 (native) source tree under NAME/')
     command = commands.add_parser('metadata', help='print .dsc planning fields as JSON without unpacking sources')
     command.add_argument('name')
     command.add_argument('work', type=Path)
@@ -663,7 +674,12 @@ def main():
                 if '=' not in item:
                     raise RecipeError(f'--component expects NAME=ARCHIVE, got {item!r}')
                 components.append(tuple(item.split('=', 1)))
-            print(prepare(args.name, args.work.resolve(), components=components))
+            prebuilt = []
+            for item in args.prebuilt:
+                if '=' not in item:
+                    raise RecipeError(f'--prebuilt expects NAME=DIR, got {item!r}')
+                prebuilt.append(tuple(item.split('=', 1)))
+            print(prepare(args.name, args.work.resolve(), components=components, prebuilt=prebuilt))
         elif args.command == 'metadata':
             print(json.dumps(metadata(args.name, args.work.resolve())))
         elif args.command == 'fetch':

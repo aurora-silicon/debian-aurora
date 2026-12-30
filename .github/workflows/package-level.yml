@@ -255,6 +255,8 @@ jobs:
               extra_pkgs=()
               if [[ $PACKAGE == aurora-flatpak-gl ]]; then
                 extra_pkgs=(binutils bubblewrap dbus-daemon elfutils flatpak flatpak-builder libarchive-tools ostree zstd)
+              elif [[ $PACKAGE == fex-emu-rootfs-debian ]]; then
+                extra_pkgs=(binutils erofs-utils)
               fi
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
                 debian-archive-keyring dpkg-dev git mmdebstrap patch python3 sbuild uidmap xz-utils \
