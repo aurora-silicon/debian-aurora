@@ -1,10 +1,10 @@
 {
   "source": "openimagedenoise",
-  "version": "2.5.1-1aurora1",
+  "version": "2.5.1-1aurora2",
   "kind": "upstream",
   "upstream": {
     "url": "https://github.com/OpenImageDenoise/oidn/releases/download/v2.5.1/oidn-2.5.1.src.tar.gz",
     "sha256": "e71fd043a70f1cc80e301d1b90df6c1f536098c4dd94baa612742f6db3369c36"
   },
-  "changes": "Build the Open Image Denoise CPU library and development files for arm64."
+  "changes": "Build the Open Image Denoise CPU library and development files for arm64. Keep ISPC kernels compatible with processors without SVE."
 }
