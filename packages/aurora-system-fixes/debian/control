@@ -27,7 +27,9 @@ Description: Aurora system drop-ins awaiting named upstream fixes
   - ordering fixes for DrKonqi's user units, the NetworkManager dispatcher
     and a second Btrfs swapfile;
   - Chromium VA-API encode/decode drop-in (/etc/chromium.d/90-aurora-vaapi)
-    and safe hardware decoding default for mpv (/etc/mpv/mpv.conf);
+    and mpv defaults (/etc/mpv/mpv.conf: safe hardware decoding, redundant
+    Vulkan async queues disabled, and SDR colorspace hinting disabled while
+    preserving HDR passthrough);
   - wireless-regdb alternative set to regulatory.db-upstream when in auto mode
     so the upstream-built Aurora kernel verifies regulatory.db signatures;
   - 2 MiB contpte mTHP tmpfiles drop-in (/usr/lib/tmpfiles.d/99-aurora-mthp-2m.conf)

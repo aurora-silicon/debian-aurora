@@ -44,7 +44,7 @@ class MediaHwOffloadDefaultsTests(unittest.TestCase):
             for line in (PKG / 'mpv.conf').read_text().splitlines()
             if line.strip() and not line.strip().startswith('#')
         ]
-        self.assertEqual(lines, ['hwdec=auto-safe'])
+        self.assertIn('hwdec=auto-safe', lines)
 
     def test_chromium_dropin_syntax_and_behavior(self):
         subprocess.run(['sh', '-n', str(PKG / '90-aurora-vaapi')], check=True)
