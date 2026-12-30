@@ -13,9 +13,10 @@ Multi-Arch: foreign
 Depends: python3, ${misc:Depends}
 Suggests: python3-textual, alsa-utils, vulkan-tools, wayland-utils, mesa-utils, iw,
  smartmontools, bluez, libglib2.0-bin
-Description: bring-up diagnostics for Apple silicon Macs (Aurora, development)
- aurora-diag collects bring-up diagnostics and runs regression checks on Apple
- silicon Macs; aurora-panic-log reads the panic log. It is a development tool.
+Description: hardware diagnostics and support reports for Apple silicon Macs (Aurora)
+ aurora-diag collects hardware diagnostics and runs regression checks on Apple
+ silicon Macs; aurora-help writes a redacted support report to attach to a
+ question or bug report; aurora-panic-log reads the panic log.
  .
  Optional helpers: python3-textual (the dashboard), alsa-utils (ALSA
  controls), vulkan-tools (vulkaninfo), wayland-utils (Wayland color
