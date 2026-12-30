@@ -21,6 +21,7 @@ Depends:
  aurora-proton,
  aurora-userpages,
  fex-emu,
+ fex-emu-rootfs-debian | fex-emu-rootfs,
  fex-emu-steam,
  gir1.2-adw-1,
  gir1.2-gtk-4.0,
