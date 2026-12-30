@@ -1,4 +1,4 @@
-"""aurora-system-fixes has systemd-oomd watch the applications, not the desktop."""
+"""aurora-system-fixes has systemd-oomd watch what the user runs, not the desktop."""
 from pathlib import Path
 import unittest
 
@@ -16,7 +16,7 @@ class SessionProtectTests(unittest.TestCase):
                 return [line for line in text.splitlines() if '=' in line and not line.startswith('#')]
         self.fail(f'{unit}.d/{name} is not installed')
 
-    def test_oomd_watches_applications_only(self):
+    def test_oomd_watches_applications_not_the_desktop(self):
         self.assertEqual(self.installed('user/app.slice', '50-aurora-oomd.conf'), [
             'ManagedOOMMemoryPressure=kill',
             'ManagedOOMMemoryPressureLimit=50%',
@@ -30,6 +30,15 @@ class SessionProtectTests(unittest.TestCase):
         # Only GNOME's packages bring it along; Plasma's do not.
         self.assertIn('\nRecommends: systemd-oomd\n', (PKG / 'debian/control').read_text())
         self.assertGreater(PROTECT, '10-oomd-user-service-defaults.conf')
+
+    def test_neighbours_of_app_slice_are_candidates_when_swap_is_full(self):
+        # Rootless podman puts its containers in the user manager's user.slice.
+        # Unwatched, a program there that fills the memory costs the
+        # applications in app.slice their lives. A pressure rule would also end
+        # a container that only reaches its own memory limit.
+        for unit in ('user/user.slice', 'user/background.slice'):
+            with self.subTest(unit=unit):
+                self.assertEqual(self.installed(unit, '50-aurora-oomd.conf'), ['ManagedOOMSwap=kill'])
 
     def test_memory_protection_reaches_the_session(self):
         # A cgroup gets no more protection than every cgroup above it.
