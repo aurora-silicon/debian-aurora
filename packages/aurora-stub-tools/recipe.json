@@ -1,12 +1,12 @@
 {
   "source": "aurora-stub-tools",
-  "version": "0.1.0-6",
+  "version": "0.1.0-7",
   "kind": "upstream",
   "upstream": {
     "pin": "apfs"
   },
   "network": true,
-  "changes": "Update aurora-stub and apfuse for the 27.2 stub upgrade (apfs df9dde30). Keep the aurora-installer helpers at 6b6126d4.",
+  "changes": "Explain the boot policy changes for all systems before confirmation. Update apfs to f6166a27. Keep the aurora-installer helpers at 6b6126d4.",
   "alarm": [
     "aurora-upgrade"
   ],
