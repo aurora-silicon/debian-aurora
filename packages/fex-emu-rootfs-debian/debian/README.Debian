@@ -1,0 +1,7 @@
+The packaged default FEX RootFS is /usr/share/fex-emu/RootFS/default.erofs.
+An unowned image already at that path is preserved in the adjacent directory
+default.erofs.aurora-user-image, as default.erofs. The package restores it on
+removal or aborted installation if the default path is absent. If another
+image occupies that path, the preserved image remains available for manual
+recovery; it is never overwritten. An existing backup and a new unowned image
+must be resolved manually before trying the installation again.

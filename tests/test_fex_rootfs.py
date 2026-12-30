@@ -1,6 +1,7 @@
 """Validate fex-emu-rootfs-debian packaging, validator, and build integration."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -86,6 +87,13 @@ class FexRootfsRecipeTests(unittest.TestCase):
         self.assertIn('Provides: fex-emu-rootfs', control)
         self.assertIn('Enhances: fex-emu', control)
 
+    def test_recipe_version_tracks_full_snapshot(self):
+        rec = recipe_mod.load('fex-emu-rootfs-debian', ROOT)
+        snapshot = json.loads((ROOT / 'images/base.json').read_text())['snapshot']
+        self.assertRegex(snapshot, r'^\d{8}T\d{6}Z$')
+        stamp = snapshot.replace('T', '').removesuffix('Z')
+        self.assertRegex(rec['version'], rf'^{stamp}\+aurora[1-9]\d*$')
+
     def test_graphics_provider_and_packages_list(self):
         provider = json.loads((PKG / 'debian/graphics_provider.json').read_text(encoding='utf-8'))
         v0 = provider['graphics_provider_v0']
@@ -134,6 +142,106 @@ class FexRootfsRecipeTests(unittest.TestCase):
             self.assertTrue((unpacked / 'rootfs/default.erofs').is_file())
             self.assertTrue((unpacked / 'rootfs/packages.manifest').is_file())
 
+
+class RootfsMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.path = '/usr/share/fex-emu/RootFS/default.erofs'
+        self.image = self.root / self.path.lstrip('/')
+        self.image.parent.mkdir(parents=True)
+        self.backup = self.image.with_name(self.image.name + '.aurora-user-image')
+        self.saved = self.backup / 'default.erofs'
+        self.db = self.root / 'var/lib/dpkg'
+        (self.db / 'info').mkdir(parents=True)
+        (self.db / 'status').write_text('')
+        self.env = dict(os.environ, DPKG_ROOT=str(self.root), DPKG_ADMINDIR=str(self.db))
+
+    def run_script(self, script, action, *, ok=True):
+        result = subprocess.run(['sh', str(PKG / 'debian' / script), action],
+                                env=self.env, capture_output=True, text=True)
+        if ok:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+
+    def mark_owned(self, name):
+        (self.db / 'status').write_text(
+            f'Package: {name}\nStatus: install ok installed\nPriority: optional\n'
+            'Section: otherosfs\nArchitecture: all\nVersion: 1\nDescription: fixture\n')
+        (self.db / 'info' / f'{name}.list').write_text(self.path + '\n')
+
+    def test_fresh_no_existing_image(self):
+        self.run_script('preinst', 'install')
+        self.assertFalse(self.backup.exists())
+        self.run_script('postrm', 'remove')
+        self.assertFalse(self.image.exists())
+
+    def test_unowned_backup_retry_upgrade_and_remove(self):
+        self.image.write_bytes(b'user image')
+        inode = self.image.stat().st_ino
+        self.run_script('preinst', 'install')
+        self.assertFalse(self.image.exists())
+        self.assertEqual(self.saved.read_bytes(), b'user image')
+        self.assertEqual(self.saved.stat().st_ino, inode)
+        self.run_script('preinst', 'install') # retry before unpack
+        self.image.write_bytes(b'packaged image')
+        self.mark_owned('fex-emu-rootfs-debian')
+        self.run_script('preinst', 'upgrade')
+        self.assertEqual(self.image.read_bytes(), b'packaged image')
+        self.assertEqual(self.saved.read_bytes(), b'user image')
+        self.image.unlink() # simulate completed dpkg file removal
+        self.run_script('postrm', 'remove')
+        self.assertEqual(self.image.read_bytes(), b'user image')
+        self.assertEqual(self.image.stat().st_ino, inode)
+        self.assertFalse(self.backup.exists())
+        self.run_script('postrm', 'purge')
+        self.assertEqual(self.image.read_bytes(), b'user image')
+
+    def test_other_package_owned_image_is_not_moved(self):
+        self.image.write_bytes(b'provider image')
+        self.mark_owned('other-rootfs-provider')
+        self.run_script('preinst', 'install')
+        self.assertEqual(self.image.read_bytes(), b'provider image')
+        self.assertFalse(self.backup.exists())
+
+    def test_missing_ownership_database_fails_closed(self):
+        self.image.write_bytes(b'user image')
+        (self.db / 'status').unlink()
+        self.run_script('preinst', 'install', ok=False)
+        self.assertEqual(self.image.read_bytes(), b'user image')
+        self.assertFalse(self.backup.exists())
+
+    def test_collision_fails_closed(self):
+        self.backup.mkdir()
+        self.saved.write_bytes(b'old backup')
+        self.image.write_bytes(b'new user image')
+        self.run_script('preinst', 'install', ok=False)
+        self.assertEqual(self.image.read_bytes(), b'new user image')
+        self.assertEqual(self.saved.read_bytes(), b'old backup')
+
+    def test_abort_and_remove_never_overwrite_live_image(self):
+        self.image.write_bytes(b'user image')
+        self.run_script('preinst', 'install')
+        self.image.write_bytes(b'current image')
+        self.run_script('postrm', 'abort-install')
+        self.assertEqual(self.image.read_bytes(), b'current image')
+        self.assertEqual(self.saved.read_bytes(), b'user image')
+        self.image.unlink()
+        self.run_script('postrm', 'abort-install')
+        self.assertEqual(self.image.read_bytes(), b'user image')
+
+    def test_dangling_symlink_and_nonfile(self):
+        self.image.symlink_to('relative-user-image')
+        self.run_script('preinst', 'install')
+        self.assertTrue(self.saved.is_symlink())
+        self.run_script('postrm', 'remove')
+        self.assertEqual(os.readlink(self.image), 'relative-user-image')
+        self.image.unlink()
+        self.image.mkdir()
+        self.run_script('preinst', 'install', ok=False)
+        self.assertTrue(self.image.is_dir())
 
 class RootfsValidatorTests(unittest.TestCase):
     def setUp(self):

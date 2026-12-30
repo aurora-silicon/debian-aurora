@@ -1,0 +1,45 @@
+#!/bin/sh
+set -e
+
+# Preserve the hand-installed default image documented by fex-emu. A normal
+# package-owned image (including an upgrade or a conflicting provider) is
+# managed by dpkg, not by this migration.
+case "$1" in
+install|upgrade)
+    path=/usr/share/fex-emu/RootFS/default.erofs
+    image=${DPKG_ROOT:-}$path
+    backup=$image.aurora-user-image
+    if [ -e "$image" ] || [ -L "$image" ]; then
+        admindir=${DPKG_ADMINDIR:-${DPKG_ROOT:-}/var/lib/dpkg}
+        if [ ! -r "$admindir/status" ]; then
+            echo "Cannot inspect dpkg ownership: $admindir/status" >&2
+            exit 1
+        fi
+        if dpkg-query --admindir="$admindir" -S "$path" >/dev/null 2>&1; then
+            :
+        else
+            status=$?
+            # 1 means the pathname was not found; any other error is unsafe.
+            [ "$status" -eq 1 ] || exit "$status"
+            if [ ! -f "$image" ] && [ ! -L "$image" ]; then
+                echo "Not replacing non-file RootFS at $image" >&2
+                exit 1
+            fi
+            # Never clobber a previous backup, even on an interrupted install.
+            # Keep the image on the same filesystem so rename is atomic.
+            if ! mkdir -m 0700 -- "$backup"; then
+                echo "RootFS backup already exists: $backup; move the current image aside before retrying" >&2
+                exit 1
+            fi
+            if ! mv -T -- "$image" "$backup/default.erofs"; then
+                rmdir -- "$backup" || :
+                exit 1
+            fi
+            echo "Preserved your previous FEX RootFS at $backup/default.erofs" >&2
+        fi
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+exit 0

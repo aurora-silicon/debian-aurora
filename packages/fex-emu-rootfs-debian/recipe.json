@@ -1,6 +1,6 @@
 {
   "source": "fex-emu-rootfs-debian",
-  "version": "20261228+aurora1",
+  "version": "20261228023028+aurora1",
   "kind": "native",
   "build_on": "amd64",
   "network": true,

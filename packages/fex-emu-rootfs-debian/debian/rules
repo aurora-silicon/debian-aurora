@@ -42,6 +42,10 @@ override_dh_makeshlibs:
 override_dh_shlibdeps:
 override_dh_strip_nondeterminism:
 
+# Keep the manifest at the documented, stable uncompressed path.
+override_dh_compress:
+	dh_compress -Xpackages.manifest
+
 # default.erofs is already LZ4HC-compressed; zstd level 3 packs and unpacks
 # rapidly on CI and Apple Silicon hosts while still trimming archive size.
 override_dh_builddeb:
