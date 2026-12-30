@@ -99,9 +99,9 @@ def main(argv=None):
         if served is not None and not (commit and reuse.recipe_unchanged(commit, name, pin)):
             taken += 1
             note = '' if version == served else f' Debian treats {version} as the same version.'
-            print(f'::error file=packages/{name}/recipe.json,title=New version needed::{name} changed, but Testing '
-                  f'already serves {served}.{note} Raise the version in packages/{name}/recipe.json '
-                  'to avoid blocking deployment of the whole feed.')
+            message = (f'{name} changed, but Testing already serves {served}.{note} '
+                       f'Raise the version in packages/{name}/recipe.json to avoid blocking deployment of the whole feed.')
+            print(f'::error file=packages/{name}/recipe.json,title=New version needed::{" ".join(message.split())}')
     print(f'Changed recipes: {changed}. At a version that Testing already serves: {taken}.')
     return 1 if taken else 0
 

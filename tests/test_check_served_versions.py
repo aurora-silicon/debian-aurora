@@ -114,6 +114,16 @@ class ServedVersions(unittest.TestCase):
         self.assertIn('1:1.94.100-1+aurora01', output)
         self.assertIn('Changed recipes: 1. At a version that Testing already serves: 1.', output)
 
+    def test_the_annotation_stays_on_one_line(self):
+        self.set_version('libfprint', '\n1:1.94.100-1+aurora01')
+        self.commit()
+        # Don't depend on which malformed versions dpkg accepts.
+        with mock.patch.object(MOD, 'matching_version', return_value=RECIPES['libfprint']['version']):
+            status, output = self.check()
+        self.assertEqual(status, 1, output)
+        self.assertEqual(len(output.splitlines()), 2, output)
+        self.assertIn('Debian treats 1:1.94.100-1+aurora01 as the same version. Raise the version', output)
+
     @needs_dpkg
     def test_only_equal_versions_of_the_same_source_are_refused(self):
         # The last version is equal to one served for rust-speakersafetyd, not libfprint.
