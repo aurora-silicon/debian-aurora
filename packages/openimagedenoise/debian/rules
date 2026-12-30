@@ -3,10 +3,14 @@
 %:
 	dh $@
 
+# ISPC can emit SVE on a native Arm builder even with a NEON target.
 override_dh_auto_configure:
 	dh_auto_configure -- \
 		-DOIDN_DEVICE_CPU=ON \
 		-DOIDN_APPS=OFF \
+		-DISPC_FLAGS_RELEASE="-O3 --cpu=cortex-a53" \
+		-DISPC_FLAGS_RELWITHDEBINFO="-O2 -g --cpu=cortex-a53" \
+		-DISPC_FLAGS_DEBUG="-g --cpu=cortex-a53" \
 		-DOIDN_INSTALL_DEPENDENCIES=OFF \
 		-DCMAKE_SKIP_INSTALL_RPATH=ON \
 		-DCMAKE_INSTALL_DOCDIR=share/doc/libopenimagedenoise2
