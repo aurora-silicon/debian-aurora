@@ -32,4 +32,11 @@ if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] \
     fi
 fi
 
+# Apply vm.max_map_count on configure while honoring /etc/sysctl.d/ overrides.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] \
+    && [ -x /usr/lib/systemd/systemd-sysctl ] \
+    && ! systemd-detect-virt -q --chroot 2>/dev/null; then
+    /usr/lib/systemd/systemd-sysctl --prefix=vm.max_map_count >/dev/null 2>&1 || true
+fi
+
 exit 0
