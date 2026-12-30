@@ -1,0 +1,22 @@
+name: Check CPU denoising in Blender
+on:
+  push:
+    branches: [ci/blender-oidn-20261231]
+permissions:
+  contents: read
+jobs:
+  level0:
+    uses: ./.github/workflows/package-level.yml
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
+    with:
+      level: 0
+      packages: '[{"name":"openimagedenoise","runner":"ubuntu-24.04-arm"}]'
+      package-plan: '{}'
+  level1:
+    needs: level0
+    uses: ./.github/workflows/package-level.yml
+    permissions: {actions: read, checks: read, contents: read, id-token: write, attestations: write}
+    with:
+      level: 1
+      packages: '[{"name":"blender","runner":"ubuntu-24.04-arm"}]'
+      package-plan: '{"allow-namespace":"false","level0":"[{\"name\":\"openimagedenoise\",\"runner\":\"ubuntu-24.04-arm\",\"version\":\"2.5.1-1aurora1\",\"binaries\":{\"libopenimagedenoise2\":\"arm64\",\"libopenimagedenoise-dev\":\"arm64\"},\"debug\":[\"libopenimagedenoise2-dbgsym\",\"libopenimagedenoise-dev-dbgsym\"]}]"}'
