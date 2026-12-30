@@ -12,7 +12,7 @@ if [ "$1" = "configure" ] && [ -n "$2" ] && [ -d /run/systemd/system ]; then
     systemctl daemon-reload || :
     if dpkg --compare-versions "$2" lt-nl "1.0.0~alpha.2-19" &&
        systemctl is-enabled --quiet speakerguardd-v2.service 2>/dev/null; then
-        systemctl start speakerguardd-v2.service || :
+        systemctl restart speakerguardd-v2.service || :
     else
         systemctl try-restart speakerguardd-v2.service || :
     fi
