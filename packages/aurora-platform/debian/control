@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: aurora-firstboot
 Architecture: all
-Depends: bash, cryptsetup-bin (>= 2:2.8), btrfs-progs, util-linux, coreutils, systemd, python3, passwd,
+Depends: iw, wireless-regdb, tzdata, bash, cryptsetup-bin (>= 2:2.8), btrfs-progs, util-linux, coreutils, systemd, python3, passwd,
  sudo, kbd, procps, dracut, ${misc:Depends}
 Description: Aurora per-install root encryption and Linux owner setup
  On an installed system's first boot, the initrd converts the root file system

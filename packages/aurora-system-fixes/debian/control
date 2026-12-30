@@ -34,4 +34,6 @@ Description: Aurora system drop-ins awaiting named upstream fixes
     for 16 KiB Apple Silicon kernels;
   - /dev/accel/accel* udev permissions (70-aurora-accel.rules) and accel
     sysusers entry restricting the Neural Engine node to group accel and the
-    active local session user.
+    active local session user;
+  - vm.max_map_count = 1048576 sysctl drop-in (/usr/lib/sysctl.d/90-aurora-max-map-count.conf)
+    for Proton/Wine and modern games.

@@ -70,17 +70,22 @@ flock -u 9
 packages=${AURORA_PACKAGES_DIR:-$root/out/packages}
 mkdir -p "$packages"
 flatpak_stage=''
-cleanup_flatpak_stage() {
-  if [[ -n ${flatpak_stage:-} && -d $flatpak_stage ]]; then
-    rm -rf "$flatpak_stage"
-  fi
+rootfs_stage=''
+cleanup_stages() {
+  for stage in "${flatpak_stage:-}" "${rootfs_stage:-}"; do
+    if [[ -n $stage && -d $stage ]]; then
+      rm -rf "$stage"
+    fi
+  done
 }
-trap cleanup_flatpak_stage EXIT
+trap cleanup_stages EXIT
 for name in "${names[@]}"; do
   work=$root/out/work/$name
   prepare_args=()
   prebuild_repo_tar=''
+  prebuild_offline=''
   flatpak_stage=''
+  rootfs_stage=''
   # flatpak-builder's bubblewrap cannot create user namespaces inside sbuild's
   # chroot; build its OSTree repository outside sbuild and attach it as an
   # orig-repo component tarball so sbuild validates and packages it cleanly.
@@ -117,9 +122,24 @@ for name in "${names[@]}"; do
     fi
     prepare_args+=(--component "repo=$prebuild_repo_tar")
   fi
+  # mmdebstrap --mode=unshare cannot create user namespaces inside sbuild's
+  # chroot; build the FEX x86-64/i386 EROFS RootFS outside sbuild and stage it
+  # into the prepared native source tree so sbuild validates and packages it offline.
+  if [[ -f $root/packages/$name/debian/build-rootfs.sh ]]; then
+    rootfs_stage=$(mktemp -d "${TMPDIR:-/tmp}/aurora-fex-rootfs.XXXXXX")
+    prebuild_offline=1
+    echo "Building FEX x86-64/i386 EROFS RootFS for $name"
+    bash "$root/packages/$name/debian/build-rootfs.sh" "$root/images/base.json" "$rootfs_stage/rootfs"
+    prepare_args+=(--prebuilt "rootfs=$rootfs_stage/rootfs")
+  fi
   dsc=$(python3 "$root/scripts/recipe.py" prepare "$name" "$work" "${prepare_args[@]}")
   if [[ -n $flatpak_stage ]]; then
     rm -rf "$flatpak_stage"
+    flatpak_stage=''
+  fi
+  if [[ -n $rootfs_stage ]]; then
+    rm -rf "$rootfs_stage"
+    rootfs_stage=''
   fi
   network=$(python3 "$root/scripts/recipe.py" field "$name" network)
   cross_ok=$(python3 "$root/scripts/recipe.py" field "$name" cross)
@@ -139,9 +159,9 @@ for name in "${names[@]}"; do
     options+=(--arch=arm64)
   fi
   # Pinned toolchains (rustup) and vendored dependencies are fetched by the
-  # build itself; their recipes say so. When the Flatpak repo was already
-  # built outside sbuild, keep the sbuild session offline.
-  if [[ $network == true && -z $prebuild_repo_tar ]]; then
+  # build itself; their recipes say so. When the Flatpak repo or FEX RootFS was
+  # already built outside sbuild, keep the sbuild session offline.
+  if [[ $network == true && -z $prebuild_repo_tar && -z $prebuild_offline ]]; then
     options+=(--enable-network)
   else
     options+=(--no-enable-network)

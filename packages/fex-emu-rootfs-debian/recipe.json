@@ -1,0 +1,12 @@
+{
+  "source": "fex-emu-rootfs-debian",
+  "version": "20261228+aurora1",
+  "kind": "native",
+  "build_on": "amd64",
+  "network": true,
+  "changes": "Initial Debian testing x86-64 and i386 FEX RootFS image (/usr/share/fex-emu/RootFS/default.erofs) with graphics_provider.json, stock multiarch Mesa GL/Vulkan, static x86-64 ldconfig, and libxcb-keysyms1 from Debian main only.",
+  "alarm": [
+    "fex-emu-rootfs-arch"
+  ],
+  "notes": "Architecture: all package containing an x86-64/i386 EROFS guest root filesystem built from the pinned Debian testing snapshot (main component only) with mmdebstrap and mkfs.erofs on an amd64 build host."
+}

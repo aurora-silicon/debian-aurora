@@ -1,0 +1,28 @@
+Source: fex-emu-rootfs-debian
+Section: otherosfs
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Standards-Version: 4.7.2
+Build-Depends:
+ debhelper-compat (= 13),
+ python3:native
+Rules-Requires-Root: no
+Homepage: https://github.com/aurora-silicon/debian-aurora
+
+Package: fex-emu-rootfs-debian
+Architecture: all
+Multi-Arch: foreign
+Provides: fex-emu-rootfs
+Conflicts: fex-emu-rootfs
+Replaces: fex-emu-rootfs
+Enhances: fex-emu
+Depends: ${misc:Depends}
+Description: Debian x86-64 and i386 RootFS image for FEX
+ Provides the read-only EROFS guest root filesystem installed at
+ /usr/share/fex-emu/RootFS/default.erofs for running x86 and x86-64 Linux
+ programs and Steam Linux Runtime games under FEX on AArch64 hosts.
+ .
+ Built solely from Debian main packages for amd64 and i386, including
+ multiarch glibc, libstdc++, Mesa OpenGL/EGL/Vulkan libraries,
+ libxcb-keysyms1, static x86-64 ldconfig, and Steam pressure-vessel's
+ graphics_provider.json.

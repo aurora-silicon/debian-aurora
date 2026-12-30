@@ -1,2 +1,4 @@
 enable aurora-firstboot.service
 enable aurora-initrd-keymap.path
+enable aurora-wifi-regdom.service
+enable aurora-wifi-regdom.timer

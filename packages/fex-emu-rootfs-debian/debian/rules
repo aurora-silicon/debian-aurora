@@ -1,0 +1,48 @@
+#!/usr/bin/make -f
+# Package the prebuilt Debian x86-64 + i386 FEX EROFS RootFS image at
+# /usr/share/fex-emu/RootFS/default.erofs. Built via scripts/build-package
+# --cross on amd64, where debian/build-rootfs.sh runs mmdebstrap and mkfs.erofs
+# outside sbuild and supplies rootfs/ into the source tree.
+
+include /usr/share/dpkg/architecture.mk
+
+PKG = debian/fex-emu-rootfs-debian
+ROOTFS = $(CURDIR)/rootfs
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@if [ "$(DEB_BUILD_ARCH)" != amd64 ]; then \
+		echo 'fex-emu-rootfs-debian builds an x86-64/i386 RootFS: build it on amd64 (build-package --cross)' >&2; \
+		exit 1; \
+	fi
+
+override_dh_auto_build:
+	test -s $(ROOTFS)/default.erofs
+	test -s $(ROOTFS)/packages.manifest
+	test -s $(ROOTFS)/rootfs.sha256
+	(cd $(ROOTFS) && sha256sum -c rootfs.sha256)
+	# Verify EROFS superblock magic (0xe0f5e1e2 little-endian at offset 1024).
+	python3 -c 'import struct, sys; f = open(sys.argv[1], "rb"); f.seek(1024); assert struct.unpack("<I", f.read(4))[0] == 0xE0F5E1E2, "invalid EROFS magic"' \
+		$(ROOTFS)/default.erofs
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	install -D -m 0644 $(ROOTFS)/default.erofs \
+		$(PKG)/usr/share/fex-emu/RootFS/default.erofs
+	install -D -m 0644 $(ROOTFS)/packages.manifest \
+		$(PKG)/usr/share/doc/fex-emu-rootfs-debian/packages.manifest
+
+# The EROFS image holds x86 guest files, not host binaries.
+override_dh_dwz:
+override_dh_strip:
+override_dh_makeshlibs:
+override_dh_shlibdeps:
+override_dh_strip_nondeterminism:
+
+# default.erofs is already LZ4HC-compressed; zstd level 3 packs and unpacks
+# rapidly on CI and Apple Silicon hosts while still trimming archive size.
+override_dh_builddeb:
+	dh_builddeb -- -Zzstd -z3

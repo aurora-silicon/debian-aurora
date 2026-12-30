@@ -57,6 +57,43 @@ TREE = {'.aurora-mesa-commit': b'', 'usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so
 
 
 class OverlayUnitTests(unittest.TestCase):
+    def test_guest_vulkan_manifest(self):
+        unit = UNIT.read_text().splitlines()
+        pre = next(line for line in unit if line.startswith('ExecStartPre=')).split('=', 1)[1]
+        helper, top, base, run = pre.split()
+        self.assertIn('RuntimeDirectory=' + Path(run).name, unit)
+        self.assertIn(f'lowerdir={top}:{run}:{base} {PROVIDER}', UNIT.read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            layer, guest, runtime = [Path(tmp) / name for name in ('layer', 'base', 'run')]
+            icds = Path('usr/share/vulkan/icd.d')
+            stock = guest / icds / 'asahi_icd.json'
+            replacement = layer / icds / 'aurora_icd.x86_64.json'
+            library = layer / 'usr/lib/x86_64-linux-gnu/libvulkan_aurora.so'
+            output = runtime / icds / stock.name
+            cmd = [UNIT.parent / Path(helper).name, layer, guest, runtime]
+            for path in (stock, replacement, library):
+                path.parent.mkdir(parents=True, exist_ok=True)
+            runtime.mkdir()
+            data = {'file_format_version': '1.0.1',
+                    'ICD': {'library_path': 'libvulkan_asahi.so', 'api_version': '1.4.354'}}
+            stock.write_text(json.dumps(data))
+            replacement.write_text('{}')
+            subprocess.run(cmd, check=True)
+            self.assertFalse(output.exists())
+            library.write_bytes(X86_64)
+            subprocess.run(cmd, check=True)
+            self.assertEqual(json.loads(stock.read_text()), data)
+            self.assertEqual(json.loads(output.read_text()),
+                             dict(data, ICD=dict(data['ICD'], library_arch='32')))
+            for text in ('{', '{}', json.dumps(dict(data, ICD=dict(data['ICD'], library_arch='64'))),
+                         json.dumps(dict(data, ICD=dict(data['ICD'], library_path='other.so')))):
+                stock.write_text(text)
+                subprocess.run(cmd, check=True)
+                self.assertFalse(output.exists())
+            stock.unlink()
+            subprocess.run(cmd, check=True)
+            self.assertFalse(output.exists())
+
     def test_overlay_is_read_only_nosuid_nodev(self):
         starts = [line for line in UNIT.read_text().splitlines() if line.startswith('ExecStart=')]
         self.assertEqual(len(starts), 1)

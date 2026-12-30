@@ -9,8 +9,11 @@ RemainAfterExit=yes
 # The Aurora x86_64 Mesa layer over the stock guest rootfs. The stock guest
 # Mesa has no Apple G17P support; this layer is built from the same Mesa commit
 # as the host driver (Aurora's mesa) and moves with it.
+# Keep the guest's i386 driver without also advertising its x86-64 driver.
+RuntimeDirectory=aurora-fex-icd
+ExecStartPre=/usr/libexec/fex-emu/aurora-fex-icd /usr/share/guestos/aurora-fex-mesa-layer /usr/share/guestos/fex-mesa /run/aurora-fex-icd
 # Read-only, nosuid and nodev, as the stock guest image is mounted below it.
-ExecStart=/usr/bin/mount -t overlay overlay -o ro,nosuid,nodev,lowerdir=/usr/share/guestos/aurora-fex-mesa-layer:/usr/share/guestos/fex-mesa /usr/share/guestos/aurora-fex-mesa
+ExecStart=/usr/bin/mount -t overlay overlay -o ro,nosuid,nodev,lowerdir=/usr/share/guestos/aurora-fex-mesa-layer:/run/aurora-fex-icd:/usr/share/guestos/fex-mesa /usr/share/guestos/aurora-fex-mesa
 ExecStop=/usr/bin/umount /usr/share/guestos/aurora-fex-mesa
 
 [Install]

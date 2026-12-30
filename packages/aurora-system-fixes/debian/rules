@@ -28,6 +28,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -qx 'DefaultTimeoutStopSec=10s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'DefaultTimeoutAbortSec=5s' 90-aurora-user-shutdown-timeouts.conf
 	grep -qx 'ManagerEnvironment=SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST=50' 90-aurora-mount-ratelimit.conf
+	grep -qx 'vm.max_map_count = 1048576' 90-aurora-max-map-count.conf
 	grep -Fqx 'SUBSYSTEM=="accel", KERNEL=="accel[0-9]*", GROUP="accel", MODE="0660", TAG+="uaccess"' 70-aurora-accel.rules
 	grep -Fqx 'g accel -' aurora-accel.sysusers
 	grep -qx 'After=time-sync.target' fwupd-refresh-time-sync.conf
@@ -59,6 +60,7 @@ override_dh_auto_install:
 	install -Dm644 90-aurora-reboot-watchdog.conf $(SYSTEMD)/system.conf.d/90-aurora-reboot-watchdog.conf
 	install -Dm644 zram-generator.conf $(SYSTEMD)/zram-generator.conf
 	install -Dm644 90-aurora-mount-ratelimit.conf $(SYSTEMD)/system.conf.d/90-aurora-mount-ratelimit.conf
+	install -Dm644 90-aurora-max-map-count.conf $(PKG)/usr/lib/sysctl.d/90-aurora-max-map-count.conf
 	install -Dm644 90-aurora-shutdown-timeouts.conf $(SYSTEMD)/system.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 90-aurora-user-shutdown-timeouts.conf $(SYSTEMD)/user.conf.d/90-aurora-shutdown-timeouts.conf
 	install -Dm644 aurora-power-defaults.service $(SYSTEMD)/system/aurora-power-defaults.service
