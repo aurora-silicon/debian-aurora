@@ -52,6 +52,13 @@ class SpeakerguarddUpgradeTests(unittest.TestCase):
             control = (ROOT / 'packages' / pkg / 'debian' / 'control').read_text()
             self.assertIn('libspa-0.2-modules-extra', control)
 
+    def test_speakerguardd_v2_postinst_restarts_synchronously(self):
+        postinst = (ROOT / 'packages/speakerguardd-v2/debian/postinst').read_text()
+        self.assertNotIn('--no-block', postinst)
+        self.assertIn('systemctl try-restart speakerguardd-v2.service', postinst)
+        self.assertIn('lt-nl "1.0.0~alpha.2-19"', postinst)
+        self.assertIn('systemctl start speakerguardd-v2.service', postinst)
+
 
 if __name__ == '__main__':
     unittest.main()
