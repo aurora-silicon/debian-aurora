@@ -1,0 +1,23 @@
+Source: openimagedenoise
+Section: libs
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), cmake, ispc:native (>= 1.30), libtbb-dev, python3:any
+Standards-Version: 4.7.2
+Homepage: https://www.openimagedenoise.org/
+Rules-Requires-Root: no
+
+Package: libopenimagedenoise2
+Architecture: arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: CPU denoising library for ray-traced images
+ Open Image Denoise uses color, albedo and normal passes to filter noise
+ in rendered images. This package contains the CPU filter and its weights.
+
+Package: libopenimagedenoise-dev
+Section: libdevel
+Architecture: arm64
+Depends: libopenimagedenoise2 (= ${binary:Version}), ${misc:Depends}
+Description: development files for Open Image Denoise
+ Headers, linker symlink and CMake package configuration for applications
+ using the Open Image Denoise library.

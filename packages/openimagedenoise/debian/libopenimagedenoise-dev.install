@@ -1,0 +1,3 @@
+usr/include/OpenImageDenoise
+usr/lib/*/libOpenImageDenoise.so
+usr/lib/*/cmake/OpenImageDenoise-*

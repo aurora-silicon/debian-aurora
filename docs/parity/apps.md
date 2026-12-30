@@ -331,3 +331,16 @@ three pacman hooks.
    emulated builds).
 4. `aurora-keep-config` and `aurora-omarchy-polkit` are n/a.
 
+
+## Blender CPU denoising
+
+Build openimagedenoise before blender. The Debian testing source packages
+prepared successfully and the Open Image Denoise 2.5.1 runtime and headers
+cross-built for arm64 with ISPC 1.32 and oneTBB 2023.1. The CPU module
+retains debug symbols without the dwz pass, which cannot process the
+.debug_addr section from ISPC. The native Blender check is pending.
+
+```sh
+blender --background --factory-startup -noaudio --python-exit-code 1 \
+  --python-expr 'import _cycles; assert _cycles.with_embree and _cycles.with_openimagedenoise'
+```

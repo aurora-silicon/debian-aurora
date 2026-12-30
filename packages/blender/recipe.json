@@ -1,0 +1,7 @@
+{
+  "source": "blender",
+  "version": "5.2.3+dfsg-1+b1+aurora1",
+  "kind": "rebuild",
+  "debian": {"source": "blender", "version": "5.2.3+dfsg-1"},
+  "changes": "Build Cycles with the Open Image Denoise CPU filter on arm64."
+}

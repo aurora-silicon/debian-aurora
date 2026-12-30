@@ -1,0 +1,8 @@
+--- a/debian/control
++++ b/debian/control
+@@ -45,4 +45,5 @@
+                libopencolorio-dev (>= 2.5.0),
+                libopenexr-dev (>= 2.2.0),
++               libopenimagedenoise-dev,
+                libopenimageio-dev (>= 2.5.0),
+                libopenjp2-7-dev,

@@ -1,0 +1,17 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Open Image Denoise
+Source: https://github.com/OpenImageDenoise/oidn
+
+Files: *
+Copyright: 2018-2026 Intel Corporation and contributors
+License: Apache-2.0
+Comment: The release includes the filter weights under the same license.
+ Additional upstream notices are installed in
+ /usr/share/doc/libopenimagedenoise2/third-party-programs*.txt.
+
+Files: debian/*
+Copyright: 2026 Aurora Silicon
+License: Apache-2.0
+
+License: Apache-2.0
+ See /usr/share/common-licenses/Apache-2.0 for the full license text.
