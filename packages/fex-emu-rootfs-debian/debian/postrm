@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# On removal (or a failed fresh installation), restore the preserved image
+# only when dpkg has left the original pathname empty. Otherwise retain it
+# intact for manual recovery: this includes a replacement provider and retries.
+case "$1" in
+remove|purge|abort-install)
+    image=${DPKG_ROOT:-}/usr/share/fex-emu/RootFS/default.erofs
+    backup=$image.aurora-user-image
+    saved=$backup/default.erofs
+    if [ -d "$backup" ] && [ ! -L "$backup" ] &&
+       { [ -f "$saved" ] || [ -L "$saved" ]; }; then
+        if [ ! -e "$image" ] && [ ! -L "$image" ]; then
+            mv -T --no-clobber -- "$saved" "$image"
+        fi
+        if [ -e "$saved" ] || [ -L "$saved" ]; then
+            echo "Preserved FEX RootFS remains at $saved (current image not replaced)" >&2
+        else
+            rmdir -- "$backup" || :
+        fi
+    fi
+    ;;
+esac
+
+exit 0

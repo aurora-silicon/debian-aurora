@@ -128,6 +128,27 @@ class ReuseTests(unittest.TestCase):
             key = (recipe.get('upstream') or {}).get('git') or (recipe.get('upstream') or {}).get('pin')
             self.assertEqual(known[recipe['source']][1], key, path)
 
+    def test_snapshot_only_change_cannot_replace_fex_rootfs_build(self):
+        name = 'fex-emu-rootfs-debian'
+        version = '20261228023028+aurora1'
+        self.deb('rootfs.deb', name, version, name, b'new snapshot', served=b'old snapshot')
+        # Same recipe tree/pin, but images/base.json changed.
+        result = mock.Mock(returncode=0, stdout='same tree')
+        with mock.patch.object(reuse, 'git', return_value=result), \
+             mock.patch.object(reuse, 'build_inputs_unchanged', return_value=False) as inputs:
+            self.assertEqual(reuse.reuse(
+                self.packages, self.served, COMMIT, self.pool.get,
+                known={name: (name, None)}, read=lambda deb: self.controls[deb.name]), [])
+            inputs.assert_called_with(COMMIT, ('images/base.json',))
+            self.assertEqual((self.packages / 'rootfs.deb').read_bytes(), b'new snapshot')
+        # With the same snapshot, reuse continues normally.
+        with mock.patch.object(reuse, 'git', return_value=result), \
+             mock.patch.object(reuse, 'build_inputs_unchanged', return_value=True):
+            self.assertEqual(reuse.reuse(
+                self.packages, self.served, COMMIT, self.pool.get,
+                known={name: (name, None)}, read=lambda deb: self.controls[deb.name]), ['rootfs.deb'])
+            self.assertEqual((self.packages / 'rootfs.deb').read_bytes(), b'old snapshot')
+
     def test_recipe_unchanged_compares_the_tree_and_the_pin(self):
         head = reuse.git('rev-parse', 'HEAD').stdout.strip()
         if not head:
