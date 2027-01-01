@@ -46,9 +46,9 @@ class M5PlatformConfigTests(unittest.TestCase):
             {
                 "HandleLidSwitch": "suspend",
                 "HandleLidSwitchExternalPower": "suspend",
-                "HandleLidSwitchDocked": "suspend",
             },
         )
+        self.assertNotIn("HandleLidSwitchDocked", lid)
         for gone in ("50-aurora-m5-rtc-safety", "90-aurora-m5-deep.conf", "90-aurora-m5-lid.conf", "aurora-m5-sleep.conf"):
             self.assertFalse((PKG / gone).exists(), gone)
         maintscript = (PKG / "debian/aurora-m5-platform-config.maintscript").read_text()
