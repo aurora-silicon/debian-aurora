@@ -2,8 +2,10 @@
 import datetime
 import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -419,6 +421,216 @@ class IncrementalPlanAndStageTests(unittest.TestCase):
                 fresh, reused, self.served_records, COMMIT, self.pool.get,
                 known=self.known, unchanged=lambda *args: True, global_unchanged=lambda commit: False,
                 read=lambda deb: controls[deb.name],
+            )
+
+
+class CarryForwardTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def _build_tar(self, name, files):
+        archive = self.root / name
+        with tarfile.open(archive, 'w') as tf:
+            for rel, data in files.items():
+                info = tarfile.TarInfo(name=rel)
+                info.size = len(data)
+                tf.addfile(info, io.BytesIO(data))
+        return archive
+
+    def _make_entry(self, img_bytes=b'linux-7.3-image', hdr_bytes=b'linux-7.3-headers'):
+        img_name = 'pool/main/linux-image-7.3.0-10-aurora_7.3.0-27_arm64.deb'
+        hdr_name = 'pool/main/linux-headers-7.3.0-10-aurora_7.3.0-27_arm64.deb'
+        img_sha = sha(img_bytes)
+        hdr_sha = sha(hdr_bytes)
+        packages_txt = (
+            'Package: linux-image-7.3.0-10-aurora\n'
+            'Architecture: arm64\n'
+            'Version: 7.3.0-27\n'
+            'Source: linux-aurora\n'
+            f'Filename: {img_name}\n'
+            f'SHA256: {img_sha}\n\n'
+            'Package: linux-headers-7.3.0-10-aurora\n'
+            'Architecture: arm64\n'
+            'Version: 7.3.0-27\n'
+            'Source: linux-aurora\n'
+            f'Filename: {hdr_name}\n'
+            f'SHA256: {hdr_sha}\n'
+        ).encode()
+        inrelease = (
+            'Suite: aurora\n'
+            'SHA256:\n'
+            f' {sha(packages_txt)} {len(packages_txt)} main/binary-arm64/Packages\n'
+        ).encode()
+        tar_path = self._build_tar('debian-aurora-repository.tar', {
+            './dists/aurora/InRelease': inrelease,
+            './dists/aurora/main/binary-arm64/Packages': packages_txt,
+            f'./{img_name}': img_bytes,
+            f'./{hdr_name}': hdr_bytes,
+        })
+        entry = {
+            'release': 'testing-20261221.248',
+            'asset': 'debian-aurora-repository.tar',
+            'asset_sha256': sha(tar_path.read_bytes()),
+            'packages': [
+                {
+                    'package': 'linux-image-7.3.0-10-aurora',
+                    'architecture': 'arm64',
+                    'version': '7.3.0-27',
+                    'source': 'linux-aurora',
+                    'filename': img_name,
+                    'sha256': img_sha,
+                },
+                {
+                    'package': 'linux-headers-7.3.0-10-aurora',
+                    'architecture': 'arm64',
+                    'version': '7.3.0-27',
+                    'source': 'linux-aurora',
+                    'filename': hdr_name,
+                    'sha256': hdr_sha,
+                },
+            ],
+        }
+        return entry, tar_path, {img_name: img_bytes, hdr_name: hdr_bytes}
+
+    def test_repo_carry_forward_manifest_is_valid(self):
+        entries = reuse.load_carry_forward()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]['release'], 'testing-20261221.248')
+        names = [p['package'] for p in entries[0]['packages']]
+        self.assertEqual(names, ['linux-image-7.3.0-10-aurora', 'linux-headers-7.3.0-10-aurora'])
+        for pkg in entries[0]['packages']:
+            self.assertEqual(pkg['version'], '7.3.0-27')
+            self.assertEqual(pkg['architecture'], 'arm64')
+
+    def test_plan_and_stage_reused_ignore_carried_forward_packages_sharing_source(self):
+        entry, _, _ = self._make_entry()
+        levels = [[{
+            'name': 'linux-aurora',
+            'version': '7.4.0-aurora30-1',
+            'binaries': {
+                'linux-image-7.4.0-aurora30': 'arm64',
+                'linux-headers-7.4.0-aurora30': 'arm64',
+                'linux-image-aurora': 'arm64',
+                'linux-headers-aurora': 'arm64',
+                'aurora-userpages': 'arm64',
+            },
+        }]]
+        known = {'linux-aurora': ('linux-aurora', 'kernel-aurora')}
+        pool = {}
+        served = {}
+        controls = {}
+        for bin_name in levels[0][0]['binaries']:
+            deb_name = f'{bin_name}_7.4.0-aurora30-1_arm64.deb'
+            fn = f'pool/main/{deb_name}'
+            data = f'data-{bin_name}'.encode()
+            pool[fn] = data
+            served[(bin_name, 'arm64', '7.4.0-aurora30-1')] = (sha(data), fn, 'linux-aurora')
+            controls[deb_name] = (bin_name, 'arm64', '7.4.0-aurora30-1', 'linux-aurora')
+        for pkg in entry['packages']:
+            served[(pkg['package'], pkg['architecture'], pkg['version'])] = (
+                pkg['sha256'], pkg['filename'], pkg['source']
+            )
+
+        build_levels, reused = reuse.plan_reusable(
+            levels, {'linux-aurora': []}, served, COMMIT,
+            known=known, unchanged=lambda *a: True,
+            global_unchanged=lambda c: True, paths_unchanged=lambda c, p: True,
+            carry_forward=[entry],
+        )
+        self.assertEqual(build_levels, [[]])
+        self.assertEqual([r['name'] for r in reused], ['linux-aurora'])
+
+        out = self.root / 'candidate'
+        staged = reuse.stage_reused(
+            out, reused, served, COMMIT, pool.get,
+            known=known, unchanged=lambda *a: True, global_unchanged=lambda c: True,
+            read=lambda deb: controls[deb.name], carry_forward=[entry],
+        )
+        self.assertEqual(len(staged), 5)
+
+    def test_stage_carry_forward_live_fast_path_and_bootstrap_tar_path(self):
+        entry, tar_path, pool = self._make_entry()
+        controls = {
+            'linux-image-7.3.0-10-aurora_7.3.0-27_arm64.deb': ('linux-image-7.3.0-10-aurora', 'arm64', '7.3.0-27', 'linux-aurora'),
+            'linux-headers-7.3.0-10-aurora_7.3.0-27_arm64.deb': ('linux-headers-7.3.0-10-aurora', 'arm64', '7.3.0-27', 'linux-aurora'),
+        }
+        # 1. Fast path from live served snapshot (never downloads archive)
+        live_served = {
+            (p['package'], p['architecture'], p['version']): (p['sha256'], p['filename'], p['source'])
+            for p in entry['packages']
+        }
+        out_live = self.root / 'out-live'
+        staged_live = reuse.stage_carry_forward(
+            out_live, [entry], live_served, pool.get, self.root / 'keyring.gpg',
+            fetch_release_asset=lambda *a: self.fail('should not download tar when live serves exact sha'),
+            verify_gpg=lambda *a: None,
+            read=lambda deb: controls[deb.name],
+        )
+        self.assertEqual(staged_live, sorted(controls))
+        self.assertEqual((out_live / 'linux-image-7.3.0-10-aurora_7.3.0-27_arm64.deb').read_bytes(), b'linux-7.3-image')
+
+        # 2. Bootstrap path from verified historical release archive when live lacks 7.3
+        out_boot = self.root / 'out-boot'
+        gpg_calls = []
+        staged_boot = reuse.stage_carry_forward(
+            out_boot, [entry], {}, None, self.root / 'keyring.gpg',
+            fetch_release_asset=lambda rel, asset, d: tar_path,
+            verify_gpg=lambda kr, path: gpg_calls.append((kr, path.name)),
+            read=lambda deb: controls[deb.name],
+        )
+        self.assertEqual(staged_boot, sorted(controls))
+        self.assertEqual(len(gpg_calls), 1)
+        self.assertEqual((out_boot / 'linux-headers-7.3.0-10-aurora_7.3.0-27_arm64.deb').read_bytes(), b'linux-7.3-headers')
+
+    def test_stage_carry_forward_fails_closed_on_tamper_gpg_control_or_collision(self):
+        entry, tar_path, pool = self._make_entry()
+        controls = {
+            'linux-image-7.3.0-10-aurora_7.3.0-27_arm64.deb': ('linux-image-7.3.0-10-aurora', 'arm64', '7.3.0-27', 'linux-aurora'),
+            'linux-headers-7.3.0-10-aurora_7.3.0-27_arm64.deb': ('linux-headers-7.3.0-10-aurora', 'arm64', '7.3.0-27', 'linux-aurora'),
+        }
+        # Bad archive sha256
+        bad_entry = dict(entry, asset_sha256='0' * 64)
+        out = self.root / 'fail1'
+        with self.assertRaisesRegex(SystemExit, 'sha256'):
+            reuse.stage_carry_forward(
+                out, [bad_entry], {}, None, self.root / 'keyring.gpg',
+                fetch_release_asset=lambda rel, asset, d: tar_path,
+                verify_gpg=lambda *a: None, read=lambda deb: controls[deb.name],
+            )
+        self.assertFalse(out.exists())
+
+        # GPG refusal
+        def refuse_gpg(*a):
+            raise SystemExit('gpgv refused InRelease')
+        with self.assertRaisesRegex(SystemExit, 'gpgv refused'):
+            reuse.stage_carry_forward(
+                out, [entry], {}, None, self.root / 'keyring.gpg',
+                fetch_release_asset=lambda rel, asset, d: tar_path,
+                verify_gpg=refuse_gpg, read=lambda deb: controls[deb.name],
+            )
+        self.assertFalse(out.exists())
+
+        # Control mismatch
+        bad_ctrl = dict(controls, **{'linux-headers-7.3.0-10-aurora_7.3.0-27_arm64.deb': ('wrong', 'arm64', '7.3.0-27', 'linux-aurora')})
+        with self.assertRaisesRegex(SystemExit, 'control .* does not match'):
+            reuse.stage_carry_forward(
+                out, [entry], {}, None, self.root / 'keyring.gpg',
+                fetch_release_asset=lambda rel, asset, d: tar_path,
+                verify_gpg=lambda *a: None, read=lambda deb: bad_ctrl[deb.name],
+            )
+        self.assertFalse(out.exists())
+
+        # Collision with existing file
+        coll = self.root / 'coll'
+        coll.mkdir()
+        (coll / 'linux-image-7.3.0-10-aurora_7.3.0-27_arm64.deb').write_bytes(b'existing')
+        with self.assertRaisesRegex(SystemExit, 'collides'):
+            reuse.stage_carry_forward(
+                coll, [entry], {}, None, self.root / 'keyring.gpg',
+                fetch_release_asset=lambda rel, asset, d: tar_path,
+                verify_gpg=lambda *a: None, read=lambda deb: controls[deb.name],
             )
 
 

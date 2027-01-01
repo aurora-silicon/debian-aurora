@@ -1,0 +1,26 @@
+[
+  {
+    "release": "testing-20261221.248",
+    "asset": "debian-aurora-repository.tar",
+    "asset_sha256": "28efa9a4d2c8d73cef157e14736d984ea69f7b637c5d5619f913736297934211",
+    "reason": "Keep the last signed 7.3 kernel (>= 7.3.0-17) alongside 7.4 in Testing so apt full-upgrade on pre-2026-12-18 installs upgrades 7.3 instead of removing it under uboot-aurora's Breaks: linux-image-7.3.0-10-aurora (<< 7.3.0-17).",
+    "packages": [
+      {
+        "package": "linux-image-7.3.0-10-aurora",
+        "architecture": "arm64",
+        "version": "7.3.0-27",
+        "source": "linux-aurora",
+        "filename": "pool/main/linux-image-7.3.0-10-aurora_7.3.0-27_arm64.deb",
+        "sha256": "cb1b0b0d409d611feef32562232f2cd0f1b1867c91c72842b79ddeb3994066a6"
+      },
+      {
+        "package": "linux-headers-7.3.0-10-aurora",
+        "architecture": "arm64",
+        "version": "7.3.0-27",
+        "source": "linux-aurora",
+        "filename": "pool/main/linux-headers-7.3.0-10-aurora_7.3.0-27_arm64.deb",
+        "sha256": "90c85d96fa6efaad6c8ea50d37b3d63b266016ce7bcb1320f976d86aa685da0a"
+      }
+    ]
+  }
+]
