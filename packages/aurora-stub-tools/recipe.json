@@ -1,12 +1,12 @@
 {
   "source": "aurora-stub-tools",
-  "version": "0.1.0-7",
+  "version": "0.1.0-8",
   "kind": "upstream",
   "upstream": {
     "pin": "apfs"
   },
   "network": true,
-  "changes": "Explain the boot policy changes for all systems before confirmation. Update apfs to f6166a27. Keep the aurora-installer helpers at 6b6126d4.",
+  "changes": "Update the boot stub upgrade for macOS 27.2 and explain the boot policy changes for all systems before confirmation. Refuse a Stage 1 built for another chip, allow a rollback after the Secure Enclave declined the new policy and a new policy run after an interruption, and refuse IDs that are already in use. Update apfs to 5a423939. Keep the aurora-installer helpers at 6b6126d4.",
   "alarm": [
     "aurora-upgrade"
   ],
