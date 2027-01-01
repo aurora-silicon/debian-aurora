@@ -104,7 +104,7 @@ new file mode 100644
 index 0000000..2ad5c04
 --- /dev/null
 +++ b/autotests/backlightexternaltest.cpp
-@@ -0,0 +1,688 @@
+@@ -0,0 +1,689 @@
 +/*  This file is part of the KDE project
 + *  SPDX-FileCopyrightText: 2026 Aurora Silicon
 + *
@@ -690,11 +690,12 @@ index 0000000..2ad5c04
 +        // Resident helper must reject the unplugged device immediately
 +        QVERIFY(helper.setbrightness({{u"device"_s, u"dcp-DP-3-bl"_s}, {u"brightness"_s, 300}}).failed());
 +
-+        // Step 5: Disconnected connector status suppresses stale EDID
++        // Step 5: Disconnected connector status suppresses stale EDID without arming retries
 +        sysfs.addConnectorBacklight(u"card1-DP-5"_s, u"dcp-DP-5-bl"_s, 500, 1000, edidA, u"disconnected"_s, u"disabled"_s);
 +        QVERIFY(!BacklightSysfs::readExternalConnectorEdid(sysfs.root() + u"/class/backlight/dcp-DP-5-bl"_s).has_value());
 +        detector.refreshExternalDisplays(true);
 +        QCOMPARE(detector.displays().size(), 1);
++        QVERIFY(!detector.m_edidRetryTimer.isActive());
 +    }
 +
 +    void testKWinAssignBrightnessDevicesContract()
@@ -1044,7 +1045,7 @@ index c627bcb..9efbd21 100644
 +    bool anyMissingEdid = false;
 +
 +    for (const BacklightSysfs::ExternalBacklightInfo &info : detected) {
-+        if (info.maxBrightness <= 0 || info.brightness < 0) {
++        if (!info.connected || info.maxBrightness <= 0 || info.brightness < 0) {
 +            continue;
 +        }
 +        if (!info.edid.has_value()) {
@@ -1826,7 +1827,7 @@ new file mode 100644
 index 0000000..882b6b4
 --- /dev/null
 +++ b/daemon/controllers/backlightsysfs_linux.cpp
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,258 @@
 +/*  This file is part of the KDE project
 + *  SPDX-FileCopyrightText: 2026 Aurora Silicon
 + *
@@ -1922,6 +1923,43 @@ index 0000000..882b6b4
 +    return parentPath;
 +}
 +
++bool isConnectorDisconnected(const QString &parentPath)
++{
++    QFile statusFile(parentPath + u"/status"_s);
++    if (statusFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
++        return statusFile.readLine().trimmed() == "disconnected";
++    }
++    return false;
++}
++
++std::optional<QByteArray> readConnectorEdidFromPath(const QString &parentPath)
++{
++    if (isConnectorDisconnected(parentPath)) {
++        return std::nullopt;
++    }
++
++    QFile edidFile(parentPath + u"/edid"_s);
++    if (!edidFile.open(QIODevice::ReadOnly)) {
++        return std::nullopt;
++    }
++
++    const QByteArray raw = edidFile.read(MaxEdidReadBytes + 1);
++    if (raw.size() < MinEdidSize) {
++        return std::nullopt;
++    }
++
++    static constexpr std::array<unsigned char, 8> edidHeader = {0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00};
++    if (std::memcmp(raw.constData(), edidHeader.data(), edidHeader.size()) != 0) {
++        return std::nullopt;
++    }
++
++    // Keep full raw EDID when within safe Wayland string wire limits, otherwise use the base 128-byte block.
++    if (raw.size() > MaxWaylandEdidSize) {
++        return raw.left(MinEdidSize);
++    }
++    return raw;
++}
++
 +} // namespace
 +
 +bool isValidDeviceName(const QString &name)
@@ -1988,33 +2026,7 @@ index 0000000..882b6b4
 +        return std::nullopt;
 +    }
 +
-+    QFile statusFile(parentPath + u"/status"_s);
-+    if (statusFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-+        if (statusFile.readLine().trimmed() == "disconnected") {
-+            return std::nullopt;
-+        }
-+    }
-+
-+    QFile edidFile(parentPath + u"/edid"_s);
-+    if (!edidFile.open(QIODevice::ReadOnly)) {
-+        return std::nullopt;
-+    }
-+
-+    const QByteArray raw = edidFile.read(MaxEdidReadBytes + 1);
-+    if (raw.size() < MinEdidSize) {
-+        return std::nullopt;
-+    }
-+
-+    static constexpr std::array<unsigned char, 8> edidHeader = {0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00};
-+    if (std::memcmp(raw.constData(), edidHeader.data(), edidHeader.size()) != 0) {
-+        return std::nullopt;
-+    }
-+
-+    // Keep full raw EDID when within safe Wayland string wire limits, otherwise use the base 128-byte block.
-+    if (raw.size() > MaxWaylandEdidSize) {
-+        return raw.left(MinEdidSize);
-+    }
-+    return raw;
++    return readConnectorEdidFromPath(parentPath);
 +}
 +
 +int readIntAttribute(const QString &devicePath, const QString &attribute)
@@ -2054,7 +2066,8 @@ index 0000000..882b6b4
 +        }
 +
 +        QString connectorName;
-+        if (drmConnectorPathForBacklight(canonicalPath, &connectorName).isEmpty() || !isExternalDrmConnectorName(connectorName)) {
++        const QString parentPath = drmConnectorPathForBacklight(canonicalPath, &connectorName);
++        if (parentPath.isEmpty() || !isExternalDrmConnectorName(connectorName)) {
 +            continue;
 +        }
 +
@@ -2062,9 +2075,10 @@ index 0000000..882b6b4
 +        info.deviceName = entryName;
 +        info.syspath = canonicalPath;
 +        info.connectorName = connectorName;
++        info.connected = !isConnectorDisconnected(parentPath);
 +        info.maxBrightness = readIntAttribute(canonicalPath, u"max_brightness"_s);
 +        info.brightness = readIntAttribute(canonicalPath, u"brightness"_s);
-+        info.edid = readExternalConnectorEdid(canonicalPath);
++        info.edid = info.connected ? readConnectorEdidFromPath(parentPath) : std::nullopt;
 +        result.append(std::move(info));
 +    }
 +
@@ -2077,7 +2091,7 @@ new file mode 100644
 index 0000000..831f937
 --- /dev/null
 +++ b/daemon/controllers/backlightsysfs_linux.h
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,37 @@
 +/*  This file is part of the KDE project
 + *  SPDX-FileCopyrightText: 2026 Aurora Silicon
 + *
@@ -2100,6 +2114,7 @@ index 0000000..831f937
 +    QString deviceName;
 +    QString syspath;
 +    QString connectorName;
++    bool connected = true;
 +    int brightness = -1;
 +    int maxBrightness = -1;
 +    std::optional<QByteArray> edid;

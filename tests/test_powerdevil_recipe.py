@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE_DIR = ROOT / 'packages/powerdevil'
 PATCH_NAME = '0001-external-drm-connector-backlight.patch'
-PATCH_SHA256 = 'c67dae35acc67cbf16399af08876a8100e96346ecf6ed23c71e1c345d7fc4e66'
+PATCH_SHA256 = '9f212b7fbaf360ce6ec14b0dcdbbf4a92bc910ca6a8566b30dc4777e166aa2b0'
 
 
 class PowerdevilRecipeTests(unittest.TestCase):
@@ -32,6 +32,9 @@ class PowerdevilRecipeTests(unittest.TestCase):
         self.assertIn('+++ b/autotests/backlightexternaltest.cpp', patch_text)
         self.assertIn('O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC', patch_text)
         self.assertIn('isExternalConnectorBacklight', patch_text)
+        self.assertIn('readConnectorEdidFromPath', patch_text)
+        self.assertIn('if (!info.connected || info.maxBrightness <= 0 || info.brightness < 0)', patch_text)
+        self.assertIn('QVERIFY(!detector.m_edidRetryTimer.isActive());', patch_text)
         self.assertIn('if (BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL Linux)', patch_text)
 
 
