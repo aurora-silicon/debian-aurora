@@ -13,6 +13,11 @@ FIRMWARE = ROOT / 'packages/aurora-firmware'
 
 
 class VendorFirmwareNamesTests(unittest.TestCase):
+    def test_the_stage2_guard_does_not_count_the_wait_for_the_disk_password(self):
+        timer = (SCRIPTS / 'aurora-stage2-guard.timer').read_text()
+        self.assertRegex(timer, r'(?m)^OnActiveSec=12min$')
+        self.assertNotIn('OnBootSec', timer)
+
     def test_dracut_modules_and_hooks_use_aurora_names(self):
         self.assertIn('depends() { echo aurora-firmware; }',
                       (FIRMWARE / 'module-setup.sh').read_text())
@@ -69,7 +74,7 @@ class VendorFirmwareNamesTests(unittest.TestCase):
     def test_update_aura_packaging_and_trigger(self):
         recipe = json.loads((ROOT / 'packages/update-aura/recipe.json').read_text())
         self.assertEqual(recipe['source'], 'update-aura')
-        self.assertEqual(recipe['version'], '20261023-21')
+        self.assertEqual(recipe['version'], '20261023-22')
         self.assertFalse((ROOT / 'packages/asahi-scripts').exists())
 
         control = (SCRIPTS / 'control').read_text()
