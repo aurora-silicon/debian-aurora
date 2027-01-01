@@ -31,16 +31,19 @@ import datetime
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+CARRY_FORWARD_FILE = ROOT / 'packages/carry-forward.json'
 # A snapshot is published minutes after it is signed.
 PUBLISH_WINDOW = datetime.timedelta(hours=6)
 LEVELS = ('level0', 'level1', 'level2', 'level3', 'level4')
@@ -192,9 +195,75 @@ def control(deb):
     return values['Package'], values['Architecture'], values['Version'], source
 
 
-def _group_served_by_source(served_records):
+def load_carry_forward(path=CARRY_FORWARD_FILE):
+    """Load and validate signed historical .deb entries carried forward in Testing."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    raw = json.loads(path.read_text())
+    if not isinstance(raw, list):
+        raise SystemExit(f'{path}: carry-forward manifest must be a JSON list')
+    seen_keys = set()
+    seen_files = set()
+    entries = []
+    for idx, entry in enumerate(raw):
+        if not isinstance(entry, dict):
+            raise SystemExit(f'{path}[{idx}]: entry must be an object')
+        release = entry.get('release')
+        asset = entry.get('asset')
+        asset_sha = entry.get('asset_sha256')
+        pkgs = entry.get('packages')
+        if not isinstance(release, str) or not re.fullmatch(r'testing-[0-9]{8}\.[1-9][0-9]*', release):
+            raise SystemExit(f'{path}[{idx}]: invalid release tag {release!r}')
+        if not isinstance(asset, str) or not re.fullmatch(r'[A-Za-z0-9._-]+\.tar', asset):
+            raise SystemExit(f'{path}[{idx}]: invalid asset name {asset!r}')
+        if not isinstance(asset_sha, str) or not re.fullmatch(r'[0-9a-f]{64}', asset_sha):
+            raise SystemExit(f'{path}[{idx}]: invalid asset_sha256 {asset_sha!r}')
+        if not isinstance(pkgs, list) or not pkgs:
+            raise SystemExit(f'{path}[{idx}]: packages must be a non-empty list')
+        clean_pkgs = []
+        for p_idx, pkg in enumerate(pkgs):
+            if not isinstance(pkg, dict):
+                raise SystemExit(f'{path}[{idx}].packages[{p_idx}]: package must be an object')
+            for field in ('package', 'architecture', 'version', 'source', 'filename', 'sha256'):
+                if not isinstance(pkg.get(field), str) or not pkg[field]:
+                    raise SystemExit(f'{path}[{idx}].packages[{p_idx}]: missing {field}')
+            if pkg['architecture'] not in ('arm64', 'all'):
+                raise SystemExit(f'{path}[{idx}].packages[{p_idx}]: unexpected arch {pkg["architecture"]!r}')
+            if not re.fullmatch(r'pool/main/[A-Za-z0-9.+~_-]+\.deb', pkg['filename']):
+                raise SystemExit(f'{path}[{idx}].packages[{p_idx}]: unexpected filename {pkg["filename"]!r}')
+            if not re.fullmatch(r'[0-9a-f]{64}', pkg['sha256']):
+                raise SystemExit(f'{path}[{idx}].packages[{p_idx}]: invalid sha256 {pkg["sha256"]!r}')
+            key = (pkg['package'], pkg['architecture'], pkg['version'])
+            deb_name = Path(pkg['filename']).name
+            if key in seen_keys or deb_name in seen_files:
+                raise SystemExit(f'{path}[{idx}].packages[{p_idx}]: duplicate carry-forward entry {key}')
+            seen_keys.add(key)
+            seen_files.add(deb_name)
+            clean_pkgs.append(dict(pkg))
+        entries.append({
+            'release': release,
+            'asset': asset,
+            'asset_sha256': asset_sha,
+            'packages': clean_pkgs,
+        })
+    return entries
+
+
+def carry_forward_keys(entries):
+    return {
+        (pkg['package'], pkg['architecture'], pkg['version'])
+        for entry in entries
+        for pkg in entry['packages']
+    }
+
+
+def _group_served_by_source(served_records, excluded_keys=()):
     by_source = {}
+    excluded = set(excluded_keys)
     for (package, arch, version), (digest, filename, source) in served_records.items():
+        if (package, arch, version) in excluded:
+            continue
         by_source.setdefault(source, []).append((package, arch, version, digest, filename))
     return by_source
 
@@ -218,7 +287,8 @@ def served_entries_for_recipe(recipe, source, served_by_source):
 
 
 def plan_reusable(levels, depends, served_records, commit, known=None, unchanged=recipe_unchanged,
-                  global_unchanged=build_inputs_unchanged, paths_unchanged=build_inputs_unchanged):
+                  global_unchanged=build_inputs_unchanged, paths_unchanged=build_inputs_unchanged,
+                  carry_forward=None):
     """Partition planned levels into (build_levels, reused_recipes).
 
     A recipe is reusable only when the archive snapshot is unchanged, its own
@@ -230,7 +300,8 @@ def plan_reusable(levels, depends, served_records, commit, known=None, unchanged
         return [list(members) for members in levels], []
     known = recipes() if known is None else known
     dir_to_meta = {directory: (source, pin) for source, (directory, pin) in known.items()}
-    served_by_source = _group_served_by_source(served_records)
+    excluded = carry_forward_keys(load_carry_forward() if carry_forward is None else carry_forward)
+    served_by_source = _group_served_by_source(served_records, excluded_keys=excluded)
     direct_ok = {}
     for members in levels:
         for item in members:
@@ -340,7 +411,7 @@ def verify_plan_coverage(plan, channel, root=ROOT):
 
 def stage_reused(packages, reused_recipes, served_records, commit, fetch_deb, known=None,
                  unchanged=recipe_unchanged, global_unchanged=build_inputs_unchanged, read=control,
-                 metadata=None):
+                 metadata=None, carry_forward=None):
     """Download, verify and atomically stage reused .deb files into packages."""
     if not reused_recipes:
         return []
@@ -351,7 +422,8 @@ def stage_reused(packages, reused_recipes, served_records, commit, fetch_deb, kn
     if known is None:
         known = {source: (directory, pin) for directory, (source, pin, _) in metadata.items()}
     dir_to_meta = {directory: (source, pin) for source, (directory, pin) in known.items()}
-    served_by_source = _group_served_by_source(served_records)
+    excluded = carry_forward_keys(load_carry_forward() if carry_forward is None else carry_forward)
+    served_by_source = _group_served_by_source(served_records, excluded_keys=excluded)
     with tempfile.TemporaryDirectory() as temporary:
         staging = Path(temporary)
         staged = {}
@@ -383,6 +455,126 @@ def stage_reused(packages, reused_recipes, served_records, commit, fetch_deb, kn
                 if actual != (package, arch, version, source):
                     raise SystemExit(f'the served {filename} control {actual} does not match index {(package, arch, version, source)}')
                 staged[deb_name] = target
+        packages.mkdir(parents=True, exist_ok=True)
+        for deb_name, target in sorted(staged.items()):
+            shutil.move(str(target), str(packages / deb_name))
+        return sorted(staged)
+
+
+def _default_fetch_release_asset(release, asset, dest_dir):
+    repo = os.environ.get('GITHUB_REPOSITORY', 'aurora-silicon/debian-aurora')
+    subprocess.run(
+        ['gh', 'release', 'download', release, '--repo', repo, '--pattern', asset, '--dir', str(dest_dir)],
+        check=True,
+    )
+    target = Path(dest_dir) / asset
+    if not target.is_file():
+        raise SystemExit(f'release {release} did not produce {asset}')
+    return target
+
+
+def _read_tar_member(tf, relpath):
+    norm = relpath.lstrip('./')
+    for member in tf.getmembers():
+        mname = member.name.lstrip('./')
+        if mname != norm:
+            continue
+        if not member.isfile():
+            raise SystemExit(f'archive member {member.name!r} is not a regular file')
+        extracted = tf.extractfile(member)
+        if extracted is None:
+            raise SystemExit(f'cannot read archive member {member.name!r}')
+        return extracted.read()
+    return None
+
+
+def stage_carry_forward(packages, entries, served_records, fetch_deb, keyring,
+                        fetch_release_asset=_default_fetch_release_asset,
+                        verify_gpg=signer.gpgv, read=control):
+    """Verify and atomically stage carried-forward signed .deb files into packages.
+
+    When the live Testing snapshot already serves a carried-forward .deb with
+    the exact pinned digest, fetch it from the live feed; otherwise download
+    the pinned historical release archive, verify its SHA-256, verify its
+    embedded InRelease signature against keyring, verify the signed Packages
+    index and .deb digests, and stage atomically."""
+    if not entries:
+        return []
+    with tempfile.TemporaryDirectory() as temporary:
+        tmp = Path(temporary)
+        staging = tmp / 'staged'
+        staging.mkdir()
+        staged = {}
+        for entry in entries:
+            missing_from_live = []
+            for pkg in entry['packages']:
+                key = (pkg['package'], pkg['architecture'], pkg['version'])
+                deb_name = Path(pkg['filename']).name
+                if deb_name in staged or (packages / deb_name).exists():
+                    raise SystemExit(f'carry-forward {deb_name} collides with an existing package')
+                live = served_records.get(key) if served_records else None
+                if (live is not None and fetch_deb is not None
+                        and live == (pkg['sha256'], pkg['filename'], pkg['source'])):
+                    data = fetch_deb(pkg['filename'])
+                    if data is None or hashlib.sha256(data).hexdigest() != pkg['sha256']:
+                        raise SystemExit(f'carry-forward {pkg["filename"]} from live feed does not match pinned sha256')
+                    target = staging / deb_name
+                    target.write_bytes(data)
+                    actual = read(target)
+                    expected = (pkg['package'], pkg['architecture'], pkg['version'], pkg['source'])
+                    if actual != expected:
+                        raise SystemExit(f'carry-forward {pkg["filename"]} control {actual} does not match {expected}')
+                    staged[deb_name] = target
+                else:
+                    missing_from_live.append(pkg)
+            if not missing_from_live:
+                continue
+            dl_dir = tmp / f'dl-{entry["release"]}'
+            dl_dir.mkdir(exist_ok=True)
+            archive = Path(fetch_release_asset(entry['release'], entry['asset'], dl_dir))
+            h = hashlib.sha256()
+            with archive.open('rb') as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b''):
+                    h.update(chunk)
+            actual_tar_sha = h.hexdigest()
+            if actual_tar_sha != entry['asset_sha256']:
+                raise SystemExit(
+                    f'carry-forward archive {entry["release"]}/{entry["asset"]} sha256 '
+                    f'{actual_tar_sha} != pinned {entry["asset_sha256"]}'
+                )
+            with tarfile.open(archive, 'r:*') as tf:
+                inrelease_bytes = _read_tar_member(tf, 'dists/aurora/InRelease')
+                if inrelease_bytes is None:
+                    raise SystemExit(f'carry-forward archive {entry["release"]} missing dists/aurora/InRelease')
+                inrelease_path = dl_dir / 'InRelease'
+                inrelease_path.write_bytes(inrelease_bytes)
+                verify_gpg(keyring, inrelease_path)
+                release_text = inrelease_bytes.decode()
+                hist_records = served_package_records(
+                    release_text,
+                    lambda rel: _read_tar_member(tf, f'dists/aurora/{rel}'),
+                )
+                for pkg in missing_from_live:
+                    key = (pkg['package'], pkg['architecture'], pkg['version'])
+                    rec = hist_records.get(key)
+                    expected_rec = (pkg['sha256'], pkg['filename'], pkg['source'])
+                    if rec != expected_rec:
+                        raise SystemExit(
+                            f'carry-forward {key} in {entry["release"]} index {rec!r} != pinned {expected_rec!r}'
+                        )
+                    data = _read_tar_member(tf, pkg['filename'])
+                    if data is None or hashlib.sha256(data).hexdigest() != pkg['sha256']:
+                        raise SystemExit(
+                            f'carry-forward {pkg["filename"]} in {entry["release"]} does not match pinned sha256'
+                        )
+                    deb_name = Path(pkg['filename']).name
+                    target = staging / deb_name
+                    target.write_bytes(data)
+                    actual = read(target)
+                    expected = (pkg['package'], pkg['architecture'], pkg['version'], pkg['source'])
+                    if actual != expected:
+                        raise SystemExit(f'carry-forward {pkg["filename"]} control {actual} does not match {expected}')
+                    staged[deb_name] = target
         packages.mkdir(parents=True, exist_ok=True)
         for deb_name, target in sorted(staged.items()):
             shutil.move(str(target), str(packages / deb_name))
@@ -492,7 +684,11 @@ def main():
     if resolved is None:
         if reused_recipes:
             raise SystemExit(f'Cannot verify served {args.channel} snapshot to stage {len(reused_recipes)} reused recipes')
-        print(f'Cannot use served {args.channel} snapshot; every .deb stays as built.')
+        carried = []
+        if args.channel == 'testing' and args.before_level is None:
+            carried = stage_carry_forward(args.packages, load_carry_forward(), {}, None, args.keyring)
+        print(f'Cannot use served {args.channel} snapshot; every .deb stays as built'
+              + (f'; carried forward {len(carried)} .deb(s).' if carried else '.'))
         return
 
     commit, records, fetch_deb = resolved
@@ -504,7 +700,11 @@ def main():
 
     served = {key: (digest, filename) for key, (digest, filename, _) in records.items()}
     replaced = reuse(args.packages, served, commit, fetch_deb)
+    carried = []
+    if args.channel == 'testing':
+        carried = stage_carry_forward(args.packages, load_carry_forward(), records, fetch_deb, args.keyring)
     print(f'Served snapshot built from {commit}. Staged {len(staged)} reused .deb(s); '
+          f'carried forward {len(carried)} .deb(s); '
           'rebuilt unchanged .deb(s) kept from served: ' + (', '.join(replaced) or 'none'))
 
 
