@@ -14,6 +14,32 @@ karch=arm64
 
 echo "Installing build files..."
 install -Dt "$dest" -m644 "$O/.config" Makefile "$O/Module.symvers" "$O/System.map" "$O/vmlinux"
+if grep -qx 'CONFIG_CC_IS_CLANG=y' "$O/.config"; then
+  clang_ver=$(sed -n 's/^CONFIG_CLANG_VERSION=\([0-9][0-9]*\)$/\1/p' "$O/.config")
+  clang_major=$(( ${clang_ver:-0} / 10000 ))
+  (( clang_major > 0 )) || {
+    echo "CONFIG_CC_IS_CLANG=y but CONFIG_CLANG_VERSION='$clang_ver' is invalid" >&2; exit 1;
+  }
+  python3 - "$dest/Makefile" "$clang_major" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+major = sys.argv[2]
+text = path.read_text(encoding='utf-8')
+marker = 'ifneq ($(LLVM),)\n'
+if marker not in text:
+    raise SystemExit(f'expected {marker!r} in {path}')
+snippet = (
+    f'# Built with Clang {major}; default out-of-tree builds to the matching LLVM toolchain\n'
+    f'# even when LLVM is unset or DKMS passes LLVM=1 without an unversioned clang-{major}.\n'
+    f'ifeq ($(or $(LLVM),1),1)\n'
+    f'override LLVM := -{major}\n'
+    f'endif\n\n'
+)
+path.write_text(text.replace(marker, snippet + marker, 1), encoding='utf-8')
+PY
+fi
 eval "$kmake -s kernelrelease" > "$dest/version"
 install -Dt "$dest/kernel" -m644 kernel/Makefile
 cp -t "$dest" -a scripts "$O/scripts"

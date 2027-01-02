@@ -33,6 +33,7 @@ class UpowerRecipeTests(unittest.TestCase):
             '0002-tests-cover-charge-based-macsmc-reporting-on-1.91.5.patch',
             '0006-rules-60-upower-battery-hwdb-match-batteries-without-dmi.patch',
             '0007-linux-battery-compute-health-capacity-from-charge-full-nominal.patch',
+            '0008-linux-battery-ignore-a-read-only-start-threshold.patch',
         ])
 
 

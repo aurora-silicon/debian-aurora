@@ -2,6 +2,8 @@
 """aurora-secboot ships the shared UKI pipeline with its EFI stub dependency."""
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +35,22 @@ class SecbootPackageTests(unittest.TestCase):
     def test_kernel_hook_delegates_to_aurora_secboot(self):
         self.assertIn('exec /usr/bin/aurora-secboot hook remove "$version"', HOOK)
         self.assertIn('exec /usr/bin/aurora-secboot hook add "$version" --image "$image" --initrd "/boot/initrd.img-$version"', HOOK)
+
+    def test_kernel_removal_keeps_standard_output_free_for_debconf(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'postrm.d').mkdir()
+            (root / 'secboot.conf').touch()
+            tool = root / 'aurora-secboot'
+            tool.write_text('#!/bin/sh\necho "$*: nothing to remove"\n')
+            hook = root / 'postrm.d/zz-aurora-secboot'
+            hook.write_text(HOOK.replace('/etc/aurora/secboot.conf', str(root / 'secboot.conf'))
+                            .replace('/usr/bin/aurora-secboot', str(tool)))
+            for path in (tool, hook):
+                path.chmod(0o755)
+            result = subprocess.run([str(hook), '7.3.0-10-aurora'], capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout, '')
+            self.assertIn('hook remove 7.3.0-10-aurora: nothing to remove', result.stderr)
 
 
 if __name__ == '__main__':

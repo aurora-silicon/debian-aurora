@@ -193,17 +193,17 @@ override_dh_installsystemd:
 # dwz does not handle all of clang's DWARF 5.
 override_dh_dwz:
 
-# GuestThunks contains a foreign x86-64 ELF inside the arm64 fex-emu-steam
-# package; exclude it from arm64 strip/shlibdeps and keep private Steam thunks
-# out of shlibs.
+# GuestThunks and GuestCompat (FEX's Xwayland keyboard shims) are foreign x86
+# ELFs inside the arm64 packages; exclude them from arm64 strip/shlibdeps and
+# keep them and the private Steam thunks out of shlibs.
 override_dh_strip:
-	dh_strip -XGuestThunks
+	dh_strip -XGuestThunks -XGuestCompat
 
 override_dh_makeshlibs:
-	dh_makeshlibs -XGuestThunks -XHostThunks
+	dh_makeshlibs -XGuestThunks -XHostThunks -XGuestCompat
 
 override_dh_shlibdeps:
-	dh_shlibdeps -XGuestThunks
+	dh_shlibdeps -XGuestThunks -XGuestCompat
 
 # Report files nothing installs instead of failing the long build.
 override_dh_missing:

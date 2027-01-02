@@ -3,8 +3,14 @@ Explanation: packages of the same name, even when Debian has a newer version or
 Explanation: a target release (priority 990) is set; Aurora rebases its builds
 Explanation: onto Debian's updates.
 Package: *
-Pin: release o=Aurora Silicon
+Pin: release o=Aurora Silicon, l=*based on Debian*
 Pin-Priority: 995
+
+Explanation: Aurora signs the packages of its other apt distributions with the
+Explanation: same key; none of those is for this system.
+Package: *
+Pin: release o=Aurora Silicon
+Pin-Priority: -1
 
 Explanation: Debian's own Asahi speaker stack never replaces Aurora's: its
 Explanation: profiles and daemon do not carry Aurora's protection.

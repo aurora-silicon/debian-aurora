@@ -1,0 +1,6 @@
+[Unit]
+Description=Remove Aurora kernels that are no longer needed, once the newest one runs
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=1d

@@ -25,6 +25,7 @@ agx_driver = $(if $(wildcard src/aurora/clc),aurora,asahi)
 asahi_clc_target = $(if $(wildcard src/aurora/clc),src/aurora/clc/asahi_clc,src/asahi/clc/asahi_clc)
 GUEST_LIBDIR = lib/x86_64-linux-gnu
 LAYER = debian/mesa-aurora-fex-guest/usr/share/guestos/aurora-fex-mesa-layer
+LDCONFIG = $(LAYER)/usr/bin/ldconfig
 
 common = \
 	--prefix=/usr \
@@ -115,12 +116,26 @@ override_dh_auto_install:
 	rm -rf $(LAYER)/usr/include $(LAYER)/usr/$(GUEST_LIBDIR)/pkgconfig
 	printf '%s\n' '$(MESA_COMMIT)' > $(LAYER)/.aurora-mesa-commit
 	install -d debian/mesa-aurora-fex-guest/usr/share/guestos/aurora-fex-mesa
+	# Without a guest ldconfig, Steam's pressure-vessel can use the arm64
+	# host's tool, which marks x86-64 libraries as arm64 in the cache.
+	install -Dm755 /usr/sbin/ldconfig $(LDCONFIG)
+	install -Dm755 debian/aurora-fex-icd debian/mesa-aurora-fex-guest/usr/libexec/fex-emu/aurora-fex-icd
+	install -Dm644 /usr/share/doc/libc-bin/copyright \
+		debian/mesa-aurora-fex-guest/usr/share/doc/mesa-aurora-fex-guest/ldconfig.copyright
+	test -x $(LDCONFIG)
+	if readelf -lW $(LDCONFIG) | grep -q INTERP; then \
+		echo 'guest ldconfig must be static' >&2; exit 1; \
+	fi
 	# alarm-aurora's checks: x86-64 drivers that need no runtime whose
 	# soname follows the guest's release.
 	# Mesa renames libvulkan_asahi.so to libvulkan_aurora.so; accept either.
 	set -e; vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
-	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
-	for f in $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so $$vk; do \
+	if [ -e $$vk ]; then \
+		test -s $(LAYER)/usr/share/vulkan/icd.d/aurora_icd.x86_64.json; \
+	else \
+		vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
+	fi; \
+	for f in $(LAYER)/usr/$(GUEST_LIBDIR)/libgallium-*.so $$vk $(LDCONFIG); do \
 		readelf -h $$f | grep -q 'Class:.*ELF64'; \
 		readelf -h $$f | grep -q 'Machine:.*X86-64'; \
 	done
@@ -139,6 +154,14 @@ override_dh_auto_install:
 	vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_aurora.so; \
 	[ -e $$vk ] || vk=$(LAYER)/usr/$(GUEST_LIBDIR)/libvulkan_asahi.so; \
 	strings $$vk | grep -F "), Borealis"
+
+# Source updates reset the guest to the host version in track-sources.py.
+host_version = $(shell dpkg-parsechangelog -SVersion | sed -E 's/\+guest[0-9]+$$//')
+
+# Record the exact source of the bundled ldconfig.
+override_dh_gencontrol:
+	source=$$(dpkg-query -W -f='$${source:Package} (= $${source:Version})' libc-bin) && \
+		dh_gencontrol -- "-Vglibc:Built-Using=$$source" "-Vmesa:HostVersion=$(host_version)"
 
 override_dh_auto_clean:
 	rm -rf build-tools b64 $(AURORA)

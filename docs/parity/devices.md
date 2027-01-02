@@ -18,7 +18,7 @@ Debian testing (forky) counterparts of alarm-aurora's Secure Enclave, Touch ID a
 | aurora-diag | aurora-diag | aurora-diag (all) | upstream | 0.6.0-5 | built on amd64 |
 | aurora-kbd-light | aurora-kbd-light | aurora-kbd-light | upstream | 0.1.0-6 | arm64 cross build, install and upgrade tested |
 | aurora-camera-denoise | aurora-camera-denoise | aurora-camera-denoise, aurora-camera-denoise-framing | upstream | 0.1.0-10 | both arm64 packages built and checked |
-| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora1 | built (cross) |
+| libinput, libinput-tools | libinput | libinput10, libinput-bin, libinput-dev, libinput-tools | rebuild | 1.33.1-1+aurora2 | built (cross) |
 | aurora-neo-platform-config | aurora-neo-platform-config | aurora-neo-platform-config (all) | upstream | 0.1.0-4 | built |
 | aurora-wifi-firmware | aurora-wifi-firmware | aurora-wifi-firmware (all) | upstream | 0.3-11 | source and staged install checked |
 | aurora-m5-platform-config | aurora-m5-platform-config | aurora-m5-platform-config (all) | native | 1 | built |
@@ -121,6 +121,7 @@ The architecture-independent package built with `dpkg-buildpackage -A` on Debian
   - touchid-pam and its pacman hook are not shipped. The PAM lines come from the libpam-fprintd and aurora-touchid-rearm profiles above.
   - aurora-touchid-setup is in /usr/sbin, Debian's place for admin commands, and its unit's `ExecStart=/usr/sbin/...` is kept. alarm moves it to /usr/bin, which is the same directory on Arch.
   - The fprintd path in the no-timeout drop-in is `/usr/libexec/fprintd` (Debian's).
+  - The fprintd drop-ins have no `ExecCondition=` or `Requires=`, and fprintd stays resident only with a reader. Debian's `dbus-daemon` makes a caller wait 25 s for a unit that is skipped or fails, so `sudo` on a Mac without Touch ID did; Arch's `dbus-broker` answers at once.
   - `/usr/lib/dracut/dracut.conf.d/90-aurora-sep.conf` (`omit_drivers+=" apple_sep "`) is added from fedora-aurora, for images built with dracut. aurora-sep-luks's dracut module overrides it when the kernel has the key-store-only phase, as on Fedora.
   - README.md describes the Debian PAM profiles instead of the pacman hook, says there is no SELinux policy, and names libpam-fprintd and libfprint-2-2. The greeter script's message names libglib2.0-bin instead of glib2-devel.
   - dh_compress leaves the Markdown docs uncompressed, because the units and scripts name README.md and XART-SAFETY.md.
@@ -247,7 +248,7 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
 ### aurora-kbd-light (upstream, 0.1.0-6)
 
 - The arm64 cross build compiled and ran the display-light checks with the target compiler. A clean installation and upgrades from the signed Testing package `0.1.0-5` passed in a container.
-- Debian uses upstream's `install-core` target. It retains the unlock helper and omits the mkinitcpio hook and configuration. On upgrade, dpkg saves an edited `/etc/mkinitcpio.conf.d/95-aurora-kbd-light.conf` as `.dpkg-bak` and removes an unmodified copy.
+- Debian uses upstream's `install-core` and `install-dracut` targets, shipping the `95aurora-kbd-light` dracut module and unlock helper (rebuilding the initramfs via Debian's `update-initramfs` trigger) while omitting the mkinitcpio hook and configuration. On upgrade, dpkg saves an edited `/etc/mkinitcpio.conf.d/95-aurora-kbd-light.conf` as `.dpkg-bak` and removes an unmodified copy.
 - At `919b003d`, eight synthetic input cases passed on two Arm Macs. They covered key presses and releases, touch, mouse buttons, pointer movement, sync events and the lid switch.
 
 - alarm's udev rule is installed as /usr/lib/udev/rules.d/90-aurora-kbd-light.rules.
@@ -261,13 +262,14 @@ for other drivers. Native arm64 and Mac tests are pending for this revision.
 - Backends use Debian's multiarch directory `/usr/lib/aarch64-linux-gnu/aurora-camera-denoise`. Arch uses `/usr/lib/aurora-camera-denoise`. Debian also installs README.md and docs/.
 - [Upstream documents the ANE model source](https://github.com/aurora-silicon/camera-denoise/blob/3e8792dd1c8042f0e2c314a45330b892f3b6f052/docs/ane-backend.md). The project trained the weights on its own clips and uses `tools/ane/build-model.py` and vane to compile the programs.
 
-### libinput (rebuild, 1.33.1-1+aurora1)
+### libinput (rebuild, 1.33.1-1+aurora2)
 
 Take libinput 1.33.1-1 from the December 20, 2026 Debian unstable
-source snapshot. The image and build root stay on testing. The seven
+source snapshot. The image and build root stay on testing. The eight
 patches from alarm-aurora apply unchanged and cover typing, palm
-rejection, resting contacts and gesture recognition when a finger
-is replaced.
+rejection, resting contacts, gesture recognition when a finger is
+replaced, and the J813 (13" M5 MacBook Air) `AttrTouchSizeRange=20:10`
+quirk.
 
 ### aurora-neo-platform-config (upstream, 0.1.0-4, all)
 

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# systemd-zram-generator ships this file with half of RAM, at most 4 GiB.
+# Divert it rather than add a zram-generator.conf.d drop-in, which would
+# override the administrator's /etc/systemd/zram-generator.conf.
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    dpkg-divert --package aurora-system-fixes --add --rename \
+        --divert /usr/lib/systemd/zram-generator.conf.distrib /usr/lib/systemd/zram-generator.conf
+fi
+
+#DEBHELPER#
+
+exit 0

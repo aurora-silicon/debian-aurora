@@ -11,6 +11,7 @@ Package: speakerguardd-v2
 Architecture: arm64
 Depends: python3, alsa-utils, pipewire, pipewire-speaker-graph (>= 3), libspa-0.2-modules-extra, systemd, aurora-audio (>= 4.1.aurora2-1),
  ${shlibs:Depends}, ${misc:Depends}
+Breaks: aurora-speaker-upgrade (<< 0.1-36)
 Description: In-graph speaker protection for Apple Silicon Macs (speakerguardd 1.0)
  speakerguardd 1.0 protects the speakers the way macOS does: the protection
  unit runs inside the PipeWire speaker graph as an LV2 plugin, with the

@@ -6,19 +6,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 CONF = ROOT / 'packages/aurora-boot/dracut/90-aurora.conf'
-CONFIG = ROOT / 'packages/linux-aurora/debian/config'
 EARLY_KMS = ROOT / 'packages/aurora-boot/dracut/91aurora-early-kms/module-setup.sh'
 
-# Kconfig symbol -> module of a PCIe GPU driver (an eGPU on Apple Silicon).
-PCIE_GPU_DRIVERS = {
-    'DRM_AMDGPU': 'amdgpu',
-    'DRM_RADEON': 'radeon',
-    'DRM_NOUVEAU': 'nouveau',
-    'DRM_NOVA': 'nova_drm',
-    'DRM_XE': 'xe',
-    'DRM_I915': 'i915',
-    'DRM_AST': 'ast',
-}
+# The PCIe GPU drivers (an eGPU on Apple Silicon) in the shared kernel.
+PCIE_GPU_DRIVERS = {'amdgpu', 'radeon', 'nouveau', 'xe'}
 
 
 def omitted():
@@ -30,11 +21,11 @@ def omitted():
 
 class InitrdSize(unittest.TestCase):
     def test_every_pcie_gpu_driver_the_kernel_builds_is_omitted(self):
-        config = CONFIG.read_text()
-        built = {module for symbol, module in PCIE_GPU_DRIVERS.items()
-                 if re.search(rf'^CONFIG_{symbol}=[ym]$', config, re.M)}
-        self.assertTrue(built, 'the kernel builds no PCIe GPU driver; update this test')
-        self.assertLessEqual(built, omitted())
+        self.assertLessEqual(PCIE_GPU_DRIVERS, omitted())
+        # The package build refuses a kernel that adds another one.
+        required = (ROOT / 'packages/linux-aurora/debian/required-config').read_text().splitlines()
+        for symbol in ('DRM_AST', 'DRM_NOVA'):
+            self.assertIn(f'# CONFIG_{symbol} is not set', required)
 
     def test_the_apple_display_chain_stays(self):
         early = EARLY_KMS.read_text()

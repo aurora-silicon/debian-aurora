@@ -52,7 +52,7 @@ GLOBAL_BUILD_PATHS = ('images/base.json',)
 TOOLING_PATHS = ('scripts/build-package', 'scripts/recipe.py', '.github/workflows/package-level.yml')
 TOOLING_SMOKE = ('aurora-logos', 'aurora-kbd-light', 'mesa-aurora-fex-guest')
 # Build configuration only some recipes read.
-RECIPE_BUILD_PATHS = {'linux-aurora': ('.github/ci/kernel.sbuildrc',)}
+RECIPE_BUILD_PATHS = {}
 
 
 def load(name, filename):

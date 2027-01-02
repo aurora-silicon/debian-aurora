@@ -36,7 +36,7 @@ The build follows alarm-aurora's `scripts/build-image` step for step:
 
 ### The apt pin
 
-During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` (by default `packages/aurora-archive-keyring/keys/aurora-debian-archive.asc`). Aurora's builds replace Debian's packages of the same name, even when Debian has a newer version. The pin that does this is `aurora-archive-keyring`'s `/etc/apt/preferences.d/aurora.pref`: `o=Aurora Silicon` at priority 995 (above `APT::Default-Release`'s 990, without forcing downgrades). The build writes the pin before installing anything; the package installs the same file, and `check-basics.py` checks that it is in place. alarm-aurora gets the same effect by listing `[aurora]` before `[core]` and `[extra]`. After installation, the build fails if any of these hold:
+During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` (by default `packages/aurora-archive-keyring/keys/aurora-debian-archive.asc`). Aurora's builds replace Debian's packages of the same name, even when Debian has a newer version. The pin that does this is `aurora-archive-keyring`'s `/etc/apt/preferences.d/aurora.pref`: Aurora's packages based on Debian (`o=Aurora Silicon` and the signed Label) at priority 995 (above `APT::Default-Release`'s 990, without forcing downgrades). The build writes the pin before installing anything; the package installs the same file, and `check-basics.py` checks that it is in place. alarm-aurora gets the same effect by listing `[aurora]` before `[core]` and `[extra]`. After installation, the build fails if any of these hold:
 
 - Debian's `alsa-ucm-conf-asahi`, `asahi-audio` or `sddm` is installed;
 - `alsa-ucm-conf-aurora`, `aurora-audio` or `linux-image-aurora` is missing;
@@ -58,10 +58,12 @@ During the build, apt checks the Aurora repository against `AURORA_ARCHIVE_KEY` 
 - The default locale is written twice: to `/etc/default/locale`, which Debian's PAM sessions read through `pam_env`, and to `/etc/locale.conf`, which systemd reads. alarm-aurora writes only `/etc/locale.conf`. `en_US.UTF-8` is enabled in `/etc/locale.gen` and generated.
 - Debian has no `wheel` group. The image creates it as a system group, and `aurora-firstboot` puts the owner in it, as on Arch. `root` is locked.
 - Debian's `useradd` defaults to `/bin/sh`. The image sets `/etc/default/useradd` to `/bin/bash`, so the owner the desktop setups create (Plasma's, and GNOME's through accountsservice) gets bash, as `aurora-firstboot`'s owner does and as on Arch and Fedora.
+- Debian's accountsservice creates users with `adduser`, inside `accounts-daemon`'s sandbox: the owner in GNOME's first setup, and more users in GNOME's and Plasma's settings. The sandbox keeps adduser's own files read-only, `/var/lib/adduser` (since adduser 3.160) and, with systemd 263, `/run/adduser`. `aurora-system-fixes` carries a drop-in that opens both, and a tmpfiles.d file that makes them before the service starts (`check-basics.py`'s accounts check).
+- GDM leaves the settings chosen in GNOME's first setup in its run folder, and at the first login a worker copies them into the new account. Debian builds GDM with `/run/gdm3` but the worker with `/run/gdm`, so `aurora-system-fixes` carries a drop-in that points the worker at `/run/gdm3/gnome-initial-setup` (`check-basics.py`'s setup check).
 
 ### Units
 
-- The images contain no account, no machine ID, no hostname and no ssh host keys. mmdebstrap copies the build host's `/etc/hostname`, so the build removes it. `aurora-firstboot` asks for a name on the console, and Plasma's setup offers one. GNOME's setup doesn't, so a GNOME install uses the name NetworkManager gets from the network until the owner sets one, as on alarm-aurora. Debian's `ssh.service` expects host keys, so a drop-in (`ssh.service.d/10-aurora-host-keys.conf`) runs `ssh-keygen -A` before sshd starts. Remote login stays off until the owner enables it.
+- The images contain no account, no machine ID, no hostname, no ssh host keys and no other private key (check-basics `keys`). `aurora-install-keys` makes the keys of brltty and ssl-cert on each Mac. mmdebstrap copies the build host's `/etc/hostname`, so the build removes it. `aurora-firstboot` asks for a name on the console, and Plasma's setup offers one. GNOME's setup doesn't, so a GNOME install uses the name NetworkManager gets from the network until the owner sets one, as on alarm-aurora. Debian's `ssh.service` expects host keys, so a drop-in (`ssh.service.d/10-aurora-host-keys.conf`) runs `ssh-keygen -A` before sshd starts. Remote login stays off until the owner enables it.
 - Debian's unit names: `ssh.service` and `ssh.socket` (`sshd.service` is an alias), `gdm.service`, `plasmalogin.service`. `systemd-resolved` is its own package. NetworkManager uses it for DNS, and systemd-networkd is disabled.
 
 ### Presets
@@ -75,7 +77,10 @@ An install's first boot applies every preset in enable-only mode. On Debian, mai
   - NetworkManager, systemd-resolved and Bluetooth;
   - the display managers and Plasma's first-run setup;
   - `polkit-agent-helper.socket`: Debian's polkitd (127 and later) installs `polkit-agent-helper-1` without the set-user-ID bit on systemd systems and reaches it only through this socket, so with it off no graphical authentication prompt works (`check-basics.py`'s privileges check);
-  - Debian's maintenance jobs: apt's daily timers, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim` and `logrotate`.
+  - CUPS (`cups.socket`, `cups.path`, `cups.service`), `cups-browsed` and Avahi: printing and printer/`.local` discovery, as Debian's packages enable them (`check-basics.py`'s printing check);
+  - `switcheroo-control` and ModemManager, which nothing can start on demand (the first has no D-Bus activation file, the second's names an alias that exists only while it is enabled), and `keyboard-setup` and `console-setup`, the text console's keyboard layout and font (`check-basics.py`'s services check);
+  - `systemd-timesyncd`: the network time service. Debian's systemd only recommends it and the image installs without recommends, so `aurora-boot` depends on it (`check-basics.py`'s time check);
+  - Debian's maintenance jobs: apt's daily timers, `cron`, `dpkg-db-backup`, `e2scrub`, `fstrim`, `logrotate`, `man-db` and `fwupd-refresh`.
 
   Debian's ifupdown (`networking.service`) stays off, because NetworkManager runs the network.
 - `99-aurora-default.preset` (`disable *`): the disable-everything rule Arch and Fedora ship as `99-default.preset`.

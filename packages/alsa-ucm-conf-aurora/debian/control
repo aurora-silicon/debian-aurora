@@ -13,6 +13,7 @@ Multi-Arch: foreign
 Depends: alsa-ucm-conf, ${misc:Depends}
 Provides: alsa-ucm-conf-asahi (= ${binary:Version})
 Conflicts: alsa-ucm-conf-asahi
+Breaks: speakerguardd-v2 (<< 1.0.0~alpha.2-31)
 Replaces: alsa-ucm-conf-asahi
 Description: ALSA UCM profiles for Apple Silicon Macs (Aurora)
  Aurora Silicon's ALSA Use Case Manager profiles for the built-in audio of

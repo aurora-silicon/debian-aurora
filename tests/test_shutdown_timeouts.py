@@ -16,8 +16,9 @@ class ShutdownTimeoutsTests(unittest.TestCase):
         self.assertEqual(dict(re.findall(r'(?m)^(Default\w+Sec)=(\S+)$', sys_conf)), {
             'DefaultTimeoutStopSec': '15s',
             'DefaultTimeoutAbortSec': '10s',
-            'DefaultDeviceTimeoutSec': '30s',
         })
+        # Device waits only bound boot; a short one fails slow disks and VMs.
+        self.assertNotIn('DefaultDeviceTimeoutSec=', re.sub(r'(?m)^#.*$', '', sys_conf))
         self.assertEqual(dict(re.findall(r'(?m)^(Default\w+Sec)=(\S+)$', user_conf)), {
             'DefaultTimeoutStopSec': '10s',
             'DefaultTimeoutAbortSec': '5s',

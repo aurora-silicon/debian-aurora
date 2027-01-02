@@ -40,7 +40,7 @@ CI_WORKFLOWS = ['packages.yml', 'checks.yml']
 # The only files a tracker proposal may change.
 PATCH_PATHS = [
     r'sources\.json',
-    r'packages/linux-aurora/(recipe\.json|debian/control|debian/rules)',
+    r'packages/linux-aurora/(recipe\.json|debian/control)',
     r'packages/aura/(recipe\.json|debian/build-qualification\.json)',
     r'packages/(mesa|mesa-aurora-fex-guest|aurora-flatpak-gl)/recipe\.json',
     r'packages/(aurora-platform|fex-emu|aurora-steam-native|uboot-aurora)/recipe\.json',
@@ -73,17 +73,76 @@ def deb_prerelease(raw):
     if '-' in raw:
         base, _, extra = raw.partition('-')
         return f'{base}~{extra}'
-    return re.sub(r'^([0-9]+(?:\.[0-9]+)*)(a|b|rc)([0-9]+)$', r'\1~\2\3', raw)
+    return re.sub(r'^([0-9]+(?:\.[0-9]+)*)(a|b|rc)([0-9]+(?:\.[0-9]+)*)$', r'\1~\2\3', raw)
+
+
+def _deb_char_order(ch):
+    if not ch:
+        return 0
+    if ch == '~':
+        return -1
+    if ch.isalpha():
+        return ord(ch)
+    return ord(ch) + 256
+
+
+def _deb_compare_part(left, right):
+    ia = ib = 0
+    la, lb = len(left), len(right)
+    while ia < la or ib < lb:
+        while (ia < la and not left[ia].isdigit()) or (ib < lb and not right[ib].isdigit()):
+            ca = left[ia] if (ia < la and not left[ia].isdigit()) else ''
+            cb = right[ib] if (ib < lb and not right[ib].isdigit()) else ''
+            oa, ob = _deb_char_order(ca), _deb_char_order(cb)
+            if oa != ob:
+                return -1 if oa < ob else 1
+            if ca:
+                ia += 1
+            if cb:
+                ib += 1
+        sa = ia
+        while ia < la and left[ia].isdigit():
+            ia += 1
+        sb = ib
+        while ib < lb and right[ib].isdigit():
+            ib += 1
+        na = int(left[sa:ia]) if ia > sa else 0
+        nb = int(right[sb:ib]) if ib > sb else 0
+        if na != nb:
+            return -1 if na < nb else 1
+    return 0
+
+
+def deb_version_gt(new_version, old_version):
+    """Return True iff new_version strictly sorts above old_version under dpkg's ordering."""
+    if shutil.which('dpkg'):
+        return subprocess.run(
+            ['dpkg', '--compare-versions', new_version, 'gt', old_version], check=False,
+        ).returncode == 0
+
+    def split_full(version):
+        epoch, sep, rest = version.partition(':')
+        epoch_num = int(epoch) if sep else 0
+        body = rest if sep else version
+        upstream, sep, revision = body.rpartition('-')
+        return (epoch_num, upstream, revision) if sep else (epoch_num, body, '')
+
+    ea, ua, ra = split_full(new_version)
+    eb, ub, rb = split_full(old_version)
+    if ea != eb:
+        return ea > eb
+    cmp_up = _deb_compare_part(ua, ub)
+    if cmp_up != 0:
+        return cmp_up > 0
+    return _deb_compare_part(ra, rb) > 0
 
 
 def assert_upgrades(key, new_version, old_version):
     """Verify new_version strictly upgrades old_version under dpkg's ordering."""
     if new_version == old_version:
         raise ValueError(f'{key}: version did not advance ({new_version})')
-    if shutil.which('dpkg'):
-        result = subprocess.run(['dpkg', '--compare-versions', new_version, 'gt', old_version], check=False)
-        if result.returncode != 0:
-            raise ValueError(f'{key}: {new_version} would not upgrade {old_version}')
+    if not deb_version_gt(new_version, old_version):
+        raise ValueError(f'{key}: {new_version} would not upgrade {old_version}')
 
 
 def edit_recipe_json(path, old_version, new_version, old_commit, new_commit):
@@ -120,43 +179,21 @@ def sync_mesa_consumers(root, item, new_version):
 
 
 def update_kernel(root, item):
-    directory = root / 'packages/linux-aurora'
-    recipe_path = directory / 'recipe.json'
+    """The packages are named and versioned after the shared build: 7.3.0-aurora2, 7.3.0-aurora2-1."""
+    recipe_path = root / 'packages/linux-aurora/recipe.json'
     previous = json.loads(recipe_path.read_text())['version']
-    old_upstream, old_rev = split_deb_version(previous)
-    new_upstream = tl.rpm_version(item['version'])
-    notes = []
-    if new_upstream != old_upstream:
-        new_rev = '1'
-        notes.append(f'kernel version {old_upstream} -> {new_upstream}: review debian/config')
-    else:
-        new_rev = str(int(old_rev) + 1)
-    new_version = f'{new_upstream}-{new_rev}'
-    edit_recipe_json(recipe_path, previous, new_version, item['old'], item['new'])
-
-    rules_path = directory / 'debian/rules'
-    rules = rules_path.read_text()
-    abi_match = re.search(r'^ABINUM\s*:=\s*(\d+)\s*$', rules, flags=re.M)
-    if not abi_match:
-        raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
-    old_abi = abi_match.group(1)
-
-    control_path = directory / 'debian/control'
+    release = item['payload']['payload_release']
+    new_version = release.replace('-rc', '~rc') + '-1'
+    # The kernel's packages are named after its release, so that kernels install side by side.
+    control_path = root / 'packages/linux-aurora/debian/control'
+    old_release = split_deb_version(previous)[0].replace('~rc', '-rc')
     control = control_path.read_text()
-    old_release = f'{old_upstream}-{old_abi}-aurora'
-    if control.count(old_release) < 4:
-        raise ValueError(f'kernel-aurora: expected {old_release} in debian/control')
-
-    if new_upstream != old_upstream:
-        rules, count = re.subn(r'^(ABINUM\s*:=\s*)\d+\s*$', r'\g<1>1', rules, flags=re.M)
-        if count != 1:
-            raise ValueError('kernel-aurora: expected one ABINUM := <int> in debian/rules')
-        rules_path.write_text(rules)
-        new_release = f'{new_upstream}-1-aurora'
-        control = control.replace(old_release, new_release)
-        control = control.replace(f'Linux {old_upstream}', f'Linux {new_upstream}')
-        control_path.write_text(control)
-    return previous, new_version, notes
+    for kind in ('image', 'headers'):
+        if control.count(f'\nPackage: linux-{kind}-{old_release}\n') != 1:
+            raise ValueError(f'debian/control has no linux-{kind}-{old_release}')
+    control_path.write_text(re.sub(re.escape(old_release) + r'(?![0-9])', release, control))
+    edit_recipe_json(recipe_path, previous, new_version, item['old'], item['new'])
+    return previous, new_version, []
 
 
 def update_aura(root, item):
@@ -171,10 +208,12 @@ def update_aura(root, item):
         if 'VERSION' in found:
             raw_ver = found['VERSION'].decode().strip()
             if raw_ver:
-                pins = tl.load_pins(root)
-                pins['aura']['version'] = raw_ver
-                tl.write_pins(root, pins)
-                new_upstream = deb_prerelease(raw_ver)
+                candidate = deb_prerelease(raw_ver)
+                if deb_version_gt(candidate, old_upstream):
+                    pins = tl.load_pins(root)
+                    pins['aura']['version'] = raw_ver
+                    tl.write_pins(root, pins)
+                    new_upstream = candidate
     new_rev = '1' if new_upstream != old_upstream else bump_deb_revision(old_rev)
     new_version = f'{new_upstream}-{new_rev}'
     edit_recipe_json(recipe_path, previous, new_version, item['old'], item['new'])

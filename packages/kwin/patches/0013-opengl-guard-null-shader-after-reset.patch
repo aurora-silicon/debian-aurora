@@ -1,0 +1,188 @@
+Subject: [PATCH] opengl: survive a missing shader after a graphics reset
+
+After a reset a shader can fail to compile. KWin then used a null shader and
+crashed before it could recover. Drop the frame instead.
+
+From fedora-aurora#1212 by DjDeveloperr, adapted to KWin 6.7.4.
+
+---
+
+diff --git a/src/backends/drm/drm_egl_layer_surface.cpp b/src/backends/drm/drm_egl_layer_surface.cpp
+index 79ec660..0e1c414 100644
+--- a/src/backends/drm/drm_egl_layer_surface.cpp
++++ b/src/backends/drm/drm_egl_layer_surface.cpp
+@@ -19,6 +19,7 @@
+ #include "drm_gpu.h"
+ #include "drm_logging.h"
+ #include "multigpuswapchain.h"
++#include "opengl/eglcontext.h"
+ #include "opengl/eglnativefence.h"
+ #include "opengl/eglswapchain.h"
+ #include "opengl/gllut.h"
+@@ -232,8 +233,6 @@ bool EglGbmLayerSurface::endRendering(const Region &damagedDeviceRegion, OutputF
+ {
+     if (m_surface->needsShadowBuffer) {
+         const Region deviceRepaint = damagedDeviceRegion | m_surface->damageJournal.accumulate(m_surface->currentSlot->age(), Region::infinite());
+-        m_surface->damageJournal.add(damagedDeviceRegion);
+-        m_surface->shadowDamageJournal.add(damagedDeviceRegion);
+         const auto mapping = m_surface->currentShadowSlot->framebuffer()->colorAttachment()->contentTransform().combine(OutputTransform::FlipY);
+         const QSize rotatedSize = mapping.map(m_surface->gbmSwapchain->size());
+         const Region repaint = mapping.map(deviceRepaint & Rect(QPoint(), rotatedSize), rotatedSize);
+@@ -241,6 +240,21 @@ bool EglGbmLayerSurface::endRendering(const Region &damagedDeviceRegion, OutputF
+         GLFramebuffer *fbo = m_surface->currentSlot->framebuffer();
+         GLFramebuffer::pushFramebuffer(fbo);
+         ShaderBinder binder = m_surface->iccShader ? ShaderBinder(m_surface->iccShader->shader()) : ShaderBinder(ShaderTrait::MapTexture | ShaderTrait::TransformColorspace);
++        if (!binder.shader()) {
++            qCWarning(KWIN_DRM) << "Failed to bind shadow buffer shader";
++            EGLNativeFence fence(m_surface->context->displayObject());
++            m_surface->shadowSwapchain->release(m_surface->currentShadowSlot, fence.takeFileDescriptor());
++            GLFramebuffer::popFramebuffer();
++            m_surface->compositingTimeQuery.reset();
++            m_surface->damageJournal.clear();
++            m_surface->shadowDamageJournal.clear();
++            m_surface->gbmSwapchain->resetBufferAge();
++            m_surface->shadowSwapchain->resetBufferAge();
++            (void)m_surface->context->makeCurrent();
++            return false;
++        }
++        m_surface->damageJournal.add(damagedDeviceRegion);
++        m_surface->shadowDamageJournal.add(damagedDeviceRegion);
+         // this transform is absolute colorimetric, whitepoint adjustment is done in compositing already
+         if (m_surface->iccShader) {
+             m_surface->iccShader->setUniforms(m_surface->iccProfile, m_surface->blendingColor,
+diff --git a/src/effect/offscreeneffect.cpp b/src/effect/offscreeneffect.cpp
+index c7ee1ac..0365023 100644
+--- a/src/effect/offscreeneffect.cpp
++++ b/src/effect/offscreeneffect.cpp
+@@ -173,6 +173,9 @@ void OffscreenData::paint(const RenderTarget &renderTarget, const RenderViewport
+         return;
+     }
+     GLShader *shader = m_shader ? m_shader : ShaderManager::instance()->shader(ShaderTrait::MapTexture | ShaderTrait::Modulate | ShaderTrait::AdjustSaturation | ShaderTrait::TransformColorspace);
++    if (!shader) {
++        return;
++    }
+     ShaderBinder binder(shader);
+ 
+     const double scale = viewport.scale();
+diff --git a/src/multigpuswapchain.cpp b/src/multigpuswapchain.cpp
+index e9e9131..d9a8ee4 100644
+--- a/src/multigpuswapchain.cpp
++++ b/src/multigpuswapchain.cpp
+@@ -19,6 +19,7 @@
+ #include "opengl/glrendertimequery.h"
+ #include "opengl/glshader.h"
+ #include "opengl/glshadermanager.h"
++#include "utils/common.h"
+ #include "utils/envvar.h"
+ #include "vulkan/vulkan_device.h"
+ #include "vulkan/vulkan_logging.h"
+@@ -333,11 +334,18 @@ std::optional<MultiGpuSwapchain::Ret> MultiGpuSwapchain::copyWithEGL(GraphicsBuf
+ 
+     const Rect completeRect{QPoint(), m_size};
+     const Region toRender = (m_journal.accumulate(m_currentEglSlot->age(), completeRect) | damage) & completeRect;
+-    m_journal.add(damage);
+ 
+     m_copyContext->pushFramebuffer(m_currentEglSlot->framebuffer());
+     // TODO when possible, use a blit instead of a shader for better performance?
+     ShaderBinder binder(sourceTex->target() == GL_TEXTURE_EXTERNAL_OES ? ShaderTrait::MapExternalTexture : ShaderTrait::MapTexture);
++    if (!binder.shader()) {
++        qCWarning(KWIN_OPENGL) << "Failed to bind multi-gpu copy shader";
++        m_copyContext->popFramebuffer();
++        sourceTex.reset();
++        resetDamageTracking();
++        return std::nullopt;
++    }
++    m_journal.add(damage);
+     QMatrix4x4 proj;
+     proj.scale(1, -1);
+     proj.ortho(QRectF(QPointF(), buffer->size()));
+diff --git a/src/opengl/glframebuffer.cpp b/src/opengl/glframebuffer.cpp
+index 27a06da..2824d87 100644
+--- a/src/opengl/glframebuffer.cpp
++++ b/src/opengl/glframebuffer.cpp
+@@ -238,6 +238,10 @@ void GLFramebuffer::blitFromFramebuffer(const Rect &source, const Rect &destinat
+         mat.translate(destination.x(), destination.y());
+ 
+         ShaderBinder binder(ShaderTrait::MapTexture);
++        if (!binder.shader()) {
++            GLFramebuffer::popFramebuffer();
++            return;
++        }
+         binder.shader()->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, mat);
+ 
+         texture->render(source, Region::infinite(), destination.size(), 1);
+@@ -301,6 +305,10 @@ bool GLFramebuffer::blitFromRenderTarget(const RenderTarget &sourceRenderTarget,
+         mat.translate(destination.x(), destination.y());
+ 
+         ShaderBinder binder(ShaderTrait::MapTexture);
++        if (!binder.shader()) {
++            GLFramebuffer::popFramebuffer();
++            return false;
++        }
+         binder.shader()->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, mat);
+ 
+         texture->render(sourceViewport.mapToRenderTargetTexture(source), Region::infinite(), destination.size(), 1);
+diff --git a/src/opengl/glshadermanager.cpp b/src/opengl/glshadermanager.cpp
+index f1482e9..3fd96d2 100644
+--- a/src/opengl/glshadermanager.cpp
++++ b/src/opengl/glshadermanager.cpp
+@@ -153,6 +153,9 @@ bool ShaderManager::isShaderBound() const
+ GLShader *ShaderManager::pushShader(ShaderTraits traits)
+ {
+     GLShader *shader = this->shader(traits);
++    if (!shader) {
++        return nullptr;
++    }
+     pushShader(shader);
+     return shader;
+ }
+diff --git a/src/opengl/glshadermanager.h b/src/opengl/glshadermanager.h
+index 2b9dcea..d4cdb2a 100644
+--- a/src/opengl/glshadermanager.h
++++ b/src/opengl/glshadermanager.h
+@@ -207,7 +207,9 @@ private:
+ inline ShaderBinder::ShaderBinder(GLShader *shader)
+     : m_shader(shader)
+ {
+-    ShaderManager::instance()->pushShader(shader);
++    if (m_shader) {
++        ShaderManager::instance()->pushShader(m_shader);
++    }
+ }
+ 
+ inline ShaderBinder::ShaderBinder(ShaderTraits traits)
+@@ -218,7 +220,9 @@ inline ShaderBinder::ShaderBinder(ShaderTraits traits)
+ 
+ inline ShaderBinder::~ShaderBinder()
+ {
+-    ShaderManager::instance()->popShader();
++    if (m_shader) {
++        ShaderManager::instance()->popShader();
++    }
+ }
+ 
+ inline GLShader *ShaderBinder::shader()
+diff --git a/src/scene/itemrenderer_opengl.cpp b/src/scene/itemrenderer_opengl.cpp
+index d9ba3a7..ce7a29f 100644
+--- a/src/scene/itemrenderer_opengl.cpp
++++ b/src/scene/itemrenderer_opengl.cpp
+@@ -463,6 +463,9 @@ void ItemRendererOpenGL::renderItem(const RenderTarget &renderTarget, const Rend
+                 ShaderManager::instance()->popShader();
+             }
+             shader = ShaderManager::instance()->pushShader(traits);
++            if (!shader) {
++                continue;
++            }
+             if (traits & ShaderTrait::AdjustSaturation) {
+                 const auto toXYZ = renderTarget.colorDescription()->containerColorimetry().toXYZ();
+                 shader->setUniform(GLShader::FloatUniform::Saturation, data.saturation());
+@@ -525,6 +528,9 @@ void ItemRendererOpenGL::renderItem(const RenderTarget &renderTarget, const Rend
+             }
+             lastTraits = ShaderTrait::Border;
+             shader = ShaderManager::instance()->pushShader(lastTraits);
++            if (!shader) {
++                continue;
++            }
+             shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, renderContext.projectionMatrix * renderNode.transformMatrix);
+ 
+             const RectF box = renderNode.layerDebugBox->scaled(viewport.scale()).adjusted(10, 10, -10, -10);

@@ -257,6 +257,28 @@ class ArtifactSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'eligible runner'):
             self.resolve(before=4)
 
+    def test_the_32_core_size_is_accepted_only_for_the_kernel_and_mesa(self):
+        large = dict(self.jobs[-1], runner_group_name='Default', runner_group_id=1, runner_name='nsc-runner-example',
+                     labels=[provenance.NAMESPACE_LARGE_LABEL])
+        for package in ('linux-aurora', 'mesa'):
+            job = dict(large, name=f'level0 / build ({package})')
+            self.assertEqual(provenance.effective_job([job], RUN, 'level0', package, 'ubuntu-24.04-arm', True)[1],
+                             'self-hosted')
+            for change, allowed in (({'runner_name': 'other'}, True), ({'runner_group_id': 2}, True), ({}, False)):
+                with self.assertRaisesRegex(ValueError, 'eligible runner'):
+                    provenance.effective_job([job | change], RUN, 'level0', package, 'ubuntu-24.04-arm', allowed)
+            with self.assertRaisesRegex(ValueError, 'eligible runner'):
+                provenance.effective_job([job], RUN, 'level0', package, 'ubuntu-24.04', True)
+        with self.assertRaisesRegex(ValueError, 'eligible runner'):
+            provenance.effective_job([dict(large, name='level0 / build (kwin)')], RUN, 'level0', 'kwin',
+                                     'ubuntu-24.04-arm', True)
+
+    def test_the_workflow_sends_only_accepted_packages_to_the_32_core_size(self):
+        workflow = yaml.load((ROOT / '.github/workflows/package-level.yml').read_text(), Loader=yaml.BaseLoader)
+        packages = ', '.join(f'"{name}"' for name in sorted(provenance.NAMESPACE_LARGE_PACKAGES)).replace(', ', ',')
+        self.assertIn(f"contains(fromJSON('[{packages}]'), matrix.package.name) && "
+                      f"'{provenance.NAMESPACE_LARGE_LABEL}'", workflow['jobs']['build']['runs-on'])
+
     def test_ubicloud_runner_is_accepted_only_when_allowed_and_exact(self):
         job = self.jobs[-1] | {'runner_group_name': 'Default', 'runner_group_id': 1,
                                'runner_name': 'gr' + 'a1b2c3d4e5f6g7h8i9j0k1l2', 'labels': ['ubicloud-standard-30-arm']}

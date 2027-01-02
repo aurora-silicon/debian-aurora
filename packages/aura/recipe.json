@@ -1,12 +1,12 @@
 {
   "source": "aura",
-  "version": "1.0.0~b23-3",
+  "version": "1.0.0~b23.2-2",
   "kind": "upstream",
   "upstream": {
     "pin": "aura"
   },
   "network": true,
-  "changes": "Require uboot-aurora 2026.07.aurora16-1 (e03891d1) or newer, so a partial upgrade cannot pair aura 1.0.0b23 with a U-Boot from before the MTP live handoff, which leaves the J516s without its built-in keyboard and trackpad. The aura build is unchanged.",
+  "changes": "MacBook Neo: leave the second video encoder off, which stopped the start at the logo on some of them with system firmware 27.2. Also the camera hand-over of the 14-inch MacBook Pro M4 Pro on system firmware 27.2, as Fedora has it. Otherwise v1.0.0b23.2. Stage 1, its tools and the vendored published Stage 1 binaries stay at v1.0.0b23. Package updates never enroll Stage 1.",
   "alarm": [
     "aura"
   ],

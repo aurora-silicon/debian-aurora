@@ -55,10 +55,12 @@ Homepage: https://github.com/aurora-silicon/mesa
 
 Package: mesa-aurora-fex-guest
 Architecture: all
+Built-Using: ${glibc:Built-Using}
 Depends:
- libgl1-mesa-dri (= ${source:Version}),
- mesa-vulkan-drivers (= ${source:Version}),
+ libgl1-mesa-dri (= ${mesa:HostVersion}),
+ mesa-vulkan-drivers (= ${mesa:HostVersion}),
  mount,
+ python3,
  util-linux,
  ${misc:Depends}
 Description: Aurora Mesa (x86_64) as the FEX guest graphics provider
@@ -71,4 +73,5 @@ Description: Aurora Mesa (x86_64) as the FEX guest graphics provider
  .
  The layer is laid out for Debian and Ubuntu root filesystems. It is x86
  code for the FEX guest, not for this system; it links neither LLVM nor
- SPIRV-Tools, so it works with any guest release.
+ SPIRV-Tools, so it works with any guest release. It also provides the
+ x86-64 ldconfig that Steam uses to build the guest library cache.

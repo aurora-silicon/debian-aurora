@@ -53,5 +53,11 @@ class SpeakerguarddUpgradeTests(unittest.TestCase):
             self.assertIn('libspa-0.2-modules-extra', control)
 
 
+    def test_mutual_breaks_keep_upgrade_protocol_in_sync(self):
+        sg_control = (ROOT / 'packages/speakerguardd-v2/debian/control').read_text()
+        up_control = (ROOT / 'packages/aurora-speaker-upgrade/debian/control').read_text()
+        self.assertIn('Breaks: aurora-speaker-upgrade (<< 0.1-36)', sg_control)
+        self.assertIn('Breaks: speakerguardd-v2 (<< 1.0.0~alpha.2-34)', up_control)
+
 if __name__ == '__main__':
     unittest.main()

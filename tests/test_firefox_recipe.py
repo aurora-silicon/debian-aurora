@@ -14,9 +14,9 @@ class FirefoxRecipeTests(unittest.TestCase):
     def test_firefox_recipe_and_patches(self):
         loaded = recipe.load('firefox', root=ROOT)
         self.assertEqual(loaded['kind'], 'rebuild')
-        self.assertEqual(loaded['version'], '162.0-1+aurora2')
+        self.assertEqual(loaded['version'], '162.0.2-1+aurora1')
         self.assertEqual(loaded['debian']['source'], 'firefox')
-        self.assertEqual(loaded['debian']['version'], '162.0-1')
+        self.assertEqual(loaded['debian']['version'], '162.0.2-1')
         self.assertEqual(loaded['debian']['suite'], 'unstable')
         self.assertRegex(loaded['debian']['snapshot'], r'^[0-9]{8}T[0-9]{6}Z$')
         pkg = ROOT / 'packages/firefox'

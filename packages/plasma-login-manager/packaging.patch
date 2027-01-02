@@ -16,7 +16,21 @@
                 qt6-tools-dev (>= 6.10.0~),
 --- a/debian/rules
 +++ b/debian/rules
-@@ -22,2 +22,10 @@
+@@ -17,7 +17,22 @@
+ override_dh_installsystemd:
+-	# Never start or restart the display manager from maintainer scripts.
+-	dh_installsystemd -pplasma-login-manager --no-start plasmalogin.service
++	# Never stop, start or restart the display manager from maintainer scripts:
++	# --no-start without --no-stop-on-upgrade still generates `deb-systemd-invoke
++	# stop plasmalogin.service` in preinst on upgrade, which tears down the active
++	# KDE session and causes user@.service to SIGKILL dpkg mid-upgrade.
++	dh_installsystemd -pplasma-login-manager --no-start --no-stop-on-upgrade plasmalogin.service
++
++override_dh_installsystemduser:
++	# Never stop, start or restart greeter user units on package upgrade.
++	dh_installsystemduser -pplasma-login-manager --no-scripts
+ 
+ execute_after_dh_fixperms-arch:
  	# dh_fixperms strips the executable bit from files below /etc
  	chmod +x debian/plasma-login-manager/etc/plasmalogin/Xsession
 +
@@ -58,7 +72,7 @@
 +}
 --- /dev/null
 +++ b/debian/selection/tst_selection.qml
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,113 @@
 +// Run Login.qml with two real Qt views sharing one selection, without PAM or KWin.
 +import QtQuick
 +import QtTest
@@ -79,6 +93,13 @@
 +    }
 +    Item { id: mainStack }
 +    Item { id: footer }
++
++    Shortcut {
++        id: altR
++        property int hits: 0
++        sequence: "Alt+R"
++        onActivated: hits++
++    }
 +
 +    Component {
 +        id: view
@@ -106,6 +127,15 @@
 +            shared.userListIndex = 1;
 +            tryCompare(panel.userList, "currentIndex", 1);
 +            tryCompare(external.userList, "currentIndex", 1);
++        }
++
++        // Option is Alt on a Mac: Alt+letter must not reach a button's shortcut.
++        function test_altLetterIsTyped() {
++            altR.hits = 0;
++            panel.mainPasswordBox.forceActiveFocus();
++            keyClick("r", Qt.AltModifier);
++            compare(altR.hits, 0);
++            compare(panel.mainPasswordBox.text, "r");
 +        }
 +
 +        function test_transientDeselect() {
@@ -158,10 +188,15 @@
 +}
 --- /dev/null
 +++ b/debian/selection/run-selection.sh
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,20 @@
 +#!/bin/sh
 +# Keep the greeter logic and Qt controls, substitute the desktop services.
 +set -eu
++# Every button at the bottom has its letter shortcut off (0002), new ones too.
++qml=src/frontend/greeter/qml/Main.qml
++[ "$(grep -c 'ActionButton {' "$qml")" -eq "$(grep -c 'Kirigami.MnemonicData.enabled: false' "$qml")" ]
++# Nothing restarts or shuts down without the question (0003).
++[ "$(grep -cE 'request(Reboot|Shutdown)\(' "$qml")" -eq "$(grep -cE 'confirmation\.ask\(.*request(Reboot|Shutdown)\(' "$qml")" ]
 +work=$(mktemp -d)
 +trap 'rm -rf "$work"' EXIT
 +cp "$1" "$work/SessionManagementScreen.qml"

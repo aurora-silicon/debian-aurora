@@ -1,0 +1,121 @@
+Subject: [PATCH] linux: battery: ignore a read-only start threshold
+
+Since 1.91.6 the end threshold is written only when it is above the current
+start threshold. macsmc-battery has a read-only start threshold that follows
+the end threshold and reads 100 while there is no limit, so the first limit
+was never written: "requested charge threshold conflicts with the current
+thresholds".
+
+Skip a start threshold that nobody can write, and don't compare with it.
+
+--- a/src/linux/up-device-supply-battery.c
++++ b/src/linux/up-device-supply-battery.c
+@@ -710,7 +710,7 @@
+ static gboolean
+ up_device_supply_battery_set_battery_charge_thresholds(UpDevice *device, guint start, guint end, GError **error) {
+ 	guint err_count = 0;
+-	guint attempted = (start != G_MAXUINT) + (end != G_MAXUINT);
++	guint attempted;
+ 	GUdevDevice *native;
+ 	UpDeviceSupplyBattery *self = UP_DEVICE_SUPPLY_BATTERY (device);
+ 	g_autofree gchar *native_path = NULL;
+@@ -721,6 +721,8 @@
+ 	UpChargeThresholdWrite end_write;
+ 	GList *writes = NULL, *lp;
+ 	gint cur_start, cur_end;
++	gboolean start_follows_end = FALSE;
++	GStatBuf start_stat;
+ 
+ 	native = G_UDEV_DEVICE (up_device_get_native (device));
+ 	native_path = up_device_supply_device_path (native);
+@@ -752,8 +754,16 @@
+ 		return FALSE;
+ 	}
+ 
+-	start_write = (UpChargeThresholdWrite) { "start", start_filename, start };
++	/* A read-only start threshold follows the end threshold in the kernel. It
++	 * reads 100 while there is no limit, which must not block the first one. */
++	if (g_stat (start_filename, &start_stat) == 0 && (start_stat.st_mode & 0222) == 0) {
++		g_debug ("charge_control_start_threshold is read-only, only the end threshold is written");
++		start_follows_end = TRUE;
++	}
++
++	start_write = (UpChargeThresholdWrite) { "start", start_filename, start_follows_end ? G_MAXUINT : start };
+ 	end_write = (UpChargeThresholdWrite) { "end", end_filename, end };
++	attempted = (start_write.value != G_MAXUINT) + (end_write.value != G_MAXUINT);
+ 	writes = g_list_append (writes, &start_write);
+ 	writes = g_list_append (writes, &end_write);
+ 
+@@ -783,7 +793,7 @@
+ 		}
+ 		if (g_strcmp0 (tdata->type, "end") == 0)
+ 		{
+-			if (end > cur_start) {
++			if (start_follows_end || end > cur_start) {
+ 				if (!up_device_supply_battery_write_charge_threshold(device, tdata, NULL))
+ 					err_count++;
+ 				writes = g_list_remove (writes, lp->data);
+--- a/src/linux/integration-test.py
++++ b/src/linux/integration-test.py
+@@ -1942,6 +1942,61 @@
+             ) as fp:
+                 self.assertEqual(fp.read(), "80")
+ 
++    def test_battery_charge_limit_read_only_start(self):
++        """Charge limit when the kernel derives a read-only start threshold"""
++
++        self.polkit_obj.SetAllowed(["org.freedesktop.UPower.enable-charging-limit"])
++
++        bat0 = self.testbed.add_device(
++            "power_supply",
++            "BAT0",
++            None,
++            [
++                "type",
++                "Battery",
++                "present",
++                "1",
++                "status",
++                "unknown",
++                "energy_full",
++                "60000000",
++                "energy_full_design",
++                "80000000",
++                "energy_now",
++                "48000000",
++                "voltage_now",
++                "12000000",
++                "charge_control_start_threshold",
++                "100",
++                "charge_control_end_threshold",
++                "100",
++            ],
++            [],
++        )
++        self.testbed.set_property(bat0, "CHARGE_LIMIT", "70,80")
++        # What apple macsmc-battery shows without a limit: both 100, start 0444.
++        root = self.testbed.get_root_dir()
++        os.chmod(f"{root}{bat0}/charge_control_start_threshold", 0o444)
++
++        self.start_daemon()
++        devs = self.proxy.EnumerateDevices()
++        self.assertEqual(len(devs), 1)
++        end = f"{bat0}/charge_control_end_threshold"
++
++        self.enable_charge_limits(devs[0], True)
++        self.assertEqual(
++            self.get_dbus_dev_property(devs[0], "ChargeThresholdEnabled"), True
++        )
++        with open(end) as fp:
++            self.assertEqual(fp.read(), "80")
++
++        self.enable_charge_limits(devs[0], False)
++        self.assertEqual(
++            self.get_dbus_dev_property(devs[0], "ChargeThresholdEnabled"), False
++        )
++        with open(end) as fp:
++            self.assertEqual(fp.read(), "100")
++
+     def test_battery_charge_limit_multiple_batteries_with_charge_types(self):
+         """Enable the charge limit and the charge_types will be set to Custom if it is present"""
+ 

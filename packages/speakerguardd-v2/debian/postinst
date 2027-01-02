@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+# Put an update to use at once, as Fedora's package does. Only a supervisor
+# that runs is restarted, and apt doesn't wait for it: until it is back, the
+# kernel keeps the speakers at their safe floor.
+if [ "$1" = "configure" ] && [ -n "$2" ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || :
+    systemctl --no-block try-restart speakerguardd-v2.service || :
+fi

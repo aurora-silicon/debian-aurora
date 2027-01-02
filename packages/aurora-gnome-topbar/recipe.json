@@ -1,8 +1,8 @@
 {
   "source": "aurora-gnome-topbar",
-  "version": "3",
+  "version": "4",
   "kind": "native",
-  "changes": "Load the extension in GNOME Initial Setup too, the first screen of a new install, so its top bar keeps clear of the notch and the rounded corners.",
+  "changes": "Run aurora-gdm-monitors-sync with Python's isolated mode, so it uses only the system's Python modules.",
   "alarm": ["aurora-gnome-topbar"],
   "notes": "Extension JS, CSS, metadata, GSettings schema/override, and enablement units match fedora-aurora and alarm-aurora (fedora-aurora 44-92). GDM dconf paths and monitors.xml sync target Debian gdm3's /usr/share/gdm/dconf and /var/lib/gdm3."
 }

@@ -32,12 +32,14 @@ override_dh_auto_build:
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	sh -n debian/steam.postinst
 	$(MAKE) -C remote-play check
 	$(MAKE) -C shader-cache check
 	desktop-file-validate debian/steam.desktop share/applications/org.aurorasilicon.Play.desktop
 	set -e; for t in tests/test-steam-native4k-launch-env.py tests/test-offline-installer.py \
 		tests/test-aurora-play-settings.py tests/test-aurora-core-pinner.py \
-		tests/test-aurora-fex-vk.py tests/test-steam-helper-modes.py; do \
+		tests/test-aurora-fex-vk.py tests/test-steam-helper-modes.py \
+		tests/test-steam-default-proton.py tests/test-cpu-topology.py; do \
 		python3 -I -B $$t; \
 	done
 	python3 -I -B debian/test-play.py bin/aurora-play
@@ -56,6 +58,8 @@ override_dh_auto_install:
 		debian/aurora-steam-native$(LIB)/libexec/steam-native4k-launch-loop.sh
 	install -D -m755 libexec/aurora-core-pinner \
 		debian/aurora-steam-native$(LIB)/libexec/aurora-core-pinner
+	install -D -m755 libexec/aurora-cpu-topology \
+		debian/aurora-steam-native$(LIB)/libexec/aurora-cpu-topology
 	install -D -m755 debian/prepare-proton.aurora debian/aurora-steam-native$(LIB)/prepare-proton
 	install -D -m644 debian/proton-env debian/aurora-steam-native$(LIB)/proton-env
 	# The installer copies these next to itself when it sets up a user.

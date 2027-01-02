@@ -11,6 +11,10 @@ import subprocess
 from recipe import SOURCE, sha256
 
 NAMESPACE_LABEL = 'namespace-profile-linux-arm64-8x16'
+# The long builds use the 32-core size. The 8-core label stays valid for them:
+# older builds have it.
+NAMESPACE_LARGE_LABEL = 'nscloud-ubuntu-24.04-arm64-32x64'
+NAMESPACE_LARGE_PACKAGES = frozenset({'linux-aurora', 'mesa'})
 NAMESPACE_AMD64_LABEL = 'namespace-profile-linux-amd64-build'
 # Ubicloud registers single-use repository-level runners in the Default group,
 # named by their Ubicloud id. Only arm64 recipes go there.
@@ -46,6 +50,8 @@ def effective_job(jobs, run, level, package, runner, allow_namespace, allow_ubic
                   and job['runner_group_name'] == 'Default' and job.get('runner_group_id') == 1
                   and (job.get('runner_name') or '').startswith('nsc-runner-')
                   and ((runner == 'ubuntu-24.04-arm' and labels == [NAMESPACE_LABEL])
+                       or (runner == 'ubuntu-24.04-arm' and package in NAMESPACE_LARGE_PACKAGES
+                           and labels == [NAMESPACE_LARGE_LABEL])
                        or (runner == 'ubuntu-24.04' and labels == [NAMESPACE_AMD64_LABEL]))):
                 environment = 'self-hosted'
             elif (allow_ubicloud and runner == 'ubuntu-24.04-arm'

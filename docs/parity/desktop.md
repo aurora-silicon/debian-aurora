@@ -10,18 +10,19 @@ ones was a cross build (`build-package --cross`) on amd64.
 | --- | --- | --- | --- | --- | --- |
 | kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora4 | patches applied with zero fuzz, native arm64 build pending |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
-| plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora1 | recipe (native arm64 CI build pending) |
-| plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-1 | built (emulated) |
-| mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora1 | built (cross) |
+| plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora3 | recipe (native arm64 CI build pending) |
+| plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-2 | built (emulated) |
+| mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora9 | source patches checked on amd64, arm64 build pending |
 | gnome-shell-aurora | gnome-shell | gnome-shell, gnome-shell-common | stock | Debian testing | not rebuilt for Beta 1: the 51.0-4+aurora rebuild failed its multiMonitor test (fatal Gjs-CRITICAL at shell teardown); the six alarm-aurora patches return once it builds and passes |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
 | aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 3 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
-| plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-2+aurora1 | recipe (synced to Forky 26.134.222-2) |
+| plymouth | plymouth | plymouth, plymouth-themes, plymouth-label, plymouth-x11, libplymouth5, libplymouth-dev | rebuild | 26.134.222-3+aurora1 | recipe (synced to Forky 26.134.222-3) |
 | plymouth-theme-aurora | plymouth-theme-aurora | plymouth-theme-aurora (all) | native | 1 | built (emulated) |
 | aurora-logos | aurora-logos | aurora-logos (all) | native | 1 | built |
 | power-profiles-daemon | power-profiles-daemon | power-profiles-daemon | rebuild | 0.30-2+b1+aurora1 | recipe (emulated build pending) |
-| upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora2 | rebuilt against 20261221T143900Z (idevice/libplist-2.0-12 enabled) |
+| upower-aurora | upower | upower, libupower-glib3, libupower-glib-dev, gir1.2-upowerglib-1.0, upower-doc, upower-tests | rebuild | 1.91.6-1+aurora3 | rebuilt against 20261221T143900Z (idevice/libplist-2.0-12 enabled) |
 | wlroots0.20 | wlroots | libwlroots-0.20, libwlroots-0.20-dev, libwlroots-0.20-examples | rebuild | 0.20.2-1+aurora1 | built (cross) |
+| - | seatd | seatd, libseat1, libseat-dev | rebuild | 0.9.3-2+aurora1 | built (cross), verified on J313 |
 
 ## kwin
 
@@ -128,12 +129,23 @@ Debian's KDE packaging (`dh-sequence-kf6`, so programs are in
 
 ## mutter
 
-alarm-aurora's five patches (identical to fedora-aurora's) apply to 51.0 in
-order, with line offsets only (fuzz 0), and are carried byte for byte:
-VRR preferred mode, PQ reference white from `PQ_REFERENCE_LUMINANCE`, VRR on
-the whole desktop of built-in panels, power save page flip onscreens dropped on
-dispose, and the frame clock minimum-estimate fix. They add no exported
-symbols, so Debian's `DPKG_GENSYMBOLS_CHECK_LEVEL = 4` passes.
+alarm-aurora's patches 0001 to 0012 apply to 51.0 in order, with line offsets
+only (fuzz 0), and are carried byte for byte: VRR preferred mode, PQ reference
+white from `PQ_REFERENCE_LUMINANCE`, VRR on the whole desktop of built-in
+panels, power save page flip onscreens dropped on dispose, the frame clock
+minimum-estimate fix, touchpad scroll speed, the perceptual scale for linear
+backlights, the DRM lease check for outputs without a monitor, the GL viewport
+kept within each view, an eGPU not taken for the integrated GPU, unplugged
+secondary GPUs removed, and deferred cursor updates rescheduled. Patch 0013 keeps
+external VRR enabled across fullscreen transitions and repeats the last frame
+at the highest refresh rate on an idle external desktop. It exports
+`clutter_frame_clock_set_hold_max_refresh_rate`, recorded in
+`debian/libmutter-51-0.symbols` from 51.0-3+aurora9.
+
+The perceptual scale is 0012 here and 0007 in alarm-aurora. It applies where
+the kernel reports `scale` = `linear`, as for the Macs' built-in panels
+(`apple-panel-bl`). gnome-settings-daemon's ambient curve (below) is made for
+it, so the two belong together.
 
 Deviations:
 - `packaging.patch` annotates `python3:native` and `python3-argcomplete:native`
@@ -394,3 +406,16 @@ as on `apple-dcp`). Without this fix, the first commit after turning a
 display off and back on in Sway/wlroots compositors fails and leaves the
 screen dark. Drop this rebuild once Debian testing ships `wlroots`
 `0.20.3` or later.
+
+## seatd
+
+Rebuilds Debian testing's `seatd` `0.9.3-2` with a `libseat` logind
+backend fix that disables the seat on `PauseDevice("force")` and
+subscribes to `ResumeDevice` to re-enable it. Without this fix, a rapid
+VT bounce back to the active graphical session (such as Debian's
+default `~/.bash_logout` running `clear_console -q` when an idle
+background TTY login shell times out) causes `systemd-logind` to revoke
+all evdev fds via `PauseDevice("force")` and then resume the session
+via `ResumeDevice` without ever toggling the `Active` property, leaving
+Sway/wlroots compositors without keyboard or trackpad input while DRM
+output keeps running. Drop once upstream `seatd` ships this fix.

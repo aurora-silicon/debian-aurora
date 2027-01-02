@@ -23,5 +23,7 @@ case "$0" in
         fi
         ;;
 esac
-/usr/bin/update-aura || echo "update-aura did not update Stage 2; the previous Stage 2 is kept" >&2
+# Kernel packages with debconf purge with their standard output connected to
+# debconf, which takes each line for a command, and the purge fails.
+/usr/bin/update-aura >&2 || echo "update-aura did not update Stage 2; the previous Stage 2 is kept" >&2
 exit 0

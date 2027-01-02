@@ -1,0 +1,62 @@
+From: Aurora Silicon <noreply@aurorasilicon.org>
+Subject: Store the chosen keyboard in /etc/default/keyboard
+
+Debian's systemd forbids org.freedesktop.locale1.SetX11Keyboard, even for root,
+so the choice made in the setup never reached the system. The login screen and
+the disk password prompt kept the US keyboard and refused the password typed
+with another one. Debian's gnome-initial-setup has the same kind of helper.
+Forwarded: not-needed
+---
+--- a/files/plasma-setup-polkit.rules
++++ b/files/plasma-setup-polkit.rules
+@@ -17,6 +17,11 @@
+         return;
+     }
+ 
++    // Debian: the system's keyboard is set by this one program.
++    if (action.id === "org.freedesktop.policykit.exec" && action.lookup("program") === "/usr/libexec/plasma-setup-set-debian-keyboard") {
++        return polkit.Result.YES;
++    }
++
+     // Actions that are allowed without authentication for the "plasma-setup" user.
+     var allowedActions = [
+         "org.freedesktop.NetworkManager.settings.modify.system", // System-wide network connections
+--- a/src/keyboardutil.cpp
++++ b/src/keyboardutil.cpp
+@@ -101,28 +101,14 @@
+ 
+ void KeyboardUtil::applyLayoutAsSystemDefault()
+ {
+-    const QString locale1Service = QStringLiteral("org.freedesktop.locale1");
+-    const QString locale1Path = QStringLiteral("/org/freedesktop/locale1");
+-
+-    QDBusMessage message = QDBusMessage::createMethodCall( //
+-        locale1Service,
+-        locale1Path,
+-        QStringLiteral("org.freedesktop.locale1"),
+-        QStringLiteral("SetX11Keyboard") //
+-    );
+-
+-    // Default model is hardcoded, since we don't have a way to detect the actual model for now.
+-    const QString model = QStringLiteral("pc105");
+-    // Convert option allows the layout to be applied everywhere with a single command.
+-    const bool convert = true;
+-    const bool interactive = false;
+-
+-    message << m_layoutName << model << m_layoutVariant << m_layoutOptions << convert << interactive;
+-
+-    QDBusMessage resultMessage = QDBusConnection::systemBus().call(message);
+-
+-    if (resultMessage.type() == QDBusMessage::ErrorMessage) {
+-        qCWarning(PlasmaSetup) << "Failed to set system default keyboard layout:" << resultMessage.errorMessage();
++    // Debian forbids org.freedesktop.locale1.SetX11Keyboard, even for root: the
++    // keyboard belongs to keyboard-configuration. The login screen and the disk
++    // password prompt read its file.
++    QProcess helper;
++    helper.start(QStringLiteral("pkexec"),
++                 {QStringLiteral("/usr/libexec/plasma-setup-set-debian-keyboard"), m_layoutName, m_layoutVariant, m_layoutOptions});
++    if (!helper.waitForFinished() || helper.exitStatus() != QProcess::NormalExit || helper.exitCode() != 0) {
++        qCWarning(PlasmaSetup) << "Failed to set system default keyboard layout:" << helper.errorString() << helper.readAllStandardError();
+     } else {
+         qCInfo(PlasmaSetup) << "Successfully set system default keyboard layout.";
+     }

@@ -1,0 +1,18 @@
+Source: aurora-control
+Section: admin
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.2
+Homepage: https://github.com/aurora-silicon/aurora-platform
+Rules-Requires-Root: no
+
+Package: aurora-control
+Architecture: all
+Multi-Arch: foreign
+Depends: python3, polkitd, pkexec, systemd, ${misc:Depends}
+Description: Change Aurora settings of this Mac, such as the notch area
+ "aurora-control notch on" uses the whole built-in screen, including the area
+ beside the notch; "aurora-control notch off" keeps the desktop below it. The
+ change is immediate and is kept after a restart. The person at the Mac needs
+ no password; over ssh an administrator password is needed.

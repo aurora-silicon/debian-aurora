@@ -26,7 +26,9 @@ Rules-Requires-Root: no
 
 Package: plasma-setup
 Architecture: arm64
-Depends: passwd,
+Depends: keyboard-configuration,
+         passwd,
+         pkexec,
          plasma-desktop,
          plasma-nm,
          polkitd,
