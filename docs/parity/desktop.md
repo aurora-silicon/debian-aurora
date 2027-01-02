@@ -12,7 +12,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
 | plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora3 | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-2 | built (emulated) |
-| mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora8 | built (cross); mutter's own tests pass in an amd64 build |
+| mutter-aurora | mutter | mutter, mutter-common, mutter-common-bin, mutter-dev-bin, libmutter-51-0, libmutter-51-dev, libmutter-test-51, mutter-51-tests, gir1.2-mutter-51 | rebuild | 51.0-3+aurora9 | source patches checked on amd64, arm64 build pending |
 | gnome-shell-aurora | gnome-shell | gnome-shell, gnome-shell-common | stock | Debian testing | not rebuilt for Beta 1: the 51.0-4+aurora rebuild failed its multiMonitor test (fatal Gjs-CRITICAL at shell teardown); the six alarm-aurora patches return once it builds and passes |
 | gnome-settings-daemon-aurora | gnome-settings-daemon | gnome-settings-daemon, gnome-settings-daemon-common, gnome-settings-daemon-dev | rebuild | 51.0-2+aurora2 | recipe (source prepared + unit tests passed; arm64 CI build pending) |
 | aurora-gnome-topbar | aurora-gnome-topbar | aurora-gnome-topbar (all) | native | 3 | recipe (Debian GDM `/usr/share/gdm/dconf` + `/var/lib/gdm3` paths, installed by `debian-gnome`) |
@@ -136,8 +136,11 @@ panels, power save page flip onscreens dropped on dispose, the frame clock
 minimum-estimate fix, touchpad scroll speed, the perceptual scale for linear
 backlights, the DRM lease check for outputs without a monitor, the GL viewport
 kept within each view, an eGPU not taken for the integrated GPU, unplugged
-secondary GPUs removed, and deferred cursor updates rescheduled. They add no
-exported symbols, so Debian's `DPKG_GENSYMBOLS_CHECK_LEVEL = 4` passes.
+secondary GPUs removed, and deferred cursor updates rescheduled. Patch 0013 keeps
+external VRR enabled across fullscreen transitions and repeats the last frame
+at the highest refresh rate on an idle external desktop. It exports
+`clutter_frame_clock_set_hold_max_refresh_rate`, recorded in
+`debian/libmutter-51-0.symbols` from 51.0-3+aurora9.
 
 The perceptual scale is 0012 here and 0007 in alarm-aurora. It applies where
 the kernel reports `scale` = `linear`, as for the Macs' built-in panels
