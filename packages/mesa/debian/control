@@ -59,6 +59,7 @@ Build-Depends:
  rustc (>= 1.85) <!cross>,
  rustfmt <!cross>,
  spirv-tools-dev:native (>= 2025.1~rc1),
+ venus-protocol-dev,
  wayland-protocols (>= 1.41),
  x11proto-dev,
  zlib1g-dev

@@ -78,9 +78,9 @@ confflags_tools = $(confflags_common) \
 # is built. Native builds are complete.
 ifneq (,$(filter cross,$(DEB_BUILD_PROFILES)))
 CROSS_PROFILE = yes
-vulkan_drivers_main = $(agx_driver),amd,intel,intel_hasvk
+vulkan_drivers_main = $(agx_driver),amd,intel,intel_hasvk,virtio
 else
-vulkan_drivers_main = $(agx_driver),amd,intel,intel_hasvk,nouveau
+vulkan_drivers_main = $(agx_driver),amd,intel,intel_hasvk,nouveau,virtio
 endif
 
 # Debian ships Mesa's Vulkan layers in mesa-vulkan-drivers (Arch, and so
