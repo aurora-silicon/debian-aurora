@@ -174,6 +174,49 @@ class CheckDebianVersionsTests(unittest.TestCase):
             self.assertIn('power-profiles-daemon', text)
             self.assertIn('0.30-2+b1+aurora1', text)
 
+    def _held_root(self, root, held):
+        _write_recipe(root, 'lsp-plugins', {
+            'source': 'lsp-plugins',
+            'version': '1.2.37-1+aurora1',
+            'kind': 'rebuild',
+            'debian': {'source': 'lsp-plugins', 'version': '1.2.37-1'},
+            'changes': 'Report the latency of the FFT size in use.',
+        })
+        (root / 'scripts').mkdir()
+        (root / 'scripts/held-debian-versions.json').write_text(json.dumps(held), encoding='utf-8')
+
+    def _run_held(self, held, debian_version):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._held_root(root, held)
+            packages = root / 'Packages'
+            packages.write_text(f'Package: lsp-plugins-lv2\nSource: lsp-plugins\nVersion: {debian_version}\n')
+            summary = root / 'summary.md'
+            rc = MOD.main(['--root', str(root), '--packages-file', str(packages), '--summary-file', str(summary)])
+            return rc, summary.read_text(encoding='utf-8') if summary.is_file() else ''
+
+    def test_held_version_passes_and_is_reported(self):
+        rc, text = self._run_held({'lsp-plugins': {'debian': '1.2.38-1', 'reason': 'Needs a listening test.'}}, '1.2.38-1')
+        self.assertEqual(rc, 0)
+        self.assertIn('Held on purpose: `lsp-plugins`', text)
+        self.assertIn('Needs a listening test.', text)
+
+    def test_a_newer_version_than_the_held_one_fails(self):
+        held = {'lsp-plugins': {'debian': '1.2.38-1', 'reason': 'Needs a listening test.'}}
+        for version in ('1.2.38-1+b1', '1.2.38-2', '1.2.39-1'):
+            with self.subTest(version=version):
+                self.assertEqual(self._run_held(held, version)[0], 1)
+
+    def test_a_hold_needs_a_known_recipe_and_a_reason(self):
+        for held in ({'lsp-plugins': {'debian': '1.2.38-1', 'reason': ' '}},
+                     {'lsp-plugins': {'debian': '1.2.38-1'}},
+                     {'lsp-plugin': {'debian': '1.2.38-1', 'reason': 'Misspelt.'}}):
+            with self.subTest(held=held):
+                self.assertEqual(self._run_held(held, '1.2.38-1')[0], 2)
+
+    def test_the_hold_file_of_this_repository_is_valid(self):
+        self.assertIsInstance(MOD.load_held(ROOT), dict)
+
     def test_workflow_runs_on_pull_request_and_schedule(self):
         workflow = yaml.load(
             (ROOT / '.github/workflows/check-debian-versions.yml').read_text(encoding='utf-8'),

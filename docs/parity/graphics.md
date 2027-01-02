@@ -113,6 +113,10 @@ Native arm64 builds are complete and are the reference; none has run here.
 
 ## mesa-aurora-fex-guest
 
+The guest can append `+guestN` to the host version for packaging changes.
+The two driver dependencies use the exact host version without this suffix.
+The first such revision adds x86-64 `ldconfig` to the guest layer for Steam.
+
 The x86 Mesa that FEX's guests load, from the same Mesa commit as the host
 `mesa`. Design for Debian:
 
@@ -133,6 +137,13 @@ The x86 Mesa that FEX's guests load, from the same Mesa commit as the host
   headers and pkg-config files removed. alarm-aurora's layer uses
   `usr/lib64` and `usr/lib`; fex-emu's aurora-fex-rootfs was taught the
   Debian directory (below).
+- The layer includes the amd64 builder's static `/usr/sbin/ldconfig` as
+  `usr/bin/ldconfig`. Steam needs the guest tool to cache x86 libraries
+  when the base image omits it. The guest still needs a base image.
+- When the guest uses one Vulkan manifest for both ABIs, the service
+  shadows it with a 32-bit copy under `/run/aurora-fex-icd` for the life of
+  the overlay. This leaves Borealis as the x86-64 driver and preserves the
+  guest's i386 driver and API version. The base image stays unchanged.
 - alarm-aurora's checks: the drivers are ELF64 x86-64, nothing NEEDs libLLVM,
   libSPIRV-Tools, libsensors or libunwind, and Borealis names the commit.
   dh_strip, dh_makeshlibs and dh_shlibdeps do not run for an Architecture:
@@ -311,14 +322,21 @@ alarm-aurora/fedora-aurora's template, steam.desktop). Both `/usr/bin/steam`
 and `/usr/bin/aurora-play` source `/usr/lib/aurora-steam-native/proton-env`
 to take a shared use-lease and prepare `aurora-proton` when installed.
 The template's hint for a kernel without 4 KiB pages names Debian's
-update-grub. Dependencies mapped to Debian: aurora-userpages, fex-emu,
-libgtk2.0-0t64, libibus-1.0-5, libopenal1, lsof, python3, util-linux;
-Recommends aurora-proton, gir1.2-adw-1, gir1.2-gtk-4.0, libnotify-bin,
-mangohud, mesa-aurora-fex-guest, mesa-vulkan-drivers, python3-gi. steam
-depends on aurora-gamemode, python3 and systemd and conflicts with Debian's
-steam-installer and steam-launcher (same /usr/share/applications/steam.desktop;
-they are x86 only). Epoch 1, as alarm-aurora's: steam-devices declares
-relations on `steam (<< 1.0.0.51-1~)`, which an unversioned 0+git would match.
+update-grub. Dependencies mapped to Debian: aurora-proton, aurora-userpages,
+fex-emu, fex-emu-steam, gir1.2-adw-1, gir1.2-gtk-4.0, libgtk2.0-0t64,
+libibus-1.0-5, libopenal1, lsof, mesa-aurora-fex-guest, mesa-vulkan-drivers,
+python3, python3-gi and util-linux. The runtime gaming stack and Aurora Play's
+GTK4/Adwaita bindings are required so fresh installs and upgrades install them
+even when recommendations are not installed.
+Recommends libnotify-bin, mangohud. steam
+depends on aurora-gamemode, python3, steam-devices (in Debian testing main,
+MIT-licensed `60-steam-input.rules` and `60-steam-vr.rules`) and systemd, and
+conflicts with Debian's steam-installer and steam-launcher (same
+`/usr/share/applications/steam.desktop`; they are x86 only). Epoch 1, as
+alarm-aurora's: steam-devices declares relations on `steam (<< 1.0.0.51-1~)`,
+which an unversioned 0+git would match. `debian/steam.postinst` reloads udev,
+loads `uinput`, and triggers `uinput` on configure so Steam Input virtual
+gamepads work without a reboot.
 Build checks validate the generated launchers (`bash -n`, no placeholders left),
 the `.desktop` files, all five upstream tests (`test-steam-native4k-launch-env.py`,
 `test-offline-installer.py`, `test-aurora-play-settings.py`,

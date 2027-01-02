@@ -3,8 +3,8 @@
 A relation such as `libgl1-mesa-dri (= ${source:Version})` names this package's
 own version. When another recipe builds libgl1-mesa-dri, apt can only install
 the pair if both recipes carry the same version: otherwise the dependant is held
-back and never reaches a system. mesa-aurora-fex-guest and aurora-flatpak-gl
-depend on the host mesa's packages this way.
+back and never reaches a system. The FEX guest can add a packaging suffix
+while retaining the exact host Mesa dependency.
 """
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 RELATION_FIELDS = ('Depends', 'Pre-Depends', 'Recommends')
-EXACT = re.compile(r'([a-z0-9][a-z0-9+.-]+)(?::[a-z0-9-]+)?\s*\(\s*=\s*\$\{(?:source|binary):Version\}\s*\)')
+EXACT = re.compile(r'([a-z0-9][a-z0-9+.-]+)(?::[a-z0-9-]+)?\s*\(\s*=\s*\$\{(?:source:Version|binary:Version|mesa:HostVersion)\}\s*\)')
 
 
 def control_fields(text):
@@ -53,6 +53,12 @@ class ExactVersionRelationTests(unittest.TestCase):
         builder = {binary: name for name, (_, binaries, _) in found.items() for binary in binaries}
         checked = 0
         for name, (version, binaries, exact) in found.items():
+            if name == 'mesa-aurora-fex-guest':
+                self.assertEqual(exact, {'libgl1-mesa-dri', 'mesa-vulkan-drivers'})
+                control = (ROOT / 'packages' / name / 'debian/control').read_text()
+                for package in exact:
+                    self.assertIn(package + ' (= ${mesa:HostVersion})', control)
+                version = re.sub(r'\+guest[0-9]+$', '', version)
             for package in sorted(exact - binaries):
                 other = builder.get(package)
                 if other is None:

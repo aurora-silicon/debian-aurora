@@ -10,7 +10,7 @@ Debian versions are testing's at snapshot 20261120T000000Z.
 | aurora-speaker-upgrade | aurora-speaker-upgrade → aurora-speaker-upgrade | upstream | 0.1-28 | recipe moved, package build pending |
 | (asahi-alarm's speakersafetyd) | rust-speakersafetyd → speakersafetyd | rebuild of 3.0.0-1 (not cross) | 3.0.0-1+aurora2 | for the user opt-out only |
 | alsa-utils-aurora | alsa-utils → alsa-utils, alsa-utils-udeb | rebuild of 1.2.16-1 | 1.2.16-1+aurora1 | built (cross) |
-| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+b1+aurora1 | rebuilt against 20261221T143900Z (libcamera0.8) |
+| pipewire | pipewire → pipewire, libspa-0.2-modules, … (23 binaries) | rebuild of 1.6.12-1 | 1.6.12-1+b2+aurora2 | rebuilt against 20261228T023028Z (libonnxruntime1.32), patch 1017 added |
 | lsp-plugins-lv2 | lsp-plugins → lsp-plugins-lv2, … | rebuild of 1.2.37-1 | 1.2.37-1+aurora1 | built (cross) |
 | bankstown | bankstown-lv2 | debian | 1.1.0-3+b10 | debian |
 | triforce-lv2 | triforce-lv2 | debian | 0.4.0-1 | debian |
@@ -237,7 +237,9 @@ unmutes mixer controls is masked under systemd and never touches
 
 ### pipewire (rebuild)
 
-Patches 1000–1016 and 1018 apply to 1.6.12 with `--fuzz=0`. Patch 1018
+Patches 1000–1018 apply to 1.6.12 with `--fuzz=0`. Patch 1017 connects a
+NULL filter-graph process buffer to silence/discard instead of reusing a
+potentially freed previous buffer (aurora-silicon/pipewire#5). Patch 1018
 lets GStreamer screen recorders move to a fallback pipeline when the
 source and encoder cannot agree on a format. `packaging.patch` adds `Provides:
 pipewire-speaker-graph (= 3)` to libspa-0.2-modules (alarm-aurora: on

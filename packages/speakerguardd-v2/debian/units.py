@@ -67,7 +67,7 @@ def main():
          f'ExecStop={lx}/speakerguardd-provision wake --unit speakerguardd-v2.service')
     must('speakerguardd-v2-session.service', f'ExecCondition={lx}/speakerguardd-provision is-seat')
     # The first desktop waits briefly while first-boot setup runs (speakerguardd#498).
-    must('speakerguardd-v2-ready.service', f'ExecStart={lx}/speakerguardd-provision wait-ready --timeout 30',
+    must('speakerguardd-v2-ready.service', f'ExecStart={lx}/speakerguardd-provision wait-ready --timeout 3',
          'WantedBy=graphical-session-pre.target')
     # The standalone microphone unit (speakerguardd#362) has no speaker gate so
     # built-in microphones and lid-close handling work on Macs whose speakers are held.

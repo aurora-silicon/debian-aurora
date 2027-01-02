@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+# Until its module loads, /dev/uinput is a static node whose permissions
+# udev sets only when it starts. Load uinput under steam-devices' rules
+# so Steam Input virtual gamepads work without a reboot.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] \
+    && [ -S /run/udev/control ] \
+    && ! systemd-detect-virt -q --chroot 2>/dev/null; then
+    udevadm control --reload >/dev/null 2>&1 || true
+    if command -v modprobe >/dev/null 2>&1; then
+        modprobe -q uinput >/dev/null 2>&1 || true
+    fi
+    udevadm trigger --sysname-match=uinput >/dev/null 2>&1 || true
+fi
+
+#DEBHELPER#
+
+exit 0

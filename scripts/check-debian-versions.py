@@ -15,9 +15,15 @@ testing's ``binary-arm64`` package index using ``dpkg --compare-versions``:
   in Debian testing matching a non-``oldlibs`` ``Package`` stanza in
   ``packages/<name>/debian/control``.
 
+A recipe can stay behind one Debian version on purpose:
+``scripts/held-debian-versions.json`` names the recipe, that exact version and
+the reason. The report lists it, and the next Debian version fails again.
+Installed systems keep our package, because aurora-archive-keyring pins the
+Aurora archive above Debian's.
+
 Exit status is 0 when every matching recipe sorts strictly above Debian
-testing, 1 when one or more recipes sort at or below Debian testing, and 2 on
-usage or index-fetch errors.
+testing or is held, 1 when one or more other recipes sort at or below Debian
+testing, and 2 on usage, hold-file or index-fetch errors.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import gzip
+import json
 import lzma
 import os
 from pathlib import Path
@@ -192,6 +199,29 @@ def control_binaries(control_path: Path) -> list[str]:
     return binaries
 
 
+def load_held(root: Path) -> dict[str, dict[str, str]]:
+    """Read the recipes that stay behind one Debian version on purpose."""
+    path = root / 'scripts' / 'held-debian-versions.json'
+    if not path.is_file():
+        return {}
+    held = json.loads(path.read_text(encoding='utf-8'))
+    for name, entry in held.items():
+        if (not isinstance(entry, dict) or set(entry) != {'debian', 'reason'}
+                or not all(isinstance(v, str) and v.strip() for v in entry.values())):
+            raise ValueError(f'{path.name}: {name} needs "debian" (one exact version) and "reason"')
+        if not (root / 'packages' / name / 'recipe.json').is_file():
+            raise ValueError(f'{path.name}: {name} is not a recipe')
+    return held
+
+
+def split_held(
+    mismatches: list[VersionMismatch], held: dict[str, dict[str, str]],
+) -> tuple[list[VersionMismatch], list[VersionMismatch]]:
+    """Split mismatches into those that fail and those held at this exact version."""
+    kept = [m for m in mismatches if held.get(m.recipe_name, {}).get('debian') == m.debian_version]
+    return [m for m in mismatches if m not in kept], kept
+
+
 def suggest_version(kind: str, debian_version: str) -> str | None:
     """Suggest an Aurora version bump for a rebuild behind Debian."""
     if kind != 'rebuild':
@@ -255,10 +285,11 @@ def check_recipes(
     return len(recipe_dirs), compared, mismatches
 
 
-def format_report(total: int, compared: int, mismatches: list[VersionMismatch], suite: str, arch: str) -> str:
+def format_report(total: int, compared: int, mismatches: list[VersionMismatch], suite: str, arch: str,
+                  held: int = 0) -> str:
     if not mismatches:
         return (
-            f'All {compared} Debian-overlapping recipes (of {total} total) '
+            f'All {compared - held} Debian-overlapping recipes that are not held (of {total} total) '
             f'sort strictly above Debian {suite} ({arch}).\n'
         )
     lines = [
@@ -298,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        held = load_held(args.root)
         if args.packages_file:
             chunks = [read_packages_bytes(p.read_bytes(), str(p)) for p in args.packages_file]
             index_text = '\n\n'.join(chunks)
@@ -315,7 +347,11 @@ def main(argv: list[str] | None = None) -> int:
 
     by_package, by_source = parse_packages_index(index_text)
     total, compared, mismatches = check_recipes(args.root, by_package, by_source)
-    report = format_report(total, compared, mismatches, args.suite, args.arch)
+    mismatches, kept = split_held(mismatches, held)
+    report = format_report(total, compared, mismatches, args.suite, args.arch, held=len(kept))
+    for m in kept:
+        report += (f'Held on purpose: `{m.recipe_name}` stays at `{m.ours}`, Debian has '
+                   f'`{m.debian_version}`. {held[m.recipe_name]["reason"]}\n')
     sys.stdout.write(report)
 
     summary_path = args.summary_file

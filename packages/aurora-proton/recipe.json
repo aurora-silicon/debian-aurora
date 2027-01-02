@@ -1,10 +1,10 @@
 {
   "source": "aurora-proton",
-  "version": "11.9+aurora8",
+  "version": "11.9+aurora13",
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex aa9bc3c5009 to match fex-emu, including the 512 MiB ARM64EC code buffer.\nApply the ARM64 NtYieldExecution backoff from aurora-steam-native 048670c2edc to sustained explicit yields while preserving internal wait behavior.",
+  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 5e6559c6aaba to match fex-emu (#564-#570).\nUnify aurora-steam-native Wine patches on 4d4e948f9119 and apply the 3 GE-Proton11-9 Wine lock patches (#97).\nBump DXVK to aurora-silicon/dxvk 530c4915029d (#15-#19) and vkd3d-proton to aurora-silicon/vkd3d-proton 603cf8703d69 (#15-#38).",
   "alarm": [
     "aurora-proton"
   ],

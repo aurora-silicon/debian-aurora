@@ -1,7 +1,7 @@
 {
   "source": "aurora-m5-platform-config",
-  "version": "1.3",
+  "version": "1.4",
   "kind": "native",
-  "changes": "Lid policy for kernel-selected deep sleep, aligned with alarm-aurora 1-3 and fedora-aurora#533: runs on every Mac and installs 01-aurora-m5-lid.conf when /sys/power/mem_sleep reads [deep], dropping the J714s-only gate, MemorySleepMode=deep override, and 50-aurora-m5-rtc-safety hook.",
+  "changes": "Lid policy for kernel-selected deep sleep, aligned with alarm-aurora 1-4 and fedora-aurora#860: runs on every Mac and installs 01-aurora-m5-lid.conf when /sys/power/mem_sleep reads [deep], dropping HandleLidSwitchDocked=suspend so docked Macs keep systemd's ignore default for clamshell mode.",
   "alarm": ["aurora-m5-platform-config"]
 }
