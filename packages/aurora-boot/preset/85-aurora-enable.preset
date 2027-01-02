@@ -1,6 +1,6 @@
 # Units Aurora's packages enable when they are installed (as alarm-aurora's
 # install scripts apply each package's preset). Recorded here so a full
-# preset run keeps them: 99-aurora-default.preset disables everything else.
+# preset run keeps them: scripts/image-presets turns everything else off.
 enable aurora-sep.timer
 enable aurora-touchid-rearm.socket
 enable aurora-touchid-boot.service

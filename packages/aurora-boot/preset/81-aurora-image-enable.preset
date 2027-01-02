@@ -1,8 +1,7 @@
 # Units Aurora images keep on. Debian's packages enable them when they are
-# installed, without consulting presets; listing them here keeps them on when
-# presets are applied in full, which 99-aurora-default.preset's "disable *"
-# would otherwise turn off. The image build applies presets in full and fails
-# if a unit's state differs from its preset.
+# installed; listing them here keeps them on when the image build applies
+# presets in full with "disable *" last (scripts/image-presets). The build
+# fails if a unit's state differs from its preset.
 
 # NetworkManager runs the network, with systemd-resolved for DNS. Debian's
 # ifupdown (networking.service) stays off.

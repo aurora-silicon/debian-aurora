@@ -1,0 +1,42 @@
+#!/bin/bash
+# The preset file that keeps an image's first boot from changing its units.
+#
+#   scripts/image-presets start ROOT    turn off every unit no preset names
+#   scripts/image-presets finish ROOT   replace that rule with the list of
+#                                       units the finished image leaves off
+#
+# systemd applies presets on an install's first boot and enables every unit
+# no preset names. "disable *" stops that, but it must not stay on the
+# installed system: deb-systemd-helper follows presets when a package is
+# installed for the first time, so every service the owner installed later
+# would stay off after the next restart.
+set -euo pipefail
+action=${1:?start or finish}
+root=${2:?image root}
+file=/etc/systemd/system-preset/99-aurora-image.preset
+in_root() {
+  if [[ -n ${AURORA_PRESET_TEST:-} ]]; then systemctl --root="$root" "$@"; else chroot "$root" systemctl "$@"; fi
+}
+case $action in
+  start)
+    install -d -m 0755 "$root${file%/*}"
+    printf 'disable *\n' > "$root$file"
+    ;;
+  finish)
+    # A unit file that is a link into another directory (dracut's) counts as
+    # static, yet a preset would link it into /etc.
+    units=$(in_root list-unit-files --no-legend --no-pager | while read -r unit state preset _; do
+      if [[ $state =~ ^(disabled|indirect|masked)$ && $preset == disabled ]] ||
+        [[ $state == static && -L $root/usr/lib/systemd/system/$unit ]]; then echo "disable $unit"; fi
+    done | LC_ALL=C sort)
+    [[ -n $units ]] || { echo 'no unit is off: was "start" run?' >&2; exit 1; }
+    {
+      echo '# Units this image leaves off, one by one, so its first boot changes nothing.'
+      echo '# There is no "disable *": services installed later start as on Debian.'
+      printf '%s\n' "$units"
+    } > "$root$file.new"
+    mv "$root$file.new" "$root$file"
+    chmod 0644 "$root$file"
+    ;;
+  *) echo "unknown action: $action" >&2; exit 2 ;;
+esac
