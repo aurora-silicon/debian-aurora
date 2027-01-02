@@ -25,6 +25,14 @@ class DesktopPackageTests(unittest.TestCase):
         self.assertNotIn('gnome-extensions-app', kde)
         self.assertNotIn('gnome-extensions-app', base)
 
+    def test_desktops_ship_flatpak_store_backends_and_notify_send(self):
+        gnome = desktop_packages('gnome')
+        kde = desktop_packages('kde')
+        self.assertIn('gnome-software-plugin-flatpak', gnome)
+        self.assertIn('plasma-discover-backend-flatpak', kde)
+        self.assertIn('libnotify-bin', gnome)
+        self.assertIn('libnotify-bin', kde)
+
 
 if __name__ == '__main__':
     unittest.main()
