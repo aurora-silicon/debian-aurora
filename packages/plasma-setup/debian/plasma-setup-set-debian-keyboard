@@ -14,7 +14,7 @@ new=$file.plasma-setup
 cp -p "$file" "$new"
 awk -v l="$1" -v v="$2" -v o="$3" '
     BEGIN { value["XKBLAYOUT"] = l; value["XKBVARIANT"] = v; value["XKBOPTIONS"] = o }
-    { key = $0; sub(/=.*/, "", key) }
+    { key = $0; sub(/^[[:blank:]]*/, "", key); sub(/=.*/, "", key) }
     key in value { if (!(key in seen)) print key "=\"" value[key] "\""; seen[key] = 1; next }
     { print }
     END { for (key in value) if (!(key in seen)) print key "=\"" value[key] "\"" }' "$file" > "$new"

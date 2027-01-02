@@ -25,6 +25,17 @@ class KeyboardHelperTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(text, IMAGE.replace('"us"', '"de"').replace('VARIANT=""', 'VARIANT="nodeadkeys"'))
 
+    def test_indented_duplicates_cannot_override_the_choice(self):
+        comment = '  # XKBLAYOUT="fr"\n'
+        stale = '   XKBLAYOUT="us"\n\tXKBVARIANT=""\n \tXKBOPTIONS=""\n'
+        choice = ('de', 'nodeadkeys', 'compose:ralt')
+        status, text = self.run_helper(IMAGE + comment + stale, *choice)
+        self.assertEqual(status, 0)
+        expected = IMAGE.replace('"us"', '"de"').replace('VARIANT=""', 'VARIANT="nodeadkeys"')
+        expected = expected.replace('OPTIONS=""', 'OPTIONS="compose:ralt"') + comment
+        self.assertEqual(text, expected)
+        self.assertEqual(self.run_helper(text, *choice), (0, expected))
+
     def test_missing_settings_are_added(self):
         status, text = self.run_helper('XKBMODEL="pc105"\n', 'fr', '', 'compose:ralt')
         self.assertEqual(status, 0)
@@ -37,6 +48,16 @@ class KeyboardHelperTests(unittest.TestCase):
                 status, text = self.run_helper(IMAGE, *arguments)
                 self.assertNotEqual(status, 0)
                 self.assertEqual(text, IMAGE)
+
+    def test_keyboard_rows_activate_on_return_and_keypad_enter(self):
+        name = '0005-keyboard-activate-on-return.patch'
+        self.assertIn(name, (PACKAGE / 'patches/series').read_text().splitlines())
+        patch = (PACKAGE / 'patches' / name).read_text()
+        self.assertIn('modules/keyboard/contents/ui/main.qml', patch)
+        self.assertIn('component LayoutDelegate: ItemDelegate', patch)
+        self.assertIn('event.key === Qt.Key_Return || event.key === Qt.Key_Enter', patch)
+        self.assertIn('if (!event.isAutoRepeat)', patch)
+        self.assertIn('delegate.click()', patch)
 
     def test_the_package_ships_and_calls_it(self):
         self.assertIn('usr/libexec', (PACKAGE / 'plasma-setup.install').read_text())
