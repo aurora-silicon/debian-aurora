@@ -1,11 +1,11 @@
 {
   "source": "aurora-diag",
-  "version": "0.6.0-5",
+  "version": "0.6.0-6",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-diag"
   },
-  "changes": "Report HDR capabilities and distinguish unavailable logs and failed audio discovery from clean results.\nAurora's bring-up diagnostics and regression checks for Apple silicon Macs (development only), as alarm-aurora packages them.",
+  "changes": "Add aurora-help one-command redacted support report (aurora-diag#124) plus firewall log filtering and fan/thermal fixes.\nReport HDR capabilities and distinguish unavailable logs and failed audio discovery from clean results.\nAurora's hardware diagnostics and support reports for Apple silicon Macs, as alarm-aurora packages them.",
   "alarm": [
     "aurora-diag"
   ]
