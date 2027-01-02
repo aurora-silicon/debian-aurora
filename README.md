@@ -13,7 +13,7 @@ Debian is one of the four distributions in the native Aurora installer's 0.2.0 B
 
 ## Using an installed system
 
-An installed system takes Aurora's packages from the signed Testing feed, `https://aurorasilicon.org/debian-aurora/testing` (suite `aurora`), and Debian's own from live Debian testing. That holds whichever installer channel the image came from: Beta and Nightly choose the image, not a different package feed. Update as on any Debian system:
+An installed system takes Aurora's packages from the signed Testing feed, `https://aurorasilicon.org/debian-aurora/testing` (suite `aurora`), and Debian's own from live `forky`, which is Debian testing until its release. That holds whichever installer channel the image came from: Beta and Nightly choose the image, not a different package feed. Update as on any Debian system:
 
 ```sh
 sudo apt update
