@@ -14,6 +14,11 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	sh -n debian/aurora-system-fixes.postinst
 	sh -n debian/aurora-system-fixes.postrm
 	grep -qx 'hwdec=auto-safe' mpv.conf
+	grep -qx 'vulkan-async-compute=no' mpv.conf
+	grep -qx 'vulkan-async-transfer=no' mpv.conf
+	grep -Fqx '[aurora-sdr]' mpv.conf
+	grep -qx 'profile-restore=copy' mpv.conf
+	grep -qx 'target-colorspace-hint=no' mpv.conf
 	grep -qx 'ConditionFirmware=device-tree-compatible(apple,arm-platform)' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/sbin/sysctl -q -w kernel.sched_util_clamp_min_rt_default=0' aurora-power-defaults.service
 	grep -qx 'ExecStart=/usr/libexec/nm-dispatcher --persist' nm-dispatcher-persist.conf
