@@ -12,6 +12,12 @@ override_dh_auto_install:
 	# Byte-identical to aura's data/aurora_128.png and aurora_256.png.
 	install -Dm644 aurora-logo-128.png $(THEME)/aurora-logo-128.png
 	install -Dm644 aurora-logo-256.png $(THEME)/aurora-logo-256.png
+	install -Dm644 aurora-entry-1x.png $(THEME)/aurora-entry-1x.png
+	install -Dm644 aurora-entry-2x.png $(THEME)/aurora-entry-2x.png
+	install -Dm644 aurora-lock-1x.png $(THEME)/aurora-lock-1x.png
+	install -Dm644 aurora-lock-2x.png $(THEME)/aurora-lock-2x.png
+	install -Dm644 aurora-bullet-1x.png $(THEME)/aurora-bullet-1x.png
+	install -Dm644 aurora-bullet-2x.png $(THEME)/aurora-bullet-2x.png
 	install -Dm755 aurora-plymouth debian/plymouth-theme-aurora/usr/libexec/aurora-plymouth
 	install -Dm644 aurora-plymouth.conf \
 	  debian/plymouth-theme-aurora/usr/lib/systemd/system/plymouth-start.service.d/aurora-plymouth.conf
