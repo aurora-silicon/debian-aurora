@@ -8,7 +8,7 @@ ones was a cross build (`build-package --cross`) on amd64.
 
 | alarm-aurora | Debian source | Binary packages | Kind | Version | Status |
 | --- | --- | --- | --- | --- | --- |
-| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora4 | patches applied with zero fuzz, native arm64 build pending |
+| kwin-aurora | kwin | kwin-common, kwin-data, kwin-dev, kwin-wayland, libkwin6 | rebuild | 4:6.7.4-3+aurora10 | patches applied with zero fuzz, native arm64 build pending |
 | kinfocenter | kinfocenter | kinfocenter | rebuild | 4:6.7.4-2+aurora1 | recipe (synced to Forky 4:6.7.4-2) |
 | plasma-login-manager | plasma-login-manager | plasma-login-manager | rebuild | 6.7.4-3+aurora3 | recipe (native arm64 CI build pending) |
 | plasma-setup | plasma-setup | plasma-setup | upstream | 6.7.4-2 | built (emulated) |
@@ -25,6 +25,11 @@ ones was a cross build (`build-package --cross`) on amd64.
 | - | seatd | seatd, libseat1, libseat-dev | rebuild | 0.9.3-2+aurora1 | built (cross), verified on J313 |
 
 ## kwin
+
+The default curve for automatic brightness is a backport of the 6.8 patch in
+alarm-aurora and fedora-aurora. 6.7.4 keeps a light level for each 10% of
+brightness instead of free points, so it has its own table for the same
+curve, and an untaught curve there is all zeros.
 
 The DRM presentation repair patch coalesces failed layer and modeset
 retries on each GPU. The 6.7.4 backport retains the existing exemption
