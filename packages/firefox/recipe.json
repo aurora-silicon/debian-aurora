@@ -1,6 +1,6 @@
 {
   "source": "firefox",
-  "version": "162.0.2-1+aurora1",
+  "version": "162.0.2-1+aurora2",
   "kind": "rebuild",
   "debian": {
     "source": "firefox",
@@ -9,7 +9,7 @@
     "snapshot": "20261222T083242Z"
   },
   "cross": false,
-  "changes": "Update to Debian unstable's Firefox 162.0.2-1 (fixes CVE-2026-151049).\nAllow V4L2 stateless (Request API) decoders in the RDD sandbox: the media controller of an allowed M2M decoder, its uevent and four media ioctls (Mozilla bug 2080696), so libva-v4l2-request decodes video in hardware.\nAllow sysinfo in the RDD sandbox, which Mesa's zink driver needs to create the GBM device behind VA-API DMABuf surfaces.\nUse Firefox's bundled NSS (packaging.patch), as Debian does on bullseye/bookworm/trixie, because Firefox 162 requires NSS 3.134 while the pinned testing build root carries 3.132.\nBuild without debug symbols on arm64 (packaging.patch), as alarm-aurora and fedora-aurora build Firefox for aarch64: with Debian's debug info, rustc needs more than 13 GB of memory for gkrust alone.\nEnable V4L2 M2M hardware H.264/HEVC encoding in RDD (matching fedora-aurora#688) and enable media.use-remote-encoder.video.platform by default.",
+  "changes": "Update to Debian unstable's Firefox 162.0.2-1 (fixes CVE-2026-151049).\nAllow V4L2 stateless (Request API) decoders in the RDD sandbox: the media controller of an allowed M2M decoder, its uevent and four media ioctls (Mozilla bug 2080696), so libva-v4l2-request decodes video in hardware.\nAllow sysinfo in the RDD sandbox, which Mesa's zink driver needs to create the GBM device behind VA-API DMABuf surfaces.\nUse Firefox's bundled NSS (packaging.patch), as Debian does on bullseye/bookworm/trixie, because Firefox 162 requires NSS 3.134 while the pinned testing build root carries 3.132.\nBuild without debug symbols on arm64 (packaging.patch), as alarm-aurora and fedora-aurora build Firefox for aarch64: with Debian's debug info, rustc needs more than 13 GB of memory for gkrust alone.\nEnable V4L2 M2M hardware H.264/HEVC encoding in RDD (matching fedora-aurora#688) and enable media.use-remote-encoder.video.platform by default.\nEnable Wayland native video layers on hardware-accelerated Apple AGX Mesa drivers and fix SDR direct scanout, rounded-clip underlay selection, integer viewport source rectangles, and WaylandSurface/DMABufSurfaceYUV lifecycle safety.",
   "alarm": [
     "firefox"
   ],
