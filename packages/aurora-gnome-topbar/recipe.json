@@ -1,8 +1,8 @@
 {
   "source": "aurora-gnome-topbar",
-  "version": "4",
+  "version": "5",
   "kind": "native",
-  "changes": "Run aurora-gdm-monitors-sync with Python's isolated mode, so it uses only the system's Python modules.",
+  "changes": "Move the user-logout monitors.xml sync from user@.service ExecStopPost to a root aurora-gdm-monitors-sync-logout@.service template unit so closing the GDM greeter session no longer logs a USER credential lookup failure.",
   "alarm": ["aurora-gnome-topbar"],
   "notes": "Extension JS, CSS, metadata, GSettings schema/override, and enablement units match fedora-aurora and alarm-aurora (fedora-aurora 44-92). GDM dconf paths and monitors.xml sync target Debian gdm3's /usr/share/gdm/dconf and /var/lib/gdm3."
 }
