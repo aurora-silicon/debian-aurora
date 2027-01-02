@@ -323,11 +323,12 @@ and `/usr/bin/aurora-play` source `/usr/lib/aurora-steam-native/proton-env`
 to take a shared use-lease and prepare `aurora-proton` when installed.
 The template's hint for a kernel without 4 KiB pages names Debian's
 update-grub. Dependencies mapped to Debian: aurora-proton, aurora-userpages,
-fex-emu, fex-emu-steam, gir1.2-adw-1, gir1.2-gtk-4.0, libgtk2.0-0t64,
-libibus-1.0-5, libopenal1, lsof, mesa-aurora-fex-guest, mesa-vulkan-drivers,
-python3, python3-gi and util-linux. The runtime gaming stack and Aurora Play's
-GTK4/Adwaita bindings are required so fresh installs and upgrades install them
-even when recommendations are not installed.
+fex-emu, fex-emu-rootfs-debian | fex-emu-rootfs, fex-emu-steam, gir1.2-adw-1,
+gir1.2-gtk-4.0, libgtk2.0-0t64, libibus-1.0-5, libopenal1, lsof,
+mesa-aurora-fex-guest, mesa-vulkan-drivers, python3, python3-gi and util-linux.
+The runtime gaming stack, FEX RootFS (`/usr/share/fex-emu/RootFS/default.erofs`),
+and Aurora Play's GTK4/Adwaita bindings are required so fresh installs and
+upgrades install them even when recommendations are not installed.
 Recommends libnotify-bin, mangohud. steam
 depends on aurora-gamemode, python3, steam-devices (in Debian testing main,
 MIT-licensed `60-steam-input.rules` and `60-steam-vr.rules`) and systemd, and

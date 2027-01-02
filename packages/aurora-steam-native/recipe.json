@@ -1,11 +1,11 @@
 {
   "source": "aurora-steam-native",
-  "version": "1:0+git202612290830.4d4e948f911-5",
+  "version": "1:0+git202612290830.4d4e948f911-6",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-steam-native"
   },
-  "changes": "Depend on Debian main's steam-devices in steam and load uinput under the reloaded udev rules on configure so Steam Input virtual gamepads and hidraw controllers work without a reboot.\nPromote aurora-proton, mesa-vulkan-drivers, python3-gi, gir1.2-gtk-4.0 and gir1.2-adw-1 from Recommends to Depends and depend on fex-emu-steam so Steam, Aurora Play, Aurora Proton and FEX (Aurora) work on fresh installs and upgrades without relying on Recommends.\nInstall the FEX guest driver when upgrading Steam for native x86 games.\nBump aurora-steam-native to 4d4e948f9119 (#83/#92 aurora-cpu-topology, #97 GE-Proton11-9 Wine lock patches, #99 vkd3d sibling affinity patch carried, #102 keep Proton on X11 by default with PROTON_ENABLE_WAYLAND unset) and disable #98's ten-core Cyberpunk topology rule via disable-ten-core-topology.patch until Debian ships patched GameMode.",
+  "changes": "Depend on fex-emu-rootfs-debian | fex-emu-rootfs in aurora-steam-native so fresh Steam installs and upgrades automatically provide /usr/share/fex-emu/RootFS/default.erofs for FEX and Steam Linux Runtime.\nDepend on Debian main's steam-devices in steam and load uinput under the reloaded udev rules on configure so Steam Input virtual gamepads and hidraw controllers work without a reboot.\nPromote aurora-proton, mesa-vulkan-drivers, python3-gi, gir1.2-gtk-4.0 and gir1.2-adw-1 from Recommends to Depends and depend on fex-emu-steam so Steam, Aurora Play, Aurora Proton and FEX (Aurora) work on fresh installs and upgrades without relying on Recommends.\nInstall the FEX guest driver when upgrading Steam for native x86 games.\nBump aurora-steam-native to 4d4e948f9119 (#83/#92 aurora-cpu-topology, #97 GE-Proton11-9 Wine lock patches, #99 vkd3d sibling affinity patch carried, #102 keep Proton on X11 by default with PROTON_ENABLE_WAYLAND unset) and disable #98's ten-core Cyberpunk topology rule via disable-ten-core-topology.patch until Debian ships patched GameMode.",
   "alarm": [
     "aurora-steam-native",
     "steam"

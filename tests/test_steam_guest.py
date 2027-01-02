@@ -31,3 +31,12 @@ class SteamGuestTests(unittest.TestCase):
         }
         self.assertTrue(required <= depends, f"missing from Depends: {sorted(required - depends)}")
         self.assertFalse(required & recommends, f"still in Recommends: {sorted(required & recommends)}")
+
+    def test_launcher_depends_on_fex_rootfs(self):
+        launcher = self._launcher_stanza()
+        depends = [dep.strip() for dep in launcher["Depends"].split(",") if dep.strip()]
+        recommends = launcher.get("Recommends", "")
+        suggests = launcher.get("Suggests", "")
+        self.assertIn("fex-emu-rootfs-debian | fex-emu-rootfs", depends)
+        self.assertNotIn("fex-emu-rootfs", recommends)
+        self.assertNotIn("fex-emu-rootfs", suggests)
