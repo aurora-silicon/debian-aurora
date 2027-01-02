@@ -25,6 +25,13 @@ class DesktopPackageTests(unittest.TestCase):
         self.assertNotIn('gnome-extensions-app', kde)
         self.assertNotIn('gnome-extensions-app', base)
 
+    def test_kde_ships_locales_all_and_gnome_ships_noto_cjk_fonts(self):
+        gnome = desktop_packages('gnome')
+        kde = desktop_packages('kde')
+        self.assertIn('locales-all', kde)
+        self.assertIn('fonts-noto-core', gnome)
+        self.assertIn('fonts-noto-cjk', gnome)
+
 
 if __name__ == '__main__':
     unittest.main()
