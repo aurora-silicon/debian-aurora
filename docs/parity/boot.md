@@ -6,13 +6,15 @@
 | aura | aura | upstream (aura pin) | 1.0.0~b21.3-1 |
 | uboot-aurora | uboot-aurora | upstream (uboot-aurora pin) | 2026.07.aurora16-2 |
 | update-aura | update-aura, asahi-scripts (transitional) | upstream (asahi-alarm tag 20261023) | 20261023-14 |
-| aurora-boot | aurora-boot | native | 20261018.1 |
+| aurora-boot | aurora-boot | native | 20261018.21 |
 | aurora-firmware | aurora-firmware | native | 20261018.1 |
 | aurora-firstboot, aurora-power-budget, aurora-gamemode, aurora-secboot | aurora-platform → the same four | upstream (aurora-firstboot pin) | 0.1.13-16 |
 | aurora-keyring | aurora-archive-keyring | native | 2026.12.1 |
 | aurora-upgrade, aurora-stub, apfuse | aurora-stub-tools | upstream (apfs 16766a1f plus aurora-installer 6b6126d4 as a component) | 0.1.0-4 |
 
 ## Deviations from alarm-aurora, and why
+
+- **Old kernels.** The architecture-independent `aurora-boot` package built on amd64. The packaged cleanup script matches the tested source. A failed or empty apt simulation stops cleanup before any purge.
 
 - **Kernel packaging.** Debian's conventions instead of Arch's single in-place package: versioned `linux-image-<release>`/`linux-headers-<release>` with `linux-image-aurora`/`linux-headers-aurora` meta packages, so an upgrade installs the new kernel beside the running one (the Stage 2 updater's DT ABI guard is built for several kernels, as on Fedora). The release is that of the shared build, for example `7.3.0-aurora1`, and the same on every distribution; the package names in debian/control carry it. Image in `/boot/vmlinuz-<release>` (where update-grub looks), device trees in `/usr/lib/modules/<release>/dtb/apple` with `dtb-abi` (the layout the shared updater reads by default). aurora-silicon/linux compiles the kernel once (`kernel-dist.yml`); `debian/required-config` lists the options this distribution relies on. `linux-image-aurora` adds `security=apparmor`, because the shared kernel starts SELinux when nothing selects a module. Maintainer scripts run `/etc/kernel/{preinst,postinst,prerm,postrm}.d`, which drive dracut, update-grub, update-aura and aurora-secboot. Headers carry host tools, so they build only natively (`<!cross>`).
 - **Stage 2 updater.** alarm-aurora's `bootchain.py` and shared tests, unchanged; `bootchain_debian.py` replaces `bootchain_arch.py` and only drops the `/boot/dtb` link and names `apt remove`. fedora-aurora's bootchain.py has moved on (Stage 2 signing in `apply()`, a T6050 device-tree node fix); the Arch-style `apply()` override is written against alarm-aurora's copy, so Debian follows alarm-aurora's and moves with it. Triggered by `/etc/kernel/postinst.d` and `postrm.d` (`zz-aurora-update-aura`, like Fedora's kernel-install plugin) and by a dpkg trigger on `/usr/lib/aurora-boot` (with legacy `/usr/lib/asahi-boot`, for aura and U-Boot updates). A refusal keeps Stage 2 and does not fail the apt transaction, as alarm-aurora's pacman hook does not. Like Fedora's wrapper, update-aura leaves Stage 2 to the image builder when there is no device tree.
