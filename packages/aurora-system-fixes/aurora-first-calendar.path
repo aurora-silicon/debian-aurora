@@ -1,0 +1,15 @@
+[Unit]
+Description=Watch for the first use of Akonadi
+PartOf=graphical-session.target
+ConditionPathExists=!%E/akonadi
+ConditionPathExists=!%D/akonadi
+ConditionPathExists=!%E/kalendaracrc
+ConditionPathExists=!%E/autostart/org.kde.kalendarac.desktop
+ConditionPathExists=!/etc/xdg/kalendaracrc
+
+[Path]
+# The server creates this file on first use. A directory watch would
+# also trigger for every agent it starts. Let the generated unit check
+# KDE's autostart preference before it runs.
+PathChanged=%E/akonadi/akonadiserverrc
+Unit=app-org.kde.kalendarac@autostart.service

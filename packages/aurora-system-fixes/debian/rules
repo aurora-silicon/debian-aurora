@@ -70,6 +70,8 @@ override_dh_auto_install:
 	set -e; for unit in drkonqi-coredump-cleanup.timer drkonqi-sentry-postman.path; do \
 	  install -Dm644 drkonqi-ordering.conf $(SYSTEMD)/user/$$unit.d/50-aurora-ordering.conf; \
 	done
+	install -Dm644 calendar-reminders.conf $(SYSTEMD)/user/app-org.kde.kalendarac@autostart.service.d/50-aurora-calendar.conf
+	install -Dm644 aurora-first-calendar.path $(SYSTEMD)/user/aurora-first-calendar.path
 	install -Dm644 90-aurora-vaapi $(PKG)/etc/chromium.d/90-aurora-vaapi
 	install -Dm644 mpv.conf $(PKG)/etc/mpv/mpv.conf
 	install -Dm644 gnome-initial-setup-copy-worker.conf $(SYSTEMD)/user/gnome-initial-setup-copy-worker.service.d/50-aurora-gdm3-src.conf
