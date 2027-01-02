@@ -59,5 +59,12 @@ class SpeakerguarddUpgradeTests(unittest.TestCase):
         self.assertIn('Breaks: aurora-speaker-upgrade (<< 0.1-36)', sg_control)
         self.assertIn('Breaks: speakerguardd-v2 (<< 1.0.0~alpha.2-34)', up_control)
 
+    def test_speakerguardd_v2_carries_aid14_gate_row(self):
+        series = (ROOT / 'packages/speakerguardd-v2/debian/patches/series').read_text().splitlines()
+        self.assertIn('0001-gate-add-J414s-AID14-protected-playback-row.patch', series)
+        patch = (ROOT / 'packages/speakerguardd-v2/debian/patches/0001-gate-add-J414s-AID14-protected-playback-row.patch').read_text()
+        self.assertIn('"AID14": [', patch)
+        self.assertIn('"board": "j414s"', patch)
+
 if __name__ == '__main__':
     unittest.main()
