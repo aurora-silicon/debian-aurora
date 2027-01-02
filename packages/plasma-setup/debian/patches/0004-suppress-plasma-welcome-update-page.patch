@@ -1,0 +1,30 @@
+From: Ryan Murray <ryan@aurorasilicon.org>
+Date: Thu, 24 Dec 2026 23:20:00 +1100
+Subject: [PATCH] tmpfiles: suppress Plasma Welcome's update window during first setup
+
+plasma-setup 6.7.4 writes LastSeenVersion=6.4.2 to the setup user's
+plasma-welcomerc without ShowUpdatePage=false. Because Debian ships
+Plasma 6.7.4 (> 6.4.2), plasma-welcome's kded module treats the first
+setup login as an upgrade and opens Welcome Center ("Plasma has been
+updated to 6.7") on top of Plasma Setup.
+
+Backport upstream plasma-setup's ShowUpdatePage=false setting (present
+in 6.8.x on Fedora, Arch, and NixOS) so Welcome Center stays closed
+during first setup.
+---
+ files/plasma-setup-tmpfiles.conf.in | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/files/plasma-setup-tmpfiles.conf.in b/files/plasma-setup-tmpfiles.conf.in
+index daf57ae..8a49c94 100644
+--- a/files/plasma-setup-tmpfiles.conf.in
++++ b/files/plasma-setup-tmpfiles.conf.in
+@@ -19,7 +19,7 @@ C /run/plasma-setup/.config/autostart/plasma-setup.desktop - - - - ${CMAKE_INSTA
+ #
+ # This works because plasma-welcome checks this config to decide whether to
+ # run or not. A bit hacky, might break if plasma-welcome changes.
+-f /run/plasma-setup/.config/plasma-welcomerc - - - - [General]\nLastSeenVersion=6.4.2
++f /run/plasma-setup/.config/plasma-welcomerc - - - - [General]\nLastSeenVersion=6.4.2\nShowUpdatePage=false
+ 
+ # Disable screen locking, leaving only screen dimming / blanking enabled.
+ #
