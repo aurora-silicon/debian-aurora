@@ -8,7 +8,9 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	grep -Fxq 'RemainAfterExit=yes' aurora-m5-sleep-policy.service
 	! grep -q '^ConditionFirmware=' aurora-m5-sleep-policy.service
 	grep -Fq 'grep -Fq "[deep]" /sys/power/mem_sleep' aurora-m5-sleep-policy.service
-	grep -Fxq 'HandleLidSwitchDocked=suspend' 01-aurora-m5-lid.conf
+	grep -Fxq 'HandleLidSwitch=suspend' 01-aurora-m5-lid.conf
+	grep -Fxq 'HandleLidSwitchExternalPower=suspend' 01-aurora-m5-lid.conf
+	! grep -Eq '^[[:space:]]*HandleLidSwitchDocked[[:space:]]*=' 01-aurora-m5-lid.conf
 endif
 
 # The unit is wanted by sysinit.target itself (a static link, as in

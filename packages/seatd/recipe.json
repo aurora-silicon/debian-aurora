@@ -1,0 +1,12 @@
+{
+  "source": "seatd",
+  "version": "0.9.3-2+aurora1",
+  "kind": "rebuild",
+  "debian": {
+    "source": "seatd",
+    "version": "0.9.3-2"
+  },
+  "changes": "Disable the seat on logind PauseDevice(\"force\") and re-enable on ResumeDevice so a rapid VT bounce (such as clear_console on a background TTY) cannot leave libseat/wlroots compositors without input devices while Active stays unchanged.",
+  "alarm": [],
+  "notes": "Fixes input device loss in Sway/wlroots compositors under systemd-logind when session_leave_vt() revokes evdev fds via PauseDevice(\"force\") and logind subsequently resumes devices via ResumeDevice without toggling the Active property. Drop once upstream seatd/libseat ships this fix."
+}

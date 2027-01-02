@@ -1,13 +1,13 @@
 {
   "source": "gst-plugins-bad1.0",
-  "version": "1.28.10-3+aurora1",
+  "version": "1.28.10-3+b1+aurora1",
   "kind": "rebuild",
   "debian": {
     "source": "gst-plugins-bad1.0",
     "version": "1.28.10-3",
-    "snapshot": "20261221T143900Z"
+    "snapshot": "20261228T023028Z"
   },
-  "changes": "Emit a stream format error instead of silently dropping frames when a VP9 hardware decoder receives an unsupported inter-frame resolution change without a keyframe (gstvp9decoder.c), allowing players and browsers to fall back cleanly.",
+  "changes": "Rebuild against Debian testing snapshot 20261228T023028Z, which has libonnxruntime1.32 and libx265-224 in place of the versions our build needed.\nEmit a stream format error instead of silently dropping frames when a VP9 hardware decoder receives an unsupported inter-frame resolution change without a keyframe (gstvp9decoder.c), allowing players and browsers to fall back cleanly.",
   "alarm": [
     "gst-plugins-bad-libs"
   ],

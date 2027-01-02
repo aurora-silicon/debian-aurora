@@ -1,12 +1,12 @@
 {
   "source": "ddcutil",
-  "version": "3.0.2-2+aurora1",
+  "version": "3.0.2-2+aurora2",
   "kind": "rebuild",
   "debian": {
     "source": "ddcutil",
     "version": "3.0.2-2"
   },
-  "changes": "Ignore Apple Silicon internal PA Semi SMBus adapters (i2c-apple) in ignorable_i2c_device_sysfs_name() so libddcutil / KDE PowerDevil no longer stalls 3.1s retrying root-only SMBus nodes and aborting DDC initialization on external displays (the same patch as alarm-aurora and fedora-aurora).",
+  "changes": "Resolve Apple Silicon (appledrm) DisplayPort connector i2c_busno from the ddc/ symlink in get_connector_bus_numbers() when no drm_dp_aux* directory is present, allowing disconnected DP connectors to be matched and skipped (the same patch as alarm-aurora and fedora-aurora).\nIgnore Apple Silicon internal PA Semi SMBus adapters (i2c-apple) in ignorable_i2c_device_sysfs_name() so libddcutil / KDE PowerDevil no longer stalls 3.1s retrying root-only SMBus nodes and aborting DDC initialization on external displays (the same patch as alarm-aurora and fedora-aurora).",
   "alarm": [
     "ddcutil"
   ]

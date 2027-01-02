@@ -1,6 +1,6 @@
 # Networking, storage and applications
 
-Debian testing (forky) at snapshot `20261221T143900Z`.
+Debian testing (forky) at snapshot `20261228T023028Z`.
 
 | alarm-aurora | Debian source | Kind | Version | Status |
 | --- | --- | --- | --- | --- |

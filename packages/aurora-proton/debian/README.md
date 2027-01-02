@@ -18,21 +18,21 @@ back off on Linux ARM64 while internal wait yields retain their original
 behavior. The PE patches add EL0 counter reads,
 GE-Proton11-9 fast wakeups and unwind caching. GE already uses the same
 `0xcd0` exception frame on ARM64EC and x64. The manifest records the patch
-order, the source commit for the backoff patch and both replacement hashes.
-The other eight patches and the GE-Proton11-9 ABI verifier come from
-`44e93652cd06`. The newer Steam Native tree no longer includes the
-GE-specific fast-wake patch or verifier.
+order, the unified `aurora-steam-native` commit (`4d4e948f9119`, including the
+three `#97` GE-Proton11-9 Wine lock patches and the GE-Proton11-9 ABI verifier)
+and all replacement hashes (including `wineserver`).
 
 The build checks that both ARM64X and ARM64EC views retain CHPE metadata
 and GE's exports, adding only `__wine_qpc_arm64_info`. It rejects imports,
 delay imports and new import thunks in `ntdll.dll`.
 
-DXVK is built at GE-Proton11-9's commit `71ec7b5be6c5`. After GE's ten
-patches, the build applies `dxvk-event-query-routing.patch` and
-`dxvk-storage-oom.patch` from `aurora-steam-native` in that order. These
-route D3D11 event queries and report storage allocation failures to games.
-The build checks PE machine type, exports including ordinal-only entries,
-and imports before replacing `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`,
+DXVK is built from `aurora-silicon/dxvk` (`530c4915029d`), which includes
+Aurora's Borealis optimizations (direct swapchain present, D3D11 event-query
+routing and `GetData` flush, explicit WAR barriers and TBDR render-pass
+load/store elision, storage allocation fixes) and GE's Wine-Wayland swapchain
+backpressure and HDR auto-detection patches, followed by GE's seven remaining
+DXVK patches. The build checks PE machine type, exports including ordinal-only
+entries, and imports before replacing `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`,
 `d3d11.dll` and `dxgi.dll` under `files/lib/wine/dxvk/aarch64-windows`.
 GE's i386 libraries and OpenVR bridge stay unchanged.
 
@@ -89,9 +89,9 @@ still match the installed manifest. No URL or checksum override is accepted.
 
 ## vkd3d-proton with Borealis patches
 
-This package builds vkd3d-proton at upstream `bfdb811c` (v3.1-65) with all 18
-Borealis patches carried in `aurora-steam-native` (`proton/vkd3d-*.patch`) plus
-GE's swapchain-drain patch (`0001-vkd3d-bound-present-waits-during-swapchain-drain.patch`).
+This package builds `aurora-silicon/vkd3d-proton` at `603cf870` (including all
+merged Borealis PRs `#15..#38`) plus GE's swapchain-drain patch
+(`0001-vkd3d-bound-present-waits-during-swapchain-drain.patch`).
 Rasterizer ordered views through sample interlock require `mesa-vulkan-drivers`
 with `aurora-silicon/mesa#2922` (`>= 27.0.0~devel.202612170351.26d1e3a6869`),
 enforced in `Depends`. Borealis-specific behaviour is gated on the Borealis

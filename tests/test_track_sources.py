@@ -134,23 +134,25 @@ class DebianRecipeAdapterTests(unittest.TestCase):
                     self.assertIn(f'\nDepends: linux-{kind}-{release} (= ${{binary:Version}})', control)
                 self.assertEqual(set(re.findall(r'\d+\.\d+\.\d+\S*-aurora\d+', control)), {release})
 
-    def test_tracker_takes_the_newest_published_kernel_not_the_branch_tip(self):
-        tags = {'7.3.0-aurora9': 'a', '7.3.0-aurora10': 'b', '7.4.0-rc2-aurora1': 'd', '7.3.9': 'e'}
+    def test_tracker_takes_the_newest_released_kernel_and_no_test_build(self):
+        tags = {'release-7.3.0-aurora9': 'a', 'release-7.3.0-aurora10': 'b', '7.4.0-aurora6': 'd', 'release-7.3.9': 'e'}
 
         def api(route, paginate=False):
             if paginate:
+                self.assertTrue(route.endswith('/tags/dist-release-'), route)
                 return [[{'ref': f'refs/tags/dist-{name}', 'object': {'sha': sha * 40}} for name, sha in tags.items()]]
             if '/releases/tags/' in route:
-                name = f"kernel-dist-{route.rsplit('dist-', 1)[1]}.tar.xz"
+                name = f"kernel-dist-{route.rsplit('dist-release-', 1)[1]}.tar.xz"
                 return {'assets': [{'name': name, 'digest': 'sha256:' + 'e' * 64, 'browser_download_url': name}]}
             return {'sha': route.rsplit('/', 1)[1], 'commit': {'committer': {'date': 'now'}, 'message': 'subject'}}
 
-        self.assertEqual(tl.published_kernel('x/linux', api=api)['payload']['payload_release'], '7.4.0-rc2-aurora1')
-        tags['7.4.0-aurora1'] = 'f'
+        self.assertEqual(tl.published_kernel('x/linux', api=api)['payload']['payload_release'], '7.3.0-aurora10')
+        tags['release-7.4.0-aurora1'] = 'f'
         self.assertEqual(tl.published_kernel('x/linux', api=api)['sha'], 'f' * 40)
-        del tags['7.4.0-aurora1'], tags['7.4.0-rc2-aurora1']
-        self.assertEqual(tl.published_kernel('x/linux', api=api)['sha'], 'b' * 40)
-        self.assertIsNone(tl.published_kernel('x/linux', api=lambda route, paginate: []))
+
+    def test_a_person_decides_about_every_new_kernel(self):
+        kernels = [entry for entry in tl.load_tracking(ROOT)['sources'].values() if entry.get('published')]
+        self.assertEqual([entry['merge'] for entry in kernels], ['manual'])
 
     def test_an_unavailable_diff_is_compared_on_the_tag_of_the_published_kernel(self):
         # The tag stays on its commit while main moves on.
@@ -162,7 +164,7 @@ class DebianRecipeAdapterTests(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, json.dumps({'data': {'repository': {'ref': ref}}}), '')
 
         calls, seen = [], []
-        tip = {'sha': 'b' * 40, 'date': 'now', 'subject': 's', 'ref': 'refs/tags/dist-7.9.0-aurora1', 'payload': {}}
+        tip = {'sha': 'b' * 40, 'date': 'now', 'subject': 's', 'ref': 'refs/tags/dist-release-7.9.0-aurora1', 'payload': {}}
 
         def compare(slug, base, head, branch):
             seen.append(branch)

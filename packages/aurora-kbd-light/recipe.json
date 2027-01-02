@@ -1,11 +1,11 @@
 {
   "source": "aurora-kbd-light",
-  "version": "0.1.0-7",
+  "version": "0.1.0-8",
   "kind": "upstream",
   "upstream": {
     "pin": "aurora-kbd-light"
   },
-  "changes": "Set the right brightness in Plasma with a KWin whose brightness steps look even.\nRefresh keyboard backlight input handling and build the display-light tests with the target compiler. Stop installing mkinitcpio hooks on Debian.",
+  "changes": "Ship the 95aurora-kbd-light dracut module so the keyboard backlight turns on at the LUKS unlock prompt, and trigger update-initramfs on install and upgrade.",
   "alarm": [
     "aurora-kbd-light"
   ]

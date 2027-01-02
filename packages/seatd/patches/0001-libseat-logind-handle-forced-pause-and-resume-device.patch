@@ -1,0 +1,113 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thomas Glanzmann <thomas@glanzmann.de>
+Date: Mon, 28 Dec 2026 11:24:10 +0100
+Subject: [PATCH] libseat/logind: disable seat on PauseDevice("force") and
+ re-enable on ResumeDevice
+
+When systemd-logind handles a kernel VT switch (SIGRTMIN), session_leave_vt()
+revokes all evdev/hidraw fds (EVIOCREVOKE), drops DRM master, and emits
+PauseDevice(..., "force").
+
+Previously, libseat ignored PauseDevice("force") and did not subscribe to
+ResumeDevice, assuming PropertiesChanged(Active=false) and later
+PropertiesChanged(Active=true) would always follow.
+
+If the VT switches away and returns to the same session before logind reads
+/sys/class/tty/tty0/active (for example, Debian's default ~/.bash_logout
+running clear_console -q when an idle background TTY login shell times out,
+or any fast VT bounce), logind sees the active session unchanged and calls
+session_device_resume_all() directly, emitting ResumeDevice without ever
+changing the Active property. Because libseat never disabled or re-enabled
+the seat, libinput sees -ENODEV on the revoked evdev fds, permanently removes
+all input devices, and never re-opens them even though DRM output continues
+to work.
+
+Disable the seat on PauseDevice("force") just like "pause" (without sending
+PauseDeviceComplete), and subscribe to ResumeDevice to re-enable the seat
+when logind resumes devices without toggling Active.
+
+Signed-off-by: Thomas Glanzmann <thomas@glanzmann.de>
+---
+ libseat/backend/logind.c | 39 ++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 36 insertions(+), 3 deletions(-)
+
+diff --git a/libseat/backend/logind.c b/libseat/backend/logind.c
+index 4b54652..037dbe5 100644
+--- a/libseat/backend/logind.c
++++ b/libseat/backend/logind.c
+@@ -377,6 +377,7 @@ static int handle_pause_device(sd_bus_message *msg, void *userdata, sd_bus_error
+ 	// - pause, which asks us to gracefully give up access to the device
+ 	bool gone = strcmp(type, "gone") == 0;
+ 	bool pause = strcmp(type, "pause") == 0;
++	bool force = strcmp(type, "force") == 0;
+ 	if (gone) {
+ 		log_debugf("Device removed: %d:%d", major, minor);
+ 		return 0;
+@@ -384,15 +385,22 @@ static int handle_pause_device(sd_bus_message *msg, void *userdata, sd_bus_error
+ 
+ 	log_debugf("Device paused (%s): %d:%d", type, major, minor);
+ 
++	if (pause || force) {
++		// Disable the seat on both "pause" and "force". When logind
++		// sends "force", evdev/hidraw fds have already been revoked
++		// and DRM master dropped. On a rapid VT bounce back to this
++		// session (e.g. clear_console on a background TTY), logind may
++		// resume devices via ResumeDevice without ever changing the
++		// Active property.
++		set_active(session, false);
++	}
++
+ 	if (pause) {
+ 		// We need to send PauseDeviceComplete after suspending
+ 		// devices. For now, let's assume that running the disable_seat
+ 		// handler will close everything immediately. The "right" thing
+ 		// to do is to queue up pause completions until the seat user
+ 		// called disable_seat to acknowledge the session being dead.
+-		// When "force" is sent, we don't need to ack and can just rely
+-		// on the coming Active session property change.
+-		set_active(session, false);
+ 		ret = sd_bus_call_method(session->bus, "org.freedesktop.login1", session->path,
+ 					 "org.freedesktop.login1.Session", "PauseDeviceComplete",
+ 					 ret_error, NULL, "uu", major, minor);
+@@ -405,6 +413,24 @@ static int handle_pause_device(sd_bus_message *msg, void *userdata, sd_bus_error
+ 	return 0;
+ }
+ 
++static int handle_resume_device(sd_bus_message *msg, void *userdata, sd_bus_error *ret_error) {
++	(void)ret_error;
++	struct backend_logind *session = userdata;
++
++	uint32_t major, minor;
++	int fd = -1;
++	int ret = sd_bus_message_read(msg, "uuh", &major, &minor, &fd);
++	if (ret < 0) {
++		log_errorf("Could not parse D-Bus response: %s", strerror(-ret));
++		return 0;
++	}
++	(void)fd;
++
++	log_debugf("Device resumed: %d:%d", major, minor);
++	set_active(session, true);
++	return 0;
++}
++
+ static int handle_properties_changed(sd_bus_message *msg, void *userdata, sd_bus_error *ret_error) {
+ 	(void)ret_error;
+ 	struct backend_logind *session = userdata;
+@@ -530,6 +556,13 @@ static int add_signal_matches(struct backend_logind *backend) {
+ 		return ret;
+ 	}
+ 
++	ret = sd_bus_match_signal(backend->bus, NULL, logind, backend->path, session_interface,
++				  "ResumeDevice", handle_resume_device, backend);
++	if (ret < 0) {
++		log_errorf("Could not add D-Bus match: %s", strerror(-ret));
++		return ret;
++	}
++
+ 	ret = sd_bus_match_signal(backend->bus, NULL, logind, backend->path, property_interface,
+ 				  "PropertiesChanged", handle_properties_changed, backend);
+ 	if (ret < 0) {
+-- 
+2.53.0
+
