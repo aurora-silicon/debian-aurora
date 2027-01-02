@@ -174,7 +174,9 @@ case $desktop in
       plasma-login-manager konsole dolphin plasma-nm firefox xdg-desktop-portal-kde plasma-setup plymouth
       plymouth-theme-aurora sddm-
       libreoffice-plasma libreoffice-kf6 libreoffice-writer libreoffice-calc libreoffice-impress
-      kate okular gwenview ark kcalc dragonplayer juk print-manager kmail korganizer gimp);;
+      libreoffice-help-en-us mythes-en-us hyphen-en-us
+      kde-standard kate okular gwenview ark kcalc dragonplayer juk print-manager kmail korganizer
+      kaddressbook akregator sweeper konq-plugins gimp orca kdeaccessibility);;
   gnome) recommends=--install-recommends
     packages+=(mutter gnome-settings-daemon iio-sensor-proxy gnome-core gnome-shell gnome-extensions-app gdm3 gnome-control-center fwupd
       aurora-gnome-topbar nautilus gnome-keyring gvfs firefox xdg-desktop-portal-gnome gnome-initial-setup
