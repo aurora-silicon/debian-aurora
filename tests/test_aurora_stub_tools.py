@@ -39,8 +39,10 @@ class AuroraStubToolsPackagingTests(unittest.TestCase):
         self.assertIn("-p apfuse-cli", rules)
         self.assertIn("stage1_catalog tss upgrade_host", rules)
         self.assertIn("$(MAKE) -C $(UPGRADE) check", rules)
+        self.assertIn("$(MAKE) -C kmod mount.apfs CC=$(DEB_HOST_GNU_TYPE)-gcc", rules)
+        self.assertIn("install -Dm755 kmod/mount.apfs $(PKG)/usr/sbin/mount.apfs", rules)
         build_dep_line = next(line for line in control.splitlines() if line.startswith("Build-Depends:"))
-        for dep in ("curl", "openssl (>= 3.5)", "zstd"):
+        for dep in ("curl", "gcc", "openssl (>= 3.5)", "zstd"):
             self.assertIn(dep, build_dep_line)
 
     def test_postinst_seeds_channel_only_when_absent_on_first_configure(self):
