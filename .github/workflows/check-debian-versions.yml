@@ -3,8 +3,11 @@ on:
   pull_request:
     paths:
       - 'packages/**'
+      - 'sources.json'
       - 'scripts/check-debian-versions.py'
+      - 'scripts/check-served-versions.py'
       - 'tests/test_check_debian_versions.py'
+      - 'tests/test_check_served_versions.py'
       - '.github/workflows/check-debian-versions.yml'
   schedule:
     # Daily check because Debian testing can binNMU a package with +bN even when
@@ -28,3 +31,27 @@ jobs:
           persist-credentials: false
       - name: Compare recipe versions with Debian testing (arm64)
         run: python3 scripts/check-debian-versions.py
+
+  # A package changed without a new version can stop every update after the merge:
+  # the deployment refuses the whole feed if a .deb differs at an equal version.
+  check-served-versions:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # The base, and the commit that Testing was built from.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look up the release that Testing serves
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Needed only to pass a recipe that is put back to what Testing serves.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json" ||
+            echo '[]' > "$RUNNER_TEMP/releases.json"
+      - name: Compare the changed recipes with what Testing serves
+        run: |
+          keyring=$(bash scripts/archive-keyring "$RUNNER_TEMP")
+          python3 scripts/check-served-versions.py --base HEAD^1 --keyring "$keyring" \
+            --releases "$RUNNER_TEMP/releases.json"
