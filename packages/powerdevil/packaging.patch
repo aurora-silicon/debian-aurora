@@ -1,0 +1,10 @@
+--- a/debian/rules
++++ b/debian/rules
+@@ -13,4 +13,6 @@
+ 	dh_installdeb
+ 
+ override_dh_auto_test:
+-	:
++ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
++	ctest --test-dir obj-$(shell dpkg-architecture -qDEB_HOST_GNU_TYPE) --output-on-failure -R '^backlightexternaltest$$'
++endif
