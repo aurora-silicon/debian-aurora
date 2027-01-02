@@ -1,0 +1,33 @@
+Source: idevicerestore
+Section: utils
+Priority: optional
+Maintainer: Aurora Silicon <noreply@aurorasilicon.org>
+Standards-Version: 4.7.2
+Build-Depends:
+ debhelper-compat (= 13),
+ libcurl4-openssl-dev,
+ libimobiledevice-dev (>= 1.4.0),
+ libimobiledevice-glue-dev (>= 1.3.0),
+ libirecovery-1.0-dev (>= 1.3.0),
+ libplist-dev (>= 2.6.0),
+ libtatsu-dev (>= 1.0.4),
+ libusbmuxd-dev (>= 2.0.2),
+ libzip-dev,
+ pkgconf,
+ zlib1g-dev
+Rules-Requires-Root: no
+Homepage: https://libimobiledevice.org
+
+Package: idevicerestore
+Architecture: arm64
+# libirecovery has the table of devices. Before 1.4.0 the Macs of 2026 are not in
+# it, and the tool stops with "Unable to discover device type".
+Depends: libirecovery-1.0-5 (>= 1.4.0), usbmuxd, ${misc:Depends}, ${shlibs:Depends}
+Description: restore Apple firmware images to Macs and iOS devices
+ idevicerestore writes a restore image (IPSW) from Apple to a device that is
+ connected over USB, as an update that keeps the data or as a full restore that
+ erases the device. A Mac whose firmware or Recovery no longer starts is
+ repaired this way from another computer, in DFU mode.
+ .
+ Apple's signing server personalizes the image for the device during the
+ restore, so the computer needs a network connection.

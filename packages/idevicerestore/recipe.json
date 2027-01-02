@@ -1,0 +1,11 @@
+{
+  "source": "idevicerestore",
+  "version": "1.0.0+git20261127-1+aurora1",
+  "kind": "upstream",
+  "upstream": {
+    "url": "https://codeload.github.com/libimobiledevice/idevicerestore/tar.gz/ed14f0693d80947f539c2a7597999fb90ee1dcf9",
+    "sha256": "90b743da82b7357df3deb0d0460737a99e66be2d2dbe91d9b6862978f3e3b0e4"
+  },
+  "changes": "Upstream's source of 27 November 2026 (ed14f069) with Debian's packaging. It restores macOS 27 and sends the global manifest that the device asks for (M5 Macs of 2026). Debian's 1.0.0+git20251002-1 does neither.\nDepend on libirecovery 1.4.0, the first release that knows the Macs of 2026, and on usbmuxd, which the tool needs once a Mac is in restore mode.\nREADME.Debian: how to keep the data, and what to do when a Mac does not show up in restore mode.",
+  "notes": "Upstream rather than a rebuild: Debian's source is upstream's f4d0f7e, 26 source commits behind this one, and upstream has made no release since 1.0.0 (2020). ed14f069 is the version of a macOS 27.2.1 restore from a Linux PC (libimobiledevice/idevicerestore#782). After it upstream changed only CI files and compiler warnings, and that last change reads freed memory when an image cannot be read. debian/ is Debian's 1.0.0+git20251002-1 packaging with the maintainer, the dependencies and the description changed; debian/rules hands git-version-gen the version, where Debian patches configure.ac. alarm-aurora has no such package. Drop this recipe once Debian testing's source contains upstream's 45145e9f and d9aa264b."
+}
