@@ -313,6 +313,27 @@ class DebianLayout(unittest.TestCase):
         self.assertNotIn('\n', message)
         self.unchanged()
 
+    def test_stale_rescue_copy_refusal_names_a_command_that_removes_it(self):
+        self.kernel('7.3.0-1-aurora', generation=2)
+        rescue = self.put('/boot/vmlinuz-0-rescue-test', b'unknown old kernel')
+        with self.assertRaises(bootchain.Refused) as refused:
+            self.apply()
+        self.unchanged()
+        # No package owns the rescue copy, so apt must not be named for it.
+        message = str(refused.exception)
+        self.assertIn("with `sudo rm '/boot/vmlinuz-0-rescue-test'`, `sudo update-grub` and run", message)
+        self.assertNotIn('apt remove', message)
+        self.kernel('7.1.0-1-aurora')
+        with self.assertRaises(bootchain.Refused) as refused:
+            self.apply()
+        self.assertIn("`sudo apt remove $(dpkg-query -S '/boot/vmlinuz-7.1.0-1-aurora' | cut -d: -f1)` and "
+                      "`sudo rm '/boot/vmlinuz-0-rescue-test'`, `sudo update-grub`", str(refused.exception))
+        # Following the advice clears the refusal.
+        rescue.unlink()
+        (self.root / 'boot/vmlinuz-7.1.0-1-aurora').unlink()
+        self.apply()
+        self.assertTrue(self.target.read_bytes().startswith(b'AURA'))
+
     def test_removing_the_older_kernel_lets_the_new_trees_through(self):
         self.kernel('7.1.0-1-aurora', generation=0)
         new = self.kernel('7.3.0-1-aurora', 5).read_bytes()

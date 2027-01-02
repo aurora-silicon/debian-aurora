@@ -237,8 +237,16 @@ class DebianUpdate(bootchain.Update):
             match = _DNF.search(message)
             if not match:
                 raise
-            paths = match[1].strip()
-            message = (message[:match.start()] + f'`sudo apt remove $(dpkg-query -S {paths} | cut -d: -f1)`' +
+            # No package owns a rescue copy, so apt cannot name or remove it.
+            paths = re.findall(r"'[^']*'", match[1])
+            rescue = [p for p in paths if p.startswith("'/boot/vmlinuz-0-rescue-")]
+            owned = [p for p in paths if p not in rescue]
+            commands = []
+            if owned:
+                commands.append(f'`sudo apt remove $(dpkg-query -S {" ".join(owned)} | cut -d: -f1)`')
+            if rescue:
+                commands.append(f'`sudo rm {" ".join(rescue)}`, `sudo update-grub`')
+            message = (message[:match.start()] + ' and '.join(commands) +
                        message[match.end():]).replace('Stage 2 and /boot/dtb are kept', 'Stage 2 is kept')
             raise Refused(message) from None
 
