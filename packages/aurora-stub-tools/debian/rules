@@ -23,6 +23,7 @@ override_dh_auto_configure:
 
 override_dh_auto_build:
 	cargo build $(CARGO_FLAGS)
+	$(MAKE) -C kmod mount.apfs CC=$(DEB_HOST_GNU_TYPE)-gcc
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
@@ -49,6 +50,7 @@ override_dh_auto_install:
 	rm -f $(PKG)/etc/aurora/channel
 	rmdir --ignore-fail-on-non-empty $(PKG)/etc/aurora $(PKG)/etc
 	install -Dm755 $(OUT)/apfuse $(PKG)/usr/bin/apfuse
+	install -Dm755 kmod/mount.apfs $(PKG)/usr/sbin/mount.apfs
 	install -Dm644 debian/85-aurora-upgrade.preset $(PKG)/usr/lib/systemd/system-preset/85-aurora-upgrade.preset
 	# The recovery helpers run under another OS: keep their interpreters.
 	cmp $(UPGRADE)/aurora-stage1-enrol.sh $(PKG)/usr/lib/aurora/aurora-stage1-enrol.sh
@@ -66,4 +68,4 @@ override_dh_installsystemd:
 
 override_dh_clean:
 	dh_clean
-	rm -rf debian/.cargo debian/.tmp target
+	rm -rf debian/.cargo debian/.tmp target kmod/mount.apfs
