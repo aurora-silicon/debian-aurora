@@ -192,6 +192,7 @@ def assemble(packages, output, channel, now, edge_record=None):
                   and '-dbgsym_' not in p.name)
     if not debs:
         raise SystemExit(f'no packages in {packages}')
+    run([sys.executable, str(ROOT / 'scripts/check-deb-scripts.py'), *(str(d) for d in debs)])
     seen = {}
     for deb in debs:
         fields = subprocess.check_output(['dpkg-deb', '-f', str(deb), 'Package', 'Version', 'Architecture'],
