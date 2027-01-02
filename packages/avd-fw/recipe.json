@@ -1,11 +1,11 @@
 {
   "source": "avd-fw",
-  "version": "0.1.aurora4-4",
+  "version": "0.1.aurora4-5",
   "kind": "upstream",
   "upstream": {
     "pin": "avd-fw"
   },
-  "changes": "Open replacement firmware for the Apple Video Decoder (AVD) generations v2 to v5, built from aurora-silicon/avd-fw at 23240ad0 with clang 22, as alarm-aurora builds it; the build checks every image against the shared clang 22 hash manifest.",
+  "changes": "Open replacement firmware for the Apple Video Decoder (AVD) generations v2 to v5, built from aurora-silicon/avd-fw at 23240ad0 with clang 22, as alarm-aurora builds it; the build checks every image against the shared clang 22 hash manifest.\nProvides, Conflicts and Replaces firmware-apple-avd (Asahi/Bananas Debian), which ships the same /usr/lib/firmware/apple/avd-fw-*.bin paths, so an Asahi install moving to Aurora does not stop in dpkg.",
   "alarm": [
     "avd-fw"
   ]
