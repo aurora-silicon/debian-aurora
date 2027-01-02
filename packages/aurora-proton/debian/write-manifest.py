@@ -74,6 +74,7 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'e813ca5771658b00875924ab88d525322e50d39f.patch',
         'wine-sve-guard.patch',
         'wine-pulse-cap-8ch.patch',
+        'wine-arm64ec-ec-bitmap-bounds.patch',
     ):
         build_inputs[local] = digest(debian_dir / local)
 
@@ -117,6 +118,9 @@ def build_manifest(destination, spec, inputs_dir, debian_dir, arm64x_inventory):
         'ntdll_patches': {
             'repository': 'https://github.com/aurora-silicon/aurora-steam-native',
             'commit': spec['steam_native_commit'],
+            'commit_overrides': {
+                'proton/wine-arm64ec-ec-bitmap-bounds.patch': 'aurora-silicon/wine@5cfd231d7c0c96aac278d6b21872f3dbce64301c',
+            },
             'order': ['proton/' + name for name in spec['ntdll_patches']],
         },
         'ntdll_sha256': ntdll_sha,

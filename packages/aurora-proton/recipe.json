@@ -1,10 +1,10 @@
 {
   "source": "aurora-proton",
-  "version": "11.9+aurora13",
+  "version": "11.9+aurora14",
   "kind": "native",
   "network": true,
   "cross": false,
-  "changes": "Rebuild the FEX Wine libraries from aurora-silicon/fex 5e6559c6aaba to match fex-emu (#564-#570).\nUnify aurora-steam-native Wine patches on 4d4e948f9119 and apply the 3 GE-Proton11-9 Wine lock patches (#97).\nBump DXVK to aurora-silicon/dxvk 530c4915029d (#15-#19) and vkd3d-proton to aurora-silicon/vkd3d-proton 603cf8703d69 (#15-#38).",
+  "changes": "Backport aurora-silicon/wine#4 (5cfd231d7c0c, wine-arm64ec-ec-bitmap-bounds.patch) to bound ARM64EC PEB->EcCodeBitMap lookups against HighestUserAddress in RtlIsEcCode() and arm64x_check_call().",
   "alarm": [
     "aurora-proton"
   ],
