@@ -1,0 +1,12 @@
+{
+  "source": "aurora-memory-pager",
+  "version": "0.1.0-1",
+  "kind": "upstream",
+  "upstream": {
+    "pin": "aurora-memory-pager"
+  },
+  "changes": "Package the opt-in Aurora memory pager with zswap and on-demand encrypted swapfiles.",
+  "alarm": [
+    "aurora-memory-pager"
+  ]
+}
